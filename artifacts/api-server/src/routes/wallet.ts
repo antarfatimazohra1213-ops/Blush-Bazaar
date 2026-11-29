@@ -18,6 +18,7 @@ import {
   approveOrderPayment,
   approveRefund,
   approveTopUp,
+  createTopUpRequest,
   ensureWalletAccount,
   isUniqueViolation,
   MAX_WALLET_AMOUNT_DZD,
@@ -239,14 +240,13 @@ router.post("/wallet/top-ups", async (req, res): Promise<void> => {
       return;
     }
     const account = await ensureWalletAccount(userId);
-    const [request] = await db.insert(walletTopUps).values({
+    const request = await createTopUpRequest({
       walletId: account.id,
       clerkUserId: userId,
       amountDzd: parsed.data.amountDzd,
       method: parsed.data.method,
       paymentReference,
-      status: "awaiting_proof",
-    }).returning({ id: walletTopUps.id, status: walletTopUps.status });
+    });
     res.status(201).json(request);
   } catch (error) {
     if (operationError(res, error)) return;

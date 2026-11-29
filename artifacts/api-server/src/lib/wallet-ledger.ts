@@ -61,6 +61,23 @@ export async function ensureWalletAccount(clerkUserId: string) {
   return account;
 }
 
+export async function createTopUpRequest(
+  input: {
+    walletId: string;
+    clerkUserId: string;
+    amountDzd: string;
+    method: "baridimob" | "ccp" | "binance";
+    paymentReference: string;
+  },
+  database: typeof db = db,
+) {
+  const [request] = await database.insert(walletTopUps).values({
+    ...input,
+    status: "awaiting_proof",
+  }).returning({ id: walletTopUps.id, status: walletTopUps.status });
+  return request;
+}
+
 async function insertNotification(
   tx: Parameters<Parameters<typeof db.transaction>[0]>[0],
   data: {
@@ -101,8 +118,13 @@ async function updateBalance(
   return nextBalance;
 }
 
-export async function approveTopUp(id: string, actorClerkUserId: string, adminNote: string | null) {
-  return db.transaction(async (tx) => {
+export async function approveTopUp(
+  id: string,
+  actorClerkUserId: string,
+  adminNote: string | null,
+  database: typeof db = db,
+) {
+  return database.transaction(async (tx) => {
     const [row] = await tx.select().from(walletTopUps).where(eq(walletTopUps.id, id)).for("update");
     if (!row) throw new WalletOperationError(404, "top_up_not_found");
     if (row.status === "approved") return { status: row.status, changed: false };
@@ -203,8 +225,13 @@ export async function rejectRefund(id: string, actorClerkUserId: string, adminNo
   });
 }
 
-export async function approveOrderPayment(id: string, actorClerkUserId: string, adminNote: string | null) {
-  return db.transaction(async (tx) => {
+export async function approveOrderPayment(
+  id: string,
+  actorClerkUserId: string,
+  adminNote: string | null,
+  database: typeof db = db,
+) {
+  return database.transaction(async (tx) => {
     const [row] = await tx.select().from(walletOrderPayments).where(eq(walletOrderPayments.id, id)).for("update");
     if (!row) throw new WalletOperationError(404, "order_payment_not_found");
     if (row.status === "approved") return { status: row.status, changed: false };
