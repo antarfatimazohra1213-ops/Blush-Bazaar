@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { AsyncLocalStorage } from "node:async_hooks";
 import test from "node:test";
 import { walletAccounts, walletNotifications, walletOrderPayments, walletTopUps, walletTransactions } from "@workspace/db/schema";
 import { approveOrderPayment, approveTopUp, createTopUpRequest, WalletOperationError } from "./wallet-ledger";
@@ -6,6 +7,9 @@ import { approveOrderPayment, approveTopUp, createTopUpRequest, WalletOperationE
 type Row = Record<string, unknown>;
 
 class FakeWalletDatabase {
+  private readonly transactionContext = new AsyncLocalStorage<{ releaseTopUpLock?: () => void }>();
+  private topUpLockHeld = false;
+  private readonly topUpLockWaiters: Array<() => void> = [];
   readonly account: Row = { id: "wallet-1", balanceDzd: "0" };
   readonly topUp: Row = {
     id: "top-up-1",
@@ -38,6 +42,10 @@ class FakeWalletDatabase {
     from: (table: unknown) => ({
       where: () => ({
         for: async () => {
+          const context = this.transactionContext.getStore();
+          if (table === walletTopUps && context && !context.releaseTopUpLock) {
+            context.releaseTopUpLock = await this.acquireTopUpLock();
+          }
           const row = this.rowFor(table);
           return row ? [row] : [];
         },
@@ -75,7 +83,33 @@ class FakeWalletDatabase {
     },
   });
 
-  readonly transaction = async <T>(callback: (tx: this) => Promise<T>) => callback(this);
+  private async acquireTopUpLock() {
+    if (this.topUpLockHeld) {
+      await new Promise<void>((resolve) => this.topUpLockWaiters.push(resolve));
+    } else {
+      this.topUpLockHeld = true;
+    }
+
+    let released = false;
+    return () => {
+      if (released) return;
+      released = true;
+      const nextWaiter = this.topUpLockWaiters.shift();
+      if (nextWaiter) nextWaiter();
+      else this.topUpLockHeld = false;
+    };
+  }
+
+  readonly transaction = async <T>(callback: (tx: this) => Promise<T>) => {
+    const context: { releaseTopUpLock?: () => void } = {};
+    return this.transactionContext.run(context, async () => {
+      try {
+        return await callback(this);
+      } finally {
+        context.releaseTopUpLock?.();
+      }
+    });
+  };
 }
 
 function asDatabase(fake: FakeWalletDatabase) {
@@ -113,6 +147,22 @@ test("approving the same top-up twice credits it only once", async () => {
 
   assert.deepEqual(first, { status: "approved", changed: true });
   assert.deepEqual(second, { status: "approved", changed: false });
+  assert.equal(fake.account.balanceDzd, "750");
+  assert.equal(fake.transactions.length, 1);
+});
+
+test("concurrent approvals of the same top-up credit it only once", async () => {
+  const fake = new FakeWalletDatabase();
+  const database = asDatabase(fake);
+
+  const approvals = await Promise.all([
+    approveTopUp("top-up-1", "admin-1", null, database),
+    approveTopUp("top-up-1", "admin-2", null, database),
+  ]);
+
+  assert.equal(approvals.filter((approval) => approval.changed).length, 1);
+  assert.equal(approvals.filter((approval) => !approval.changed).length, 1);
+  assert.deepEqual(approvals.map((approval) => approval.status), ["approved", "approved"]);
   assert.equal(fake.account.balanceDzd, "750");
   assert.equal(fake.transactions.length, 1);
 });
