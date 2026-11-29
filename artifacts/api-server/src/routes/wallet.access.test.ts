@@ -23,10 +23,11 @@ test("wallet review endpoints reject unauthenticated and customer requests", asy
     getClient: () => ({
       users: {
         async getUser(userId) {
+          const isAdmin = userId === "admin-1" || userId === "admin-unverified";
           return {
             emailAddresses: [{
-              emailAddress: userId === "admin-1" ? "ADMIN@example.test" : "customer@example.test",
-              verification: { status: "verified" },
+              emailAddress: isAdmin ? "ADMIN@example.test" : "customer@example.test",
+              verification: { status: userId === "admin-unverified" ? "unverified" : "verified" },
             }],
           };
         },
@@ -62,6 +63,17 @@ test("wallet review endpoints reject unauthenticated and customer requests", asy
       body: "{}",
     });
     assert.equal(customer.status, 403, `${endpoint} must reject regular customers`);
+
+    const unverifiedAdmin = await fetch(`${baseUrl}${endpoint}`, {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        "x-test-user": "admin-unverified",
+        connection: "close",
+      },
+      body: "{}",
+    });
+    assert.equal(unverifiedAdmin.status, 403, `${endpoint} must reject an unverified admin email`);
 
     const admin = await fetch(`${baseUrl}${endpoint}`, {
       method: "POST",

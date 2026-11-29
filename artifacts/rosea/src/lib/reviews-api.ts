@@ -44,7 +44,6 @@ export function submitCustomerReview(input: {
   rating: number;
   comment: string;
   name: string;
-  orderReference: string;
   website: string;
 }) {
   return jsonRequest<{ status: "pending" }>("/api/reviews", {
