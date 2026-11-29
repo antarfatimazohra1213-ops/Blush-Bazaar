@@ -156,7 +156,7 @@ function Header() {
     return () => window.removeEventListener("keydown", onKey);
   }, [searchOpen]);
 
-  const circle = "relative grid h-11 w-11 place-items-center rounded-full border border-border bg-card text-[hsl(var(--wine))] transition hover:bg-secondary active:scale-95";
+  const circle = "relative grid h-11 w-11 shrink-0 place-items-center rounded-full border border-border bg-card text-[hsl(var(--wine))] transition hover:bg-secondary active:scale-95";
 
   return (
     <>
@@ -164,8 +164,8 @@ function Header() {
         <Sparkle className="me-1.5 inline h-3 w-3 -translate-y-px text-[hsl(var(--primary))]" />{t.announce}
       </div>
       <header className="sticky top-0 z-40 border-b border-border/70 bg-background/90 backdrop-blur-xl">
-        <div className="mx-auto flex h-[68px] max-w-6xl items-center justify-between gap-3 px-4 sm:px-5">
-          <Logo />
+        <div className="mx-auto flex h-[68px] max-w-6xl items-center justify-between gap-1 px-3 sm:gap-3 sm:px-5">
+          <span className="shrink-0"><Logo /></span>
           <nav aria-label={t.nav.main} className="hidden items-center gap-1.5 lg:flex">
             {nav.map((n) => (
               <Link key={n.id} href={n.href} data-testid={`link-nav-${n.id}`} aria-current={isActive(n.href) ? "page" : undefined}
@@ -174,14 +174,14 @@ function Header() {
               </Link>
             ))}
           </nav>
-          <div className="flex items-center gap-1.5 sm:gap-2">
+          <div className="flex shrink-0 items-center gap-1 sm:gap-2">
             <button type="button" onClick={() => setSearchOpen((s) => !s)} aria-label={searchOpen ? t.header.closeSearch : t.header.search} aria-expanded={searchOpen} data-testid="button-search" className={circle}>
               {searchOpen ? <X className="h-[18px] w-[18px]" /> : <Search className="h-[18px] w-[18px]" />}
             </button>
-            <LangSwitch className="hidden sm:inline-flex" />
+            <div className="hidden lg:block"><LangSwitch /></div>
             <Link href="/cart" aria-label={t.header.cart(count)} data-testid="link-cart"
-              className="relative inline-flex h-11 items-center gap-2 rounded-full bg-secondary px-3.5 text-sm font-bold text-[hsl(var(--wine))] transition hover:bg-primary active:scale-95">
-              <ShoppingBag className="h-[18px] w-[18px]" /><span className="hidden sm:inline">{t.header.cartShort}</span>
+              className="relative inline-flex h-11 shrink-0 items-center gap-2 rounded-full bg-secondary px-3 sm:px-3.5 text-sm font-bold text-[hsl(var(--wine))] transition hover:bg-primary active:scale-95">
+              <ShoppingBag className="h-[18px] w-[18px]" /><span className="hidden lg:inline">{t.header.cartShort}</span>
               {count > 0 && (
                 <motion.span key={bump} initial={{ scale: 0.4 }} animate={{ scale: 1 }} transition={{ type: "spring", stiffness: 500, damping: 15 }}
                   className="grid h-5 min-w-5 place-items-center rounded-full bg-[hsl(var(--wine))] px-1 text-[11px] font-bold text-[hsl(30_50%_96%)]" data-testid="text-cart-count"><bdi>{count}</bdi></motion.span>
