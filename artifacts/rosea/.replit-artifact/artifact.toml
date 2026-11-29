@@ -1,0 +1,28 @@
+kind = "web"
+previewPath = "/"
+title = "Roséa — Little things, lovely days"
+description = "A feminine pink Algerian boutique with searchable products, categories, product pages, a persistent cart and DZD checkout that prepares orders for WhatsApp."
+version = "1.0.0"
+id = "artifacts/rosea"
+router = "path"
+
+[[services]]
+name = "web"
+paths = [ "/" ]
+localPort = 23372
+
+[services.development]
+run = "pnpm --filter @workspace/rosea run dev"
+
+[services.production]
+build = [ "pnpm", "--filter", "@workspace/rosea", "run", "build" ]
+serve = "static"
+publicDir = "artifacts/rosea/dist/public"
+
+[[services.production.rewrites]]
+from = "/*"
+to = "/index.html"
+
+[services.env]
+PORT = "23372"
+BASE_PATH = "/"
