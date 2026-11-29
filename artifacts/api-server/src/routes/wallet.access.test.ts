@@ -224,17 +224,20 @@ test("wallet payment settings can only be changed by a verified store admin", as
     enabled: boolean;
     instructions: string;
     complianceConfirmed: boolean;
+    updatedBy: string;
+    complianceConfirmedBy: string | null;
+    complianceConfirmedAt: Date | null;
   }> = [];
   const app = express();
   app.use(express.json());
   app.use(createWalletRouter(adminGuard, {
-    async savePaymentMethodSettings(_req, settings) {
+    async savePaymentMethodSettings(settings) {
       savedSettings.push(settings);
       return {
         method: settings.method,
         enabled: settings.enabled,
         instructions: settings.instructions,
-        complianceConfirmedAt: "2026-11-29T12:00:00.000Z",
+        complianceConfirmedAt: settings.enabled ? "2026-11-29T12:00:00.000Z" : null,
       };
     },
   }));
@@ -268,7 +271,7 @@ test("wallet payment settings can only be changed by a verified store admin", as
     assert.equal(response.status, 400);
     assert.deepEqual(await response.json(), { error: "payment_setup_incomplete" });
   }
-  assert.deepEqual(savedSettings, [], "incomplete setups must not be saved");
+  assert.equal(savedSettings.length, 0, "incomplete setups must not be saved");
 
   const unauthenticated = await fetch(url, {
     method: "PUT",
@@ -298,7 +301,7 @@ test("wallet payment settings can only be changed by a verified store admin", as
     body,
   });
   assert.equal(unverifiedAdmin.status, 403);
-  assert.deepEqual(savedSettings, [], "unauthorized callers must not change payment settings");
+  assert.equal(savedSettings.length, 0, "unauthorized callers must not change payment settings");
 
   const admin = await fetch(url, {
     method: "PUT",
@@ -316,12 +319,46 @@ test("wallet payment settings can only be changed by a verified store admin", as
     instructions: "Transfer using the store account",
     complianceConfirmedAt: "2026-11-29T12:00:00.000Z",
   });
-  assert.deepEqual(savedSettings, [{
+  assert.deepEqual(savedSettings.map(({ complianceConfirmedAt: _confirmedAt, ...settings }) => settings), [{
     method: "baridimob",
     enabled: true,
     instructions: "Transfer using the store account",
     complianceConfirmed: true,
+    updatedBy: "admin-1",
+    complianceConfirmedBy: "admin-1",
   }]);
+  assert.ok(savedSettings[0]?.complianceConfirmedAt instanceof Date);
+
+  const disabled = await fetch(url, {
+    method: "PUT",
+    headers: {
+      "content-type": "application/json",
+      "x-test-user": "admin-1",
+      connection: "close",
+    },
+    body: JSON.stringify({
+      enabled: false,
+      instructions: "",
+      complianceConfirmed: false,
+    }),
+  });
+  assert.equal(disabled.status, 200);
+  assert.deepEqual(await disabled.json(), {
+    method: "baridimob",
+    enabled: false,
+    instructions: "",
+    complianceConfirmedAt: null,
+  });
+  assert.equal(savedSettings.length, 2);
+  assert.deepEqual(savedSettings[1], {
+    method: "baridimob",
+    enabled: false,
+    instructions: "",
+    complianceConfirmed: false,
+    updatedBy: "admin-1",
+    complianceConfirmedBy: null,
+    complianceConfirmedAt: null,
+  });
 });
 
 test("customers only receive enabled payment methods with instructions and confirmed compliance", () => {

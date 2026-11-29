@@ -44,10 +44,13 @@ type PaymentMethodSettingsInput = {
   enabled: boolean;
   instructions: string;
   complianceConfirmed: boolean;
+  updatedBy: string;
+  complianceConfirmedBy: string | null;
+  complianceConfirmedAt: Date | null;
 };
 
 type WalletRouterDependencies = {
-  savePaymentMethodSettings?: (req: Request, settings: PaymentMethodSettingsInput) => Promise<unknown>;
+  savePaymentMethodSettings?: (settings: PaymentMethodSettingsInput) => Promise<unknown>;
 };
 
 const METHOD_NAMES = ["baridimob", "ccp", "binance"] as const;
@@ -93,27 +96,25 @@ const router: IRouter = Router();
 const PROOF_LIMIT_BYTES = 2 * 1024 * 1024;
 const referenceSchema = z.string().trim().min(2).max(120);
 const savePaymentMethodSettings = dependencies.savePaymentMethodSettings ?? (async (
-  req: Request,
   settings: PaymentMethodSettingsInput,
 ) => {
-  const actor = getAuth(req).userId ?? "";
   const now = new Date();
   const [saved] = await db.insert(walletPaymentMethodSettings).values({
     method: settings.method,
     enabled: settings.enabled,
     instructions: settings.instructions,
-    complianceConfirmedAt: settings.enabled ? now : null,
-    complianceConfirmedBy: settings.enabled ? actor : null,
-    updatedBy: actor,
+    complianceConfirmedAt: settings.complianceConfirmedAt,
+    complianceConfirmedBy: settings.complianceConfirmedBy,
+    updatedBy: settings.updatedBy,
     updatedAt: now,
   }).onConflictDoUpdate({
     target: walletPaymentMethodSettings.method,
     set: {
       enabled: settings.enabled,
       instructions: settings.instructions,
-      complianceConfirmedAt: settings.enabled ? now : null,
-      complianceConfirmedBy: settings.enabled ? actor : null,
-      updatedBy: actor,
+      complianceConfirmedAt: settings.complianceConfirmedAt,
+      complianceConfirmedBy: settings.complianceConfirmedBy,
+      updatedBy: settings.updatedBy,
       updatedAt: now,
     },
   }).returning({
@@ -629,12 +630,21 @@ router.put("/admin/wallet/payment-methods/:method", async (req, res): Promise<vo
     res.status(400).json({ error: "payment_setup_incomplete" });
     return;
   }
+  const actor = String(res.locals.storeAdminUserId ?? "");
+  if (!actor) {
+    res.status(403).json({ error: "forbidden" });
+    return;
+  }
+  const confirmedAt = parsed.data.enabled ? new Date() : null;
   try {
-    const saved = await savePaymentMethodSettings(req, {
+    const saved = await savePaymentMethodSettings({
       method: parsedMethod.data,
       enabled: parsed.data.enabled,
       instructions: parsed.data.instructions,
       complianceConfirmed: parsed.data.complianceConfirmed,
+      updatedBy: actor,
+      complianceConfirmedBy: parsed.data.enabled ? actor : null,
+      complianceConfirmedAt: confirmedAt,
     });
     res.json(saved);
   } catch {
