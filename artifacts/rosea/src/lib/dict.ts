@@ -170,6 +170,7 @@ export const en = {
   card: { browse: "Browse packages", packages: (n: number) => `${n} packages` },
   games: {
     eyebrow: "The catalog", title: "All games", popularTitle: "Popular games",
+    newGamesTitle: "New Games for Top-Up",
     sub: "Pick a world, then a package. Everything is confirmed with you before fulfillment.",
     popularSub: "Our editor's picks — a hand-chosen selection, not a sales ranking.",
     all: "All", popularOnly: "Popular picks", sort: "Sort by", filters: "Filter by category",
@@ -421,6 +422,7 @@ export const ar: Dict = {
   card: { browse: "تصفح الباقات", packages: (n: number) => `${n} باقات` },
   games: {
     eyebrow: "الكتالوج", title: "كل الألعاب", popularTitle: "الألعاب المميزة",
+    newGamesTitle: "ألعاب جديدة للشحن",
     sub: "اختر اللعبة والباقة المناسبة. نؤكد التفاصيل قبل التنفيذ.",
     popularSub: "اختيارات فريق التحرير — تشكيلة منتقاة، وليست ترتيبًا حسب المبيعات.",
     all: "الكل", popularOnly: "المختارات المميزة", sort: "ترتيب حسب", filters: "التصفية حسب الفئة",
