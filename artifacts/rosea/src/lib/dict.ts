@@ -128,7 +128,7 @@ export const en = {
   checkout: {
     eyebrow: "Checkout", title: "Almost ready", sub: "Add your details and player IDs. We prepare a WhatsApp message; you press Send, then we confirm everything together.",
     details: "Your details", name: "Name", namePh: "Your name", phone: "Phone (Algerian mobile)", phonePh: "05XX XX XX XX",
-    accounts: "Game accounts", accountsNote: "Enter only the in-game ID and any required server. Checks validate format only; they do not look up or verify accounts with game servers. Never enter a password, verification code or login token.",
+    accounts: "Game accounts", accountsNote: "Enter the in-game ID and any required server or platform. Checks validate the entered format or selection only; they do not look up or verify accounts with game servers. Never enter a password, verification code or login token.",
     choose: (x: string) => `Choose ${x}`, notes: "Notes", optional: "(optional)", notesPh: "Anything we should know?",
     privacy: "Your details are only placed inside the WhatsApp message and are not saved on this site. Celestia confirms requirements, availability and price before fulfillment. No online payment.",
     submit: "Prepare request on WhatsApp", summary: "Order summary", edit: "Edit",
@@ -140,7 +140,7 @@ export const en = {
     idFormatHint: (x: string) => `Expected format: ${x}.`, idFormatValid: "Format looks valid; no lookup was made against game servers.",
     errSecret: "Only your player ID is needed. Never share a password or code.",
     errServer: (x: string) => `Please provide your ${x}.`, errServerFormat: (x: string) => `Please enter a valid value: ${x}.`,
-    serverFormatHint: (x: string) => `Expected format: ${x}.`, serverSelectHint: "Select the server you use in the game.", serverFormatValid: "Format looks valid.",
+    serverFormatHint: (x: string) => `Expected format: ${x}.`, serverSelectHint: "Select the server you use in the game.", platformSelectHint: "Select the platform where you use this account.", serverFormatValid: "Entry recorded; no account lookup was made.",
     errNote: "Please remove any password or code. We never need them.",
     errSummary: "Please check the highlighted fields.",
     msg: {
@@ -312,7 +312,7 @@ export const ar: Dict = {
   checkout: {
     eyebrow: "إتمام الطلب", title: "بقيت خطوة واحدة", sub: "أدخل بيانات التواصل ومعرّفات اللاعب. نجهّز رسالة واتساب، ثم يُرسل الطلب بعد مراجعة الرسالة.",
     details: "بيانات التواصل", name: "الاسم", namePh: "الاسم الكامل", phone: "الهاتف (رقم جوال جزائري)", phonePh: "05XX XX XX XX",
-    accounts: "حسابات الألعاب", accountsNote: "أدخل المعرّف داخل اللعبة والسيرفر المطلوب فقط. تتحقق الفحوصات من التنسيق فقط ولا تبحث عن الحساب أو تتحقق منه عبر خوادم الألعاب. لا تدخل كلمة مرور أو رمز تحقق أو رمز دخول.",
+    accounts: "حسابات الألعاب", accountsNote: "أدخل المعرّف داخل اللعبة والسيرفر أو المنصة المطلوبة. تتحقق الفحوصات من التنسيق أو الاختيار فقط، ولا تبحث عن الحساب أو تتحقق منه عبر خوادم الألعاب. لا تدخل كلمة مرور أو رمز تحقق أو رمز دخول.",
     choose: (x: string) => `اختر ${x}`, notes: "ملاحظات", optional: "(اختياري)", notesPh: "معلومات إضافية",
     privacy: "بياناتك توضع فقط داخل رسالة واتساب ولا تُحفظ على هذا الموقع. تؤكد سيليستيا المتطلبات والتوفر والسعر قبل التنفيذ. بدون دفع إلكتروني.",
     submit: "إعداد الطلب عبر واتساب", summary: "ملخص الطلب", edit: "تعديل",
@@ -324,7 +324,7 @@ export const ar: Dict = {
     idFormatHint: (x: string) => `التنسيق المطلوب: ${x}.`, idFormatValid: "التنسيق صحيح؛ لم يتم البحث عن الحساب عبر خوادم الألعاب.",
     errSecret: "معرّف اللاعب فقط مطلوب. لا تشارك كلمات المرور أو الرموز.",
     errServer: (x: string) => `يرجى تحديد ${x}.`, errServerFormat: (x: string) => `يرجى إدخال قيمة صحيحة: ${x}.`,
-    serverFormatHint: (x: string) => `التنسيق المطلوب: ${x}.`, serverSelectHint: "اختر السيرفر الذي تستخدمه داخل اللعبة.", serverFormatValid: "التنسيق صحيح.",
+    serverFormatHint: (x: string) => `التنسيق المطلوب: ${x}.`, serverSelectHint: "اختر السيرفر الذي تستخدمه داخل اللعبة.", platformSelectHint: "اختر المنصة التي تستخدم عليها هذا الحساب.", serverFormatValid: "تم تسجيل القيمة؛ لم يتم البحث عن الحساب.",
     errNote: "يرجى حذف أي كلمة مرور أو رمز. لا نحتاجها أبدًا.",
     errSummary: "يرجى مراجعة الحقول المحددة.",
     msg: {

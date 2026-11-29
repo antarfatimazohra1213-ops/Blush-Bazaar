@@ -135,6 +135,14 @@ const TEXT_SERVER_RULES: Record<string, TextServerRule> = {
     },
     inputMode: "text",
   },
+  "identity-v": {
+    pattern: /^[\s\S]+$/,
+    format: {
+      en: "enter the server name exactly as shown in your game; compatibility is confirmed separately",
+      ar: "أدخل اسم السيرفر تمامًا كما يظهر في اللعبة؛ يُؤكَّد التوافق بشكل منفصل",
+    },
+    inputMode: "text",
+  },
 };
 
 export function getPlayerIdRule(gameSlug: string): PlayerIdRule {

@@ -20,7 +20,7 @@ import {
 } from "@/lib/player-id-validation";
 
 type Fields = { name: string; phone: string; note: string };
-type Acct = { id: string; server: string };
+type Acct = { id: string; server: string; platform: string };
 type Errors = Record<string, string | undefined>;
 
 const inputCls = "mt-1.5 h-12 w-full rounded-2xl border bg-card px-4 text-base outline-none transition focus:border-[hsl(var(--rose))] md:text-sm";
@@ -31,7 +31,7 @@ function validate(f: Fields, lines: ResolvedLine[], acct: Record<string, Acct>, 
   if (f.name.trim().length < 2) e.name = t.checkout.errName;
   if (!normalizeDzPhone(f.phone)) e.phone = t.checkout.errPhone;
   lines.forEach((l, i) => {
-    const a = acct[l.key] ?? { id: "", server: "" };
+    const a = acct[l.key] ?? { id: "", server: "", platform: "" };
     if (!a.id.trim()) e[`id-${i}`] = t.checkout.errId(l.game.accountLabel[lang]);
     else if (SECRET.test(a.id)) e[`id-${i}`] = t.checkout.errSecret;
     else if (!isPlayerIdValid(l.game.slug, a.id)) {
@@ -44,26 +44,29 @@ function validate(f: Fields, lines: ResolvedLine[], acct: Record<string, Acct>, 
         ? t.checkout.errServer(l.game.server.label[lang])
         : t.checkout.errServerFormat(getTextServerRule(l.game.slug).format[lang]);
     }
+    if (l.game.platform && !isServerValueValid(l.game.slug, l.game.platform, a.platform)) {
+      e[`platform-${i}`] = t.checkout.errServer(l.game.platform.label[lang]);
+    }
   });
   if (SECRET.test(f.note)) e.note = t.checkout.errNote;
   return e;
 }
 
-function serverDisplay(l: ResolvedLine, value: string, lang: Lang) {
-  const s = l.game.server;
+function fieldDisplay(gameSlug: string, s: NonNullable<ResolvedLine["game"]["server"]>, value: string, lang: Lang) {
   if (s?.kind === "select") return s.options.find((o) => o.value === value)?.label[lang] ?? value;
-  return normalizeServerValue(l.game.slug, s, value);
+  return normalizeServerValue(gameSlug, s, value);
 }
 
 function buildMessage(lines: ResolvedLine[], f: Fields, acct: Record<string, Acct>, totals: { known: number; unpriced: number; total: number | null }, t: Dict, lang: Lang) {
   const m = t.checkout.msg;
   const out = [m.hello, ""];
   lines.forEach((l, i) => {
-    const a = acct[l.key];
+    const a = acct[l.key] ?? { id: "", server: "", platform: "" };
     out.push(`${i + 1}. ${l.game.name} — ${amountLabel(l.game, l.pkg, lang)}`);
     out.push(`   ${m.qty}: ${l.qty} | ${m.unit}: ${priceLabel(l.unit, lang)} | ${m.line}: ${l.lineTotal === null ? t.price.onRequest : formatDZD(l.lineTotal, lang)}`);
     out.push(`   ${l.game.accountLabel[lang]}: ${normalizePlayerId(l.game.slug, a.id)}`);
-    if (l.game.server) out.push(`   ${l.game.server.label[lang]}: ${serverDisplay(l, a.server, lang)}`);
+    if (l.game.server) out.push(`   ${l.game.server.label[lang]}: ${fieldDisplay(l.game.slug, l.game.server, a.server, lang)}`);
+    if (l.game.platform) out.push(`   ${l.game.platform.label[lang]}: ${fieldDisplay(l.game.slug, l.game.platform, a.platform, lang)}`);
     out.push("");
   });
   if (totals.unpriced > 0) {
@@ -104,8 +107,8 @@ export default function Checkout() {
   const blur = (k: string) => setTouched((p) => ({ ...p, [k]: true }));
   const set = (k: keyof Fields) => (e: { target: { value: string } }) => { setF((p) => ({ ...p, [k]: e.target.value })); touch(k); };
   const setA = (key: string, i: number, k: keyof Acct) => (e: { target: { value: string } }) => {
-    setAcct((p) => ({ ...p, [key]: { ...(p[key] ?? { id: "", server: "" }), [k]: e.target.value } }));
-    touch(`${k === "id" ? "id" : "server"}-${i}`);
+    setAcct((p) => ({ ...p, [key]: { ...(p[key] ?? { id: "", server: "", platform: "" }), [k]: e.target.value } }));
+    touch(`${k}-${i}`);
   };
 
   const submit = (e: FormEvent) => {
@@ -151,7 +154,7 @@ export default function Checkout() {
             <p className="mt-1 flex items-start gap-2 text-xs text-muted-foreground"><ShieldCheck className="h-4 w-4 shrink-0 text-[hsl(var(--rose))]" />{t.checkout.accountsNote}</p>
             <div className="mt-5 space-y-4">
               {lines.map((l, i) => {
-                const a = acct[l.key] ?? { id: "", server: "" };
+                const a = acct[l.key] ?? { id: "", server: "", platform: "" };
                 const s = l.game.server;
                 const idKey = `id-${i}`;
                 const idRule = getPlayerIdRule(l.game.slug);
@@ -181,6 +184,17 @@ export default function Checkout() {
                         : serverTouched
                           ? s.kind === "select" ? t.checkout.errServer(s.label[lang]) : t.checkout.errServerFormat(serverFormat)
                           : serverHint)
+                  : "";
+                const platform = l.game.platform;
+                const platformKey = `platform-${i}`;
+                const platformHasValue = !!a.platform;
+                const platformValid = platform ? isServerValueValid(l.game.slug, platform, a.platform) : false;
+                const platformErrorVisible = !!errors[platformKey] || (!!platform && touched[platformKey] && !platformValid);
+                const platformFeedback = platform
+                  ? errors[platformKey]
+                    ?? (!platformHasValue
+                      ? (touched[platformKey] ? t.checkout.errServer(platform.label[lang]) : t.checkout.platformSelectHint)
+                      : platformValid ? t.checkout.serverFormatValid : t.checkout.errServer(platform.label[lang]))
                   : "";
                 return (
                   <fieldset key={l.key} className="rounded-[1.4rem] border border-border bg-background/60 p-4" data-testid={`fieldset-account-${l.pkg.id}`}>
@@ -247,6 +261,28 @@ export default function Checkout() {
                             className={`mt-1.5 text-xs font-semibold ${serverErrorVisible ? "text-destructive" : serverHasValue && serverValid ? "text-[hsl(var(--wine))]" : "text-muted-foreground"}`}
                             data-testid={`status-server-format-${l.game.slug}-${i}`}>
                             {serverFeedback}
+                          </p>
+                        </div>
+                      )}
+                      {platform?.kind === "select" && (
+                        <div>
+                          <label htmlFor={`co-platform-${i}`} className="text-sm font-bold">{platform.label[lang]}</label>
+                          <select
+                            {...ctl(platformKey, platformErrorVisible ? "border-destructive" : "")}
+                            required
+                            value={a.platform}
+                            onChange={setA(l.key, i, "platform")}
+                            onBlur={() => blur(platformKey)}
+                            aria-invalid={platformErrorVisible}
+                            aria-describedby={`co-${platformKey}-status`}
+                          >
+                            <option value="">{t.checkout.choose(platform.label[lang])}</option>
+                            {platform.options.map((o) => <option key={o.value} value={o.value}>{o.label[lang]}</option>)}
+                          </select>
+                          <p id={`co-${platformKey}-status`} role={platformErrorVisible ? "alert" : "status"} aria-live="polite"
+                            className={`mt-1.5 text-xs font-semibold ${platformErrorVisible ? "text-destructive" : platformHasValue && platformValid ? "text-[hsl(var(--wine))]" : "text-muted-foreground"}`}
+                            data-testid={`status-platform-${l.game.slug}-${i}`}>
+                            {platformFeedback}
                           </p>
                         </div>
                       )}

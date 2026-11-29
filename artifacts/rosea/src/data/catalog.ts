@@ -35,6 +35,7 @@ export type Game = {
   accountPlaceholder: L;
   accountHint: L;
   server: ServerField | null;
+  platform?: ServerField | null;
   note?: L;
   packages: Package[];
 };
@@ -191,9 +192,9 @@ export const GAMES: Game[] = [
       ar: "يمكن طلب الأصداء لحساب Identity V. أرسل معرّفك داخل اللعبة، وسنؤكد التوفر والسعر قبل تنفيذ أي طلب.",
     },
     accountLabel: { en: "Game ID", ar: "معرّف اللعبة" }, accountPlaceholder: { en: "Your numeric in-game ID", ar: "المعرّف الرقمي داخل اللعبة" },
-    accountHint: { en: "Copy the complete numeric Game ID from your profile; the top-up route may also require a server, which we confirm separately.", ar: "انسخ معرّف اللعبة الرقمي كاملًا من ملفك الشخصي؛ قد تتطلب طريقة الشحن سيرفرًا أيضًا، وسنؤكده بشكل منفصل." },
-    note: { en: "Server and region requirements vary by top-up route. We confirm them with you before fulfillment.", ar: "تختلف متطلبات السيرفر والمنطقة حسب طريقة الشحن. نؤكدها معك قبل التنفيذ." },
-    server: null,
+    accountHint: { en: "Copy the complete numeric Game ID from your profile. The official top-up route also asks for a server; enter its exact name as shown in your game.", ar: "انسخ معرّف اللعبة الرقمي كاملًا من ملفك الشخصي. تطلب طريقة الشحن الرسمية السيرفر أيضًا؛ أدخل اسمه تمامًا كما يظهر في اللعبة." },
+    note: { en: "The official route requires a server, and its available choices may vary. Enter the exact name shown for your account; we confirm compatibility before fulfillment. Entering an ID does not verify the account.", ar: "تتطلب الطريقة الرسمية سيرفرًا، وقد تختلف الخيارات المتاحة. أدخل الاسم المطابق لما يظهر لحسابك؛ نؤكد التوافق قبل التنفيذ. إدخال المعرّف لا يعني التحقق من الحساب." },
+    server: { kind: "text", label: { en: "Server", ar: "السيرفر" }, placeholder: { en: "Enter the server name shown in-game", ar: "أدخل اسم السيرفر كما يظهر داخل اللعبة" }, hint: { en: "Copy the exact server name from your account. We confirm whether it is supported.", ar: "انسخ اسم السيرفر كما يظهر في حسابك. نؤكد مدى دعمه." } },
     packages: [pk("identity-v-60", 60), pk("identity-v-185", 185), pk("identity-v-305", 305), pk("identity-v-690", 690), pk("identity-v-2025", 2025), pk("identity-v-3350", 3350)],
   },
   {
@@ -205,9 +206,16 @@ export const GAMES: Game[] = [
       ar: "يمكن طلب لاتيس لحساب Marvel Rivals. أرسل معرّف الحساب، وسنؤكد التوفر والسعر معك قبل تنفيذ أي طلب.",
     },
     accountLabel: { en: "Player UID", ar: "رقم UID اللاعب" }, accountPlaceholder: { en: "Your in-game UID", ar: "رقم UID داخل اللعبة" },
-    accountHint: { en: "Copy the complete UID from your in-game profile exactly. Platform and server requirements depend on the top-up route and are confirmed separately.", ar: "انسخ رقم UID كاملًا كما يظهر في ملفك الشخصي داخل اللعبة. تعتمد متطلبات المنصة والسيرفر على طريقة الشحن ويُؤكَّد ذلك بشكل منفصل." },
-    note: { en: "The exact top-up route depends on platform and server support; we confirm availability before fulfillment.", ar: "تعتمد طريقة الشحن على دعم المنصة والسيرفر؛ نؤكد التوفر قبل التنفيذ." },
-    server: null,
+    accountHint: { en: "Copy the complete UID from your in-game profile exactly. Choose the platform where this account is used; account progress does not transfer between platforms.", ar: "انسخ رقم UID كاملًا كما يظهر في ملفك الشخصي داخل اللعبة. اختر المنصة التي تستخدم عليها هذا الحساب؛ لا ينتقل التقدم بين المنصات." },
+    note: { en: "The official GamesClub route displays server 11001. The game has one shared server; platform accounts are separate. We confirm top-up availability before fulfillment, and entering an ID does not verify the account.", ar: "تعرض طريقة GamesClub الرسمية السيرفر 11001. للعبة سيرفر مشترك واحد، لكن حسابات المنصات منفصلة. نؤكد توفر الشحن قبل التنفيذ؛ إدخال المعرّف لا يعني التحقق من الحساب." },
+    server: { kind: "select", label: { en: "Server", ar: "السيرفر" }, options: [{ value: "11001", label: { en: "11001", ar: "11001" } }] },
+    platform: { kind: "select", label: { en: "Platform", ar: "المنصة" }, options: [
+      { value: "Steam", label: { en: "Steam", ar: "Steam" } },
+      { value: "PlayStation", label: { en: "PlayStation", ar: "PlayStation" } },
+      { value: "Xbox", label: { en: "Xbox", ar: "Xbox" } },
+      { value: "Epic Store", label: { en: "Epic Store", ar: "Epic Store" } },
+      { value: "Loading Bay", label: { en: "Loading Bay (NetEase)", ar: "Loading Bay (NetEase)" } },
+    ] },
     packages: [pk("marvel-rivals-100", 100), pk("marvel-rivals-500", 500), pk("marvel-rivals-1000", 1000), pk("marvel-rivals-2180", 2180), pk("marvel-rivals-5680", 5680)],
   },
 ];
