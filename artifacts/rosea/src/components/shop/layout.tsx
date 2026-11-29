@@ -6,7 +6,7 @@ import { SiWhatsapp } from "react-icons/si";
 import { Logo, Sparkle, Wordmark } from "./logo";
 import { SocialIcons } from "./social";
 import { useCart } from "@/lib/cart";
-import { useI18n, type Lang } from "@/lib/i18n";
+import { useI18n } from "@/lib/i18n";
 import { STORE, waLink } from "@/config";
 import { GAMES } from "@/data/catalog";
 
@@ -37,15 +37,11 @@ function useIsActive() {
 function LangSwitch({ className = "" }: { className?: string }) {
   const { t, lang, setLang } = useI18n();
   return (
-    <label className={`inline-flex h-11 items-center gap-1.5 rounded-full border border-border bg-card px-3.5 text-sm font-bold text-[hsl(var(--wine))] transition hover:bg-secondary ${className}`}>
-      <Languages className="h-4 w-4 shrink-0" aria-hidden="true" />
-      <select value={lang} onChange={(e) => setLang(e.currentTarget.value as Lang)} aria-label={t.header.language} data-testid="select-language"
-        className="h-full cursor-pointer appearance-none bg-transparent text-sm font-bold text-[hsl(var(--wine))] outline-none">
-        <option value="en">English</option>
-        <option value="ar">العربية</option>
-        <option value="fr">Français</option>
-      </select>
-    </label>
+    <button type="button" onClick={() => setLang(lang === "ar" ? "en" : "ar")} aria-label={t.header.switchLabel} data-testid="button-language"
+      lang={lang === "ar" ? "en" : "ar"}
+      className={`inline-flex h-11 items-center gap-1.5 rounded-full border border-border bg-card px-3.5 text-sm font-bold text-[hsl(var(--wine))] transition hover:bg-secondary active:scale-95 ${className}`}>
+      <Languages className="h-4 w-4" />{t.header.switchTo}
+    </button>
   );
 }
 

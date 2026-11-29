@@ -4,7 +4,7 @@ import { SAMPLE_REVIEWS } from "@/data/reviews";
 import { useI18n } from "@/lib/i18n";
 
 export function ReviewsCarousel() {
-  const { t, dir, lang } = useI18n();
+  const { t, dir } = useI18n();
   const ref = useRef<HTMLDivElement>(null);
   const go = (step: 1 | -1) => {
     const el = ref.current;
@@ -18,7 +18,7 @@ export function ReviewsCarousel() {
     <div className="relative">
       <div ref={ref} role="region" aria-label={t.home.reviewsRegion} tabIndex={0}
         className="no-scrollbar -mx-5 flex snap-x snap-mandatory gap-4 overflow-x-auto scroll-px-5 px-5 pb-3 pt-1" data-testid="carousel-reviews">
-        {SAMPLE_REVIEWS.filter((r) => r.lang === lang).map((r) => (
+        {SAMPLE_REVIEWS.map((r) => (
           <article key={r.id} data-card className="soft-card w-[78%] max-w-[300px] shrink-0 snap-start rounded-[1.6rem] p-5 text-center sm:w-[260px]" data-testid={`card-review-${r.id}`}>
             <div className="flex justify-center gap-1 text-[hsl(var(--primary))]" role="img" aria-label={t.home.heartsLabel(r.hearts)}>
               {Array.from({ length: 5 }, (_, i) => <Heart key={i} className={`h-4 w-4 ${i < r.hearts ? "fill-current" : "opacity-30"}`} />)}

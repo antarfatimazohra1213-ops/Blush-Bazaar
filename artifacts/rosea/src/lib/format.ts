@@ -7,7 +7,7 @@ const group = (n: number) => new Intl.NumberFormat("en-US").format(n).replace(/,
 
 export const formatDZD = (n: number, lang: Lang) => `${group(n)} ${lang === "ar" ? "د.ج" : "DZD"}`;
 export const priceLabel = (n: number | null, lang: Lang) =>
-  n === null || !(n > 0) ? (lang === "ar" ? "السعر عند الطلب" : lang === "fr" ? "Prix sur demande" : "Price on request") : formatDZD(n, lang);
+  n === null || !(n > 0) ? (lang === "ar" ? "السعر عند الطلب" : "Price on request") : formatDZD(n, lang);
 export const amountLabel = (game: Game, pkg: Package, lang: Lang) => `${group(pkg.amount)} ${game.currency[lang]}`;
 
 function setMeta(attr: "name" | "property", key: string, content: string) {
@@ -43,7 +43,7 @@ export function normalizeDzPhone(input: string): string | null {
   return m ? `0${m[1]}` : null;
 }
 
-/** Normalize multilingual search: lowercase, strip Arabic diacritics/tatweel, unify alef/ya/ta marbuta. */
+/** Normalize for bilingual search: lowercase, strip Arabic diacritics/tatweel, unify alef/ya/ta marbuta. */
 export function norm(s: string) {
   return s.toLowerCase()
     .replace(/[\u064B-\u0652\u0640]/g, "")
