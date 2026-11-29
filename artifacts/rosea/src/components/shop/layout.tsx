@@ -68,7 +68,11 @@ function AccountNavigation({ mobile = false, onDone, className = "" }: { mobile?
   }
 
   return (
-    <nav aria-label={t.auth.accountMenuLabel} className={`${mobile ? "mt-4 grid grid-cols-2 gap-2" : "items-center"} ${mobile ? "flex" : "hidden lg:flex"} ${className}`}>
+    <nav aria-label={t.auth.accountMenuLabel} className={`${mobile ? "mt-4 grid grid-cols-2 gap-2" : "items-center gap-1"} ${mobile ? "grid" : "hidden lg:flex"} ${className}`}>
+      <Link href="/wallet" onClick={onDone} data-testid={`link-${mobile ? "mobile-" : ""}wallet`}
+        className={`${mobile ? "justify-center rounded-2xl py-3.5" : "rounded-full px-3 py-2"} btn-outline inline-flex items-center text-sm font-bold`}>
+        {t.wallet.nav}
+      </Link>
       <Link href="/account" onClick={onDone} title={user.fullName || t.auth.account} data-testid={`link-${mobile ? "mobile-" : ""}account`}
         className={`${mobile ? "justify-center rounded-2xl py-3.5" : "max-w-36 rounded-full px-3 py-2"} btn-outline inline-flex items-center truncate text-sm font-bold`}>
         {user.firstName || t.auth.account}

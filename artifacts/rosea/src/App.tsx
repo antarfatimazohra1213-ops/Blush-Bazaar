@@ -2,7 +2,7 @@ import { useEffect, useRef, type ReactNode } from "react";
 import { QueryClient, QueryClientProvider, useQueryClient } from "@tanstack/react-query";
 import { MotionConfig } from "framer-motion";
 import { Redirect, Route, Switch, useLocation, useSearch, Router as WouterRouter } from "wouter";
-import { ClerkProvider, SignIn, SignUp, useClerk } from "@clerk/react";
+import { ClerkProvider, SignIn, SignUp, useClerk, useUser } from "@clerk/react";
 import { publishableKeyFromHost } from "@clerk/react/internal";
 import { shadcn } from "@clerk/themes";
 import { arSA } from "@clerk/localizations";
@@ -22,9 +22,12 @@ import Faq from "@/pages/faq";
 import Contact from "@/pages/contact";
 import ReviewsPage from "@/pages/reviews";
 import AdminReviewsPage from "@/pages/admin-reviews";
+import AdminWalletPage from "@/pages/admin-wallet";
 import AccountPage from "@/pages/account";
+import WalletPage from "@/pages/wallet";
 import NotFound from "@/pages/not-found";
 import { usePageMeta } from "@/lib/format";
+import { getWallet } from "@/lib/wallet-api";
 
 const queryClient = new QueryClient();
 const basePath = import.meta.env.BASE_URL.replace(/\/$/, "");
@@ -79,6 +82,7 @@ function stripBase(path: string) {
 
 function ClerkQueryClientCacheInvalidator() {
   const { addListener } = useClerk();
+  const { isLoaded, user } = useUser();
   const client = useQueryClient();
   const previousUserId = useRef<string | null | undefined>(undefined);
 
@@ -89,6 +93,15 @@ function ClerkQueryClientCacheInvalidator() {
     }
     previousUserId.current = userId;
   }), [addListener, client]);
+
+  useEffect(() => {
+    if (!isLoaded || !user) return;
+    void client.prefetchQuery({
+      queryKey: ["wallet"],
+      queryFn: getWallet,
+      staleTime: 60_000,
+    });
+  }, [client, isLoaded, user?.id]);
 
   return null;
 }
@@ -123,11 +136,16 @@ function ClerkProviderWithRoutes({ children }: { children: ReactNode }) {
 
 function authRedirectTarget(search: string) {
   const next = new URLSearchParams(search).get("next");
-  return next === "/admin/reviews" ? `${basePath}/admin/reviews` : `${basePath}/account`;
+  return next === "/admin/reviews" || next === "/admin/wallet"
+    ? `${basePath}${next}`
+    : `${basePath}/account`;
 }
 
 function authRedirectQuery(search: string) {
-  return new URLSearchParams(search).get("next") === "/admin/reviews" ? "?next=%2Fadmin%2Freviews" : "";
+  const next = new URLSearchParams(search).get("next");
+  return next === "/admin/reviews" || next === "/admin/wallet"
+    ? `?next=${encodeURIComponent(next)}`
+    : "";
 }
 
 function SignInPage() {
@@ -174,7 +192,9 @@ function Router() {
           <Route path="/contact" component={Contact} />
           <Route path="/reviews" component={ReviewsPage} />
           <Route path="/admin/reviews" component={AdminReviewsPage} />
+          <Route path="/admin/wallet" component={AdminWalletPage} />
           <Route path="/account" component={AccountPage} />
+          <Route path="/wallet" component={WalletPage} />
           <Route path="/sign-in/*?" component={SignInPage} />
           <Route path="/sign-up/*?" component={SignUpPage} />
           <Route component={NotFound} />

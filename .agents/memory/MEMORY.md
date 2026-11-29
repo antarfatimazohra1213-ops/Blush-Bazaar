@@ -1,1 +1,2 @@
 - [Celestia store scope](celestia-scope.md) — In-place bilingual gaming boutique; Wisteria-inspired cream/blush styling, complete Arabic RTL, honest placeholders and WhatsApp orders.
+- [Celestia wallet rules](celestia-wallet.md) — Manual DZD store credit; private PostgreSQL proof images, admin verification, and no crypto custody or automatic transfers.
