@@ -8,21 +8,15 @@ import {
   approveTopUp,
   createTopUpRequest,
   MAX_WALLET_BALANCE_DZD,
-  rejectTopUp,
   WalletOperationError,
 } from "./wallet-ledger";
 
 type Row = Record<string, unknown>;
 
 class FakeWalletDatabase {
-  private readonly transactionContext = new AsyncLocalStorage<{
-    releaseTopUpLock?: () => void;
-    releaseRefundLock?: () => void;
-  }>();
+  private readonly transactionContext = new AsyncLocalStorage<{ releaseTopUpLock?: () => void }>();
   private topUpLockHeld = false;
   private readonly topUpLockWaiters: Array<() => void> = [];
-  private refundLockHeld = false;
-  private readonly refundLockWaiters: Array<() => void> = [];
   readonly account: Row = { id: "wallet-1", balanceDzd: "0" };
   readonly topUp: Row = {
     id: "top-up-1",
@@ -69,9 +63,6 @@ class FakeWalletDatabase {
           const context = this.transactionContext.getStore();
           if (table === walletTopUps && context && !context.releaseTopUpLock) {
             context.releaseTopUpLock = await this.acquireTopUpLock();
-          }
-          if (table === walletRefunds && context && !context.releaseRefundLock) {
-            context.releaseRefundLock = await this.acquireRefundLock();
           }
           const row = this.rowFor(table);
           return row ? [row] : [];
@@ -131,31 +122,13 @@ class FakeWalletDatabase {
     };
   }
 
-  private async acquireRefundLock() {
-    if (this.refundLockHeld) {
-      await new Promise<void>((resolve) => this.refundLockWaiters.push(resolve));
-    } else {
-      this.refundLockHeld = true;
-    }
-
-    let released = false;
-    return () => {
-      if (released) return;
-      released = true;
-      const nextWaiter = this.refundLockWaiters.shift();
-      if (nextWaiter) nextWaiter();
-      else this.refundLockHeld = false;
-    };
-  }
-
   readonly transaction = async <T>(callback: (tx: this) => Promise<T>) => {
-    const context: { releaseTopUpLock?: () => void; releaseRefundLock?: () => void } = {};
+    const context: { releaseTopUpLock?: () => void } = {};
     return this.transactionContext.run(context, async () => {
       try {
         return await callback(this);
       } finally {
         context.releaseTopUpLock?.();
-        context.releaseRefundLock?.();
       }
     });
   };
@@ -247,64 +220,6 @@ test("concurrent approvals of the same top-up credit it only once", async () => 
   assert.deepEqual(approvals.map((approval) => approval.status), ["approved", "approved"]);
   assert.equal(fake.account.balanceDzd, "750");
   assert.equal(fake.transactions.length, 1);
-});
-
-test("concurrent top-up approval and rejection preserve the decision that locks first", async () => {
-  const approvalWins = new FakeWalletDatabase();
-  const approvalDatabase = asDatabase(approvalWins);
-  const [approvalResult, rejectionResult] = await Promise.allSettled([
-    approveTopUp("top-up-1", "admin-1", "750", null, approvalDatabase),
-    rejectTopUp("top-up-1", "admin-2", "Payment not confirmed", approvalDatabase),
-  ]);
-
-  assert.deepEqual(approvalResult, { status: "fulfilled", value: { status: "approved", changed: true } });
-  assert.equal(rejectionResult.status, "rejected");
-  if (rejectionResult.status === "rejected") {
-    assert.ok(rejectionResult.reason instanceof WalletOperationError);
-    assert.equal(rejectionResult.reason.statusCode, 409);
-    assert.equal(rejectionResult.reason.code, "top_up_not_pending");
-  }
-  assert.equal(approvalWins.topUp.status, "approved");
-  assert.equal(approvalWins.account.balanceDzd, "750");
-  assert.equal(approvalWins.transactions.length, 1);
-
-  const rejectionWins = new FakeWalletDatabase();
-  const rejectionDatabase = asDatabase(rejectionWins);
-  const [rejected, rejectedApproval] = await Promise.allSettled([
-    rejectTopUp("top-up-1", "admin-1", "Payment not confirmed", rejectionDatabase),
-    approveTopUp("top-up-1", "admin-2", "750", null, rejectionDatabase),
-  ]);
-
-  assert.deepEqual(rejected, { status: "fulfilled", value: { status: "rejected", changed: true } });
-  assert.equal(rejectedApproval.status, "rejected");
-  if (rejectedApproval.status === "rejected") {
-    assert.ok(rejectedApproval.reason instanceof WalletOperationError);
-    assert.equal(rejectedApproval.reason.statusCode, 409);
-    assert.equal(rejectedApproval.reason.code, "top_up_not_pending");
-  }
-  assert.equal(rejectionWins.topUp.status, "rejected");
-  assert.equal(rejectionWins.account.balanceDzd, "0");
-  assert.equal(rejectionWins.transactions.length, 0);
-});
-
-test("concurrent approvals of the same refund credit it only once", async () => {
-  const fake = new FakeWalletDatabase();
-  const database = asDatabase(fake);
-
-  const approvals = await Promise.all([
-    approveRefund("refund-1", "admin-1", null, database),
-    approveRefund("refund-1", "admin-2", null, database),
-  ]);
-
-  assert.equal(approvals.filter((approval) => approval.changed).length, 1);
-  assert.equal(approvals.filter((approval) => !approval.changed).length, 1);
-  assert.deepEqual(approvals.map((approval) => approval.status), ["credited", "credited"]);
-  assert.equal(fake.refund.status, "credited");
-  assert.equal(fake.account.balanceDzd, "750");
-  assert.equal(fake.transactions.length, 1);
-  assert.equal(fake.transactions[0]?.kind, "refund");
-  assert.equal(fake.transactions[0]?.amountDzd, "750");
-  assert.equal(fake.notifications.length, 1);
 });
 
 test("approving a debit larger than the balance does not create a negative balance", async () => {

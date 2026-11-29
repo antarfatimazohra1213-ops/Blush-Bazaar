@@ -1,9 +1,0 @@
-{
-  "extends": "./tsconfig.json",
-  "include": ["src/**/*", "tests/**/*.ts", "tests/**/*.tsx"],
-  "exclude": ["node_modules", "build", "dist"],
-  "compilerOptions": {
-    "noEmit": true,
-    "types": ["node", "vite/client", "vitest/globals"]
-  }
-}

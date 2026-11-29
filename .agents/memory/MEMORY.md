@@ -1,4 +1,3 @@
 - [Celestia store scope](celestia-scope.md) — In-place bilingual gaming boutique; Wisteria-inspired cream/blush styling, complete Arabic RTL, honest placeholders and WhatsApp orders.
 - [Celestia wallet rules](celestia-wallet.md) — Manual DZD store credit; private PostgreSQL proof images, admin verification, and no crypto custody or automatic transfers.
 - [Game ID checks](celestia-player-ids.md) — Validate only documented identifier shape; avoid guessed length limits and state that no game-server lookup occurs.
-- [React test runtime](react-test-runtime.md) — Check Node compatibility when updating Vitest or jsdom; current releases may require a newer runtime.
