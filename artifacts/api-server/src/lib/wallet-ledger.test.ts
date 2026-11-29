@@ -8,6 +8,7 @@ import {
   approveTopUp,
   createTopUpRequest,
   MAX_WALLET_BALANCE_DZD,
+  rejectTopUp,
   WalletOperationError,
 } from "./wallet-ledger";
 
@@ -246,6 +247,44 @@ test("concurrent approvals of the same top-up credit it only once", async () => 
   assert.deepEqual(approvals.map((approval) => approval.status), ["approved", "approved"]);
   assert.equal(fake.account.balanceDzd, "750");
   assert.equal(fake.transactions.length, 1);
+});
+
+test("concurrent top-up approval and rejection preserve the decision that locks first", async () => {
+  const approvalWins = new FakeWalletDatabase();
+  const approvalDatabase = asDatabase(approvalWins);
+  const [approvalResult, rejectionResult] = await Promise.allSettled([
+    approveTopUp("top-up-1", "admin-1", "750", null, approvalDatabase),
+    rejectTopUp("top-up-1", "admin-2", "Payment not confirmed", approvalDatabase),
+  ]);
+
+  assert.deepEqual(approvalResult, { status: "fulfilled", value: { status: "approved", changed: true } });
+  assert.equal(rejectionResult.status, "rejected");
+  if (rejectionResult.status === "rejected") {
+    assert.ok(rejectionResult.reason instanceof WalletOperationError);
+    assert.equal(rejectionResult.reason.statusCode, 409);
+    assert.equal(rejectionResult.reason.code, "top_up_not_pending");
+  }
+  assert.equal(approvalWins.topUp.status, "approved");
+  assert.equal(approvalWins.account.balanceDzd, "750");
+  assert.equal(approvalWins.transactions.length, 1);
+
+  const rejectionWins = new FakeWalletDatabase();
+  const rejectionDatabase = asDatabase(rejectionWins);
+  const [rejected, rejectedApproval] = await Promise.allSettled([
+    rejectTopUp("top-up-1", "admin-1", "Payment not confirmed", rejectionDatabase),
+    approveTopUp("top-up-1", "admin-2", "750", null, rejectionDatabase),
+  ]);
+
+  assert.deepEqual(rejected, { status: "fulfilled", value: { status: "rejected", changed: true } });
+  assert.equal(rejectedApproval.status, "rejected");
+  if (rejectedApproval.status === "rejected") {
+    assert.ok(rejectedApproval.reason instanceof WalletOperationError);
+    assert.equal(rejectedApproval.reason.statusCode, 409);
+    assert.equal(rejectedApproval.reason.code, "top_up_not_pending");
+  }
+  assert.equal(rejectionWins.topUp.status, "rejected");
+  assert.equal(rejectionWins.account.balanceDzd, "0");
+  assert.equal(rejectionWins.transactions.length, 0);
 });
 
 test("concurrent approvals of the same refund credit it only once", async () => {

@@ -179,8 +179,13 @@ export async function approveTopUp(
   });
 }
 
-export async function rejectTopUp(id: string, actorClerkUserId: string, adminNote: string | null) {
-  return db.transaction(async (tx) => {
+export async function rejectTopUp(
+  id: string,
+  actorClerkUserId: string,
+  adminNote: string | null,
+  database: typeof db = db,
+) {
+  return database.transaction(async (tx) => {
     const [row] = await tx.select().from(walletTopUps).where(eq(walletTopUps.id, id)).for("update");
     if (!row) throw new WalletOperationError(404, "top_up_not_found");
     if (row.status === "rejected") return { status: row.status, changed: false };
