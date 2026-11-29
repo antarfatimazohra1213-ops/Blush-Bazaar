@@ -1,1 +1,1 @@
-- [Boutique scope](boutique-scope.md) — Original feminine pink shop inspired by Wisteria; DZD prices and WhatsApp ordering.
+- [Lauren store scope](lauren-scope.md) — Existing boutique replaced by a premium gaming top-up store; editable DZD pricing, WhatsApp requests, no online payments.

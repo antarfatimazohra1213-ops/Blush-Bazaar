@@ -1,16 +1,25 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
-import { getProduct, type Product } from "@/data/products";
+import { getGame, getPackage, isPriced, type Game, type Package } from "@/data/catalog";
 import { STORE } from "@/config";
 
-const KEY = "rosea-cart-v1";
+/** New namespace: old store carts (other keys) are ignored and left untouched. */
+const KEY = "lauren-cart-v1";
 
-export type CartLine = { slug: string; qty: number };
-export type ResolvedLine = { product: Product; qty: number; lineTotal: number };
+export type CartLine = { game: string; pkg: string; qty: number };
+export type ResolvedLine = { key: string; game: Game; pkg: Package; qty: number; unit: number | null; lineTotal: number | null };
+
+export const lineKey = (game: string, pkg: string) => `${game}::${pkg}`;
 
 export const clampQty = (n: unknown) => {
   const v = Math.floor(Number(n));
   if (!Number.isFinite(v)) return 1;
   return Math.min(STORE.maxQty, Math.max(1, v));
+};
+
+const valid = (game: unknown, pkg: unknown): game is string => {
+  if (typeof game !== "string" || typeof pkg !== "string") return false;
+  const g = getGame(game);
+  return !!g && !!getPackage(g, pkg);
 };
 
 function load(): CartLine[] {
@@ -19,14 +28,16 @@ function load(): CartLine[] {
     if (!raw) return [];
     const parsed: unknown = JSON.parse(raw);
     if (!Array.isArray(parsed)) return [];
-    const map = new Map<string, number>();
+    const map = new Map<string, CartLine>();
     for (const item of parsed) {
       if (!item || typeof item !== "object") continue;
-      const { slug, qty } = item as Record<string, unknown>;
-      if (typeof slug !== "string" || !getProduct(slug)) continue;
-      map.set(slug, clampQty((map.get(slug) ?? 0) + clampQty(qty)));
+      const { game, pkg, qty } = item as Record<string, unknown>;
+      if (!valid(game, pkg)) continue;
+      const k = lineKey(game, pkg as string);
+      const prev = map.get(k);
+      map.set(k, { game, pkg: pkg as string, qty: clampQty((prev?.qty ?? 0) + clampQty(qty)) });
     }
-    return [...map].map(([slug, qty]) => ({ slug, qty }));
+    return [...map.values()];
   } catch {
     return [];
   }
@@ -35,10 +46,14 @@ function load(): CartLine[] {
 type Ctx = {
   lines: ResolvedLine[];
   count: number;
-  subtotal: number;
-  add: (slug: string, qty?: number) => void;
-  setQty: (slug: string, qty: number) => void;
-  remove: (slug: string) => void;
+  /** Sum of priced lines only. */
+  knownSubtotal: number;
+  unpricedCount: number;
+  /** Exact total when every line is priced, otherwise null ("To be confirmed"). */
+  total: number | null;
+  add: (game: string, pkg: string, qty?: number) => void;
+  setQty: (key: string, qty: number) => void;
+  remove: (key: string) => void;
   clear: () => void;
 };
 
@@ -57,30 +72,37 @@ export function CartProvider({ children }: { children: ReactNode }) {
     return () => window.removeEventListener("storage", onStorage);
   }, []);
 
-  const add = useCallback((slug: string, qty = 1) => {
-    if (!getProduct(slug)) return;
+  const add = useCallback((game: string, pkg: string, qty = 1) => {
+    if (!valid(game, pkg)) return;
     setItems((prev) => {
-      const found = prev.find((l) => l.slug === slug);
-      if (found) return prev.map((l) => (l.slug === slug ? { ...l, qty: clampQty(l.qty + clampQty(qty)) } : l));
-      return [...prev, { slug, qty: clampQty(qty) }];
+      const found = prev.find((l) => l.game === game && l.pkg === pkg);
+      if (found) return prev.map((l) => (l === found ? { ...l, qty: clampQty(l.qty + clampQty(qty)) } : l));
+      return [...prev, { game, pkg, qty: clampQty(qty) }];
     });
   }, []);
-  const setQty = useCallback((slug: string, qty: number) => {
-    setItems((prev) => prev.map((l) => (l.slug === slug ? { ...l, qty: clampQty(qty) } : l)));
+  const setQty = useCallback((key: string, qty: number) => {
+    setItems((prev) => prev.map((l) => (lineKey(l.game, l.pkg) === key ? { ...l, qty: clampQty(qty) } : l)));
   }, []);
-  const remove = useCallback((slug: string) => setItems((prev) => prev.filter((l) => l.slug !== slug)), []);
+  const remove = useCallback((key: string) => setItems((prev) => prev.filter((l) => lineKey(l.game, l.pkg) !== key)), []);
   const clear = useCallback(() => setItems([]), []);
 
   const value = useMemo(() => {
     const lines: ResolvedLine[] = [];
     for (const l of items) {
-      const product = getProduct(l.slug);
-      if (product) lines.push({ product, qty: l.qty, lineTotal: product.price * l.qty });
+      const game = getGame(l.game);
+      const pkg = game && getPackage(game, l.pkg);
+      if (!game || !pkg) continue;
+      const unit = isPriced(pkg) ? pkg.priceDzd : null;
+      lines.push({ key: lineKey(l.game, l.pkg), game, pkg, qty: l.qty, unit, lineTotal: unit === null ? null : unit * l.qty });
     }
+    const knownSubtotal = lines.reduce((s, l) => s + (l.lineTotal ?? 0), 0);
+    const unpricedCount = lines.filter((l) => l.lineTotal === null).length;
     return {
       lines,
       count: lines.reduce((s, l) => s + l.qty, 0),
-      subtotal: lines.reduce((s, l) => s + l.lineTotal, 0),
+      knownSubtotal,
+      unpricedCount,
+      total: unpricedCount === 0 && lines.length > 0 ? knownSubtotal : null,
       add, setQty, remove, clear,
     };
   }, [items, add, setQty, remove, clear]);

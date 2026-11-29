@@ -1,11 +1,10 @@
 export const STORE = {
-  name: "Roséa",
-  tagline: "Little things, lovely days",
+  name: "Lauren",
+  tagline: "Top-ups, gracefully handled",
   whatsappNumber: "213652069902",
   whatsappDisplay: "0652 06 99 02",
   currency: "DZD",
   maxQty: 10,
-  deliveryNote: "Delivery fee confirmed on WhatsApp",
 } as const;
 
 export function waLink(text?: string) {

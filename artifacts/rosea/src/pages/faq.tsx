@@ -1,34 +1,33 @@
 import { Link } from "wouter";
-import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
 import { PageHead } from "@/components/shop/page-head";
 import { usePageMeta } from "@/lib/format";
 
-const FAQS = [
-  { q: "How do I place an order?", a: "Add pieces to your cart, go to checkout and fill in your name, phone and address. We prepare a WhatsApp message with your full order. Your order is only sent when you press Send in WhatsApp." },
-  { q: "Is my order confirmed once WhatsApp opens?", a: "Not yet. Once we receive your message, we reply on WhatsApp to confirm availability, the delivery fee and timing. Your order is confirmed only after that conversation." },
-  { q: "How much is delivery?", a: "The delivery fee depends on your wilaya and is agreed with you on WhatsApp before anything is confirmed. Prices on the site show the merchandise subtotal only." },
-  { q: "How do I pay?", a: "No payment is taken on this website. We agree on the payment method together on WhatsApp when we confirm your order." },
-  { q: "Can I choose a phone model or an initial?", a: "Yes. Add a note at checkout (for example your phone model or the letter you want) and we will confirm it with you on WhatsApp." },
-  { q: "Is my cart saved?", a: "Your cart is saved on this device's browser so it is still there after a refresh. Your personal details are not stored on the site." },
-  { q: "Can I change or cancel my order?", a: "Just message us on WhatsApp as soon as possible and we will do our best to help before the order is prepared." },
+const QA = [
+  ["How does ordering work?", "Choose a game package, add it to your cart, then fill in your name, phone and player ID at checkout. We prepare a WhatsApp message; you press Send and we reply to confirm."],
+  ["Why do some packages say Price on request?", "Prices change, so we only show a price once it is set. Otherwise we quote you on WhatsApp before anything is processed. A Price on request item is never free."],
+  ["Do you need my password?", "Never. We only need your player ID (or Roblox username) and server or region where it applies. Never share passwords, verification codes or login tokens with anyone."],
+  ["Is payment taken on this site?", "No. There is no online payment here. Payment and the final details are agreed with you on WhatsApp."],
+  ["Is every package always available?", "Package listings are illustrative and availability can change. For some games, such as Roblox and Love and Deepspace, the method depends on your account and region, so we confirm it with you first."],
+  ["Are you an official partner of these games?", "No. Lauren is an independent store and is not affiliated with or endorsed by any game publisher."],
+  ["Can I order for several games at once?", "Yes. Each cart line has its own player ID and server field at checkout."],
 ];
 
 export default function Faq() {
-  usePageMeta("FAQ", "Answers about ordering from Roséa on WhatsApp, delivery fees, payment and your cart.");
+  usePageMeta("FAQ", "Answers about ordering game top-ups with Lauren: pricing, player IDs, availability and WhatsApp confirmation.");
   return (
     <>
-      <PageHead eyebrow="FAQ" title={<>Good <em className="text-primary">questions</em></>}>Everything about ordering from our little boutique.</PageHead>
-      <section className="mx-auto max-w-3xl px-5 pt-4">
-        <Accordion type="single" collapsible className="space-y-3">
-          {FAQS.map((f, i) => (
-            <AccordionItem key={f.q} value={`q${i}`} className="rise rounded-[1.5rem] border-none bg-card px-6" style={{ animationDelay: `${i * 50}ms` }} data-testid={`faq-item-${i}`}>
-              <AccordionTrigger className="py-5 text-left font-serif text-lg hover:no-underline">{f.q}</AccordionTrigger>
-              <AccordionContent className="pb-5 text-muted-foreground">{f.a}</AccordionContent>
-            </AccordionItem>
-          ))}
-        </Accordion>
-        <p className="mt-10 text-center text-sm text-muted-foreground">Still wondering? <Link href="/contact" className="font-semibold text-primary underline underline-offset-4">Contact us</Link></p>
-      </section>
+      <PageHead eyebrow="FAQ" title={<>Good <em className="text-primary">questions.</em></>} />
+      <div className="mx-auto max-w-3xl px-5">
+        {QA.map(([q, a], i) => (
+          <details key={q} className="group border-b border-border py-5" data-testid={`faq-${i}`}>
+            <summary className="flex cursor-pointer list-none items-center justify-between gap-4 font-serif text-2xl">
+              {q}<span className="text-primary transition group-open:rotate-45">+</span>
+            </summary>
+            <p className="mt-3 text-muted-foreground">{a}</p>
+          </details>
+        ))}
+        <p className="mt-10 text-sm text-muted-foreground">Still curious? <Link href="/contact" className="font-semibold text-primary">Contact us</Link>.</p>
+      </div>
     </>
   );
 }
