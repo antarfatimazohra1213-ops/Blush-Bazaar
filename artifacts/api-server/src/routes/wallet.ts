@@ -50,13 +50,36 @@ type WalletRouterDependencies = {
   savePaymentMethodSettings?: (req: Request, settings: PaymentMethodSettingsInput) => Promise<unknown>;
 };
 
+const METHOD_NAMES = ["baridimob", "ccp", "binance"] as const;
+const MIN_PAYMENT_INSTRUCTIONS_LENGTH = 8;
+
+type PaymentMethodAvailabilityRow = {
+  method: (typeof METHOD_NAMES)[number];
+  enabled: boolean;
+  instructions: string;
+  complianceConfirmedAt: Date | null;
+};
+
+function isPaymentMethodReady(row: Pick<PaymentMethodAvailabilityRow, "enabled" | "instructions" | "complianceConfirmedAt">): boolean {
+  return row.enabled &&
+    Boolean(row.complianceConfirmedAt) &&
+    row.instructions.trim().length >= MIN_PAYMENT_INSTRUCTIONS_LENGTH;
+}
+
+export function customerAvailablePaymentMethods(rows: PaymentMethodAvailabilityRow[]) {
+  return rows.filter(isPaymentMethodReady).map(({ method, instructions }) => ({
+    method,
+    enabled: true,
+    instructions: instructions.trim(),
+  }));
+}
+
 export function createWalletRouter(
   adminGuard: typeof requireStoreAdmin = requireStoreAdmin,
   dependencies: WalletRouterDependencies = {},
 ): IRouter {
 const router: IRouter = Router();
 const PROOF_LIMIT_BYTES = 2 * 1024 * 1024;
-const METHOD_NAMES = ["baridimob", "ccp", "binance"] as const;
 const methodSchema = z.enum(METHOD_NAMES);
 const referenceSchema = z.string().trim().min(2).max(120);
 const amountSchema = z.string().regex(/^[1-9]\d{0,13}$/).refine(
@@ -239,8 +262,12 @@ router.get("/wallet", async (_req, res): Promise<void> => {
         createdAt: walletNotifications.createdAt,
         readAt: walletNotifications.readAt,
       }).from(walletNotifications).where(customerWalletOwnerFilter(res, walletNotifications.clerkUserId)).orderBy(desc(walletNotifications.createdAt)).limit(30),
-      db.select({ method: walletPaymentMethodSettings.method, enabled: walletPaymentMethodSettings.enabled, instructions: walletPaymentMethodSettings.instructions })
-        .from(walletPaymentMethodSettings).where(eq(walletPaymentMethodSettings.enabled, true)),
+      db.select({
+        method: walletPaymentMethodSettings.method,
+        enabled: walletPaymentMethodSettings.enabled,
+        instructions: walletPaymentMethodSettings.instructions,
+        complianceConfirmedAt: walletPaymentMethodSettings.complianceConfirmedAt,
+      }).from(walletPaymentMethodSettings),
     ]);
 
     res.json({
@@ -250,7 +277,7 @@ router.get("/wallet", async (_req, res): Promise<void> => {
       orderPayments: payments,
       transactions,
       notifications,
-      paymentMethods: methodRows.filter((row) => row.instructions.trim().length > 0),
+      paymentMethods: customerAvailablePaymentMethods(methodRows),
     });
   } catch (error) {
     if (operationError(res, error)) return;
@@ -276,7 +303,7 @@ router.post("/wallet/top-ups", async (req, res): Promise<void> => {
       .from(walletPaymentMethodSettings)
       .where(eq(walletPaymentMethodSettings.method, parsed.data.method))
       .limit(1);
-    if (!settings?.enabled || settings.instructions.trim().length < 1) {
+    if (!settings || !isPaymentMethodReady(settings)) {
       res.status(409).json({ error: "payment_method_unavailable" });
       return;
     }
@@ -572,7 +599,10 @@ router.put("/admin/wallet/payment-methods/:method", async (req, res): Promise<vo
     res.status(400).json({ error: "sensitive_payment_data" });
     return;
   }
-  if (parsed.data.enabled && (!parsed.data.complianceConfirmed || parsed.data.instructions.length < 8)) {
+  if (parsed.data.enabled && (
+    !parsed.data.complianceConfirmed ||
+    parsed.data.instructions.length < MIN_PAYMENT_INSTRUCTIONS_LENGTH
+  )) {
     res.status(400).json({ error: "payment_setup_incomplete" });
     return;
   }

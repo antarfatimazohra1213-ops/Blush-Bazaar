@@ -5,7 +5,7 @@ import { PgDialect } from "drizzle-orm/pg-core";
 import test from "node:test";
 import { walletNotifications, walletOrderPayments, walletRefunds, walletTopUps, walletTransactions } from "@workspace/db/schema";
 import { createRequireStoreAdmin } from "../middlewares/storeAdmin";
-import { createWalletRouter, customerWalletOwnerFilter } from "./wallet";
+import { createWalletRouter, customerAvailablePaymentMethods, customerWalletOwnerFilter } from "./wallet";
 
 const reviewEndpoints = [
   "/admin/wallet/top-ups/not-a-uuid/approve",
@@ -138,6 +138,25 @@ test("wallet payment settings can only be changed by a verified store admin", as
     complianceConfirmed: true,
   });
 
+  for (const invalidSetup of [
+    { enabled: true, instructions: "Transfer instructions", complianceConfirmed: false },
+    { enabled: true, instructions: "Short", complianceConfirmed: true },
+    { enabled: true, instructions: "   Short   ", complianceConfirmed: true },
+  ]) {
+    const response = await fetch(url, {
+      method: "PUT",
+      headers: {
+        "content-type": "application/json",
+        "x-test-user": "admin-1",
+        connection: "close",
+      },
+      body: JSON.stringify(invalidSetup),
+    });
+    assert.equal(response.status, 400);
+    assert.deepEqual(await response.json(), { error: "payment_setup_incomplete" });
+  }
+  assert.deepEqual(savedSettings, [], "incomplete setups must not be saved");
+
   const unauthenticated = await fetch(url, {
     method: "PUT",
     headers: { "content-type": "application/json", connection: "close" },
@@ -178,6 +197,42 @@ test("wallet payment settings can only be changed by a verified store admin", as
     enabled: true,
     instructions: "Transfer using the store account",
     complianceConfirmed: true,
+  }]);
+});
+
+test("customers only receive enabled payment methods with instructions and confirmed compliance", () => {
+  const confirmedAt = new Date("2026-11-29T12:00:00.000Z");
+  const methods = customerAvailablePaymentMethods([
+    {
+      method: "baridimob",
+      enabled: false,
+      instructions: "Complete transfer instructions",
+      complianceConfirmedAt: confirmedAt,
+    },
+    {
+      method: "ccp",
+      enabled: true,
+      instructions: "Complete transfer instructions",
+      complianceConfirmedAt: null,
+    },
+    {
+      method: "binance",
+      enabled: true,
+      instructions: "Short",
+      complianceConfirmedAt: confirmedAt,
+    },
+    {
+      method: "baridimob",
+      enabled: true,
+      instructions: "  Transfer to the verified store account  ",
+      complianceConfirmedAt: confirmedAt,
+    },
+  ]);
+
+  assert.deepEqual(methods, [{
+    method: "baridimob",
+    enabled: true,
+    instructions: "Transfer to the verified store account",
   }]);
 });
 
