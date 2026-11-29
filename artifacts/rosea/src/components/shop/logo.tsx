@@ -27,7 +27,7 @@ export function Wordmark({ className = "text-[1.7rem]", showLogoImage = false }:
   return (
     <span dir="ltr" className={`inline-flex items-center gap-2 leading-none ${className}`}>
       {showLogoImage
-        ? <img src="/images/celestia-logo.jpg" alt="" className="h-[1.3em] w-[1.3em] shrink-0 object-contain" />
+        ? <img src="/images/celestia-logo.png" alt="" className="h-[1.3em] w-[1.3em] shrink-0 object-contain" />
         : <Mark className="h-[1.3em] w-[1.3em] shrink-0" />}
       <span className="font-[Fraunces,serif] italic tracking-[-0.02em] text-[hsl(var(--wine))]">
         Celest<span className="relative">i<Sparkle className="absolute -top-[0.28em] left-1/2 h-[0.32em] w-[0.32em] -translate-x-1/2 text-[hsl(var(--primary))]" /></span>a
