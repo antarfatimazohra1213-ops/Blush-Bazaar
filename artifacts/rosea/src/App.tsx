@@ -1,10 +1,11 @@
 import { useEffect, useRef, type ReactNode } from "react";
 import { QueryClient, QueryClientProvider, useQueryClient } from "@tanstack/react-query";
 import { MotionConfig } from "framer-motion";
-import { Redirect, Route, Switch, useLocation, Router as WouterRouter } from "wouter";
+import { Redirect, Route, Switch, useLocation, useSearch, Router as WouterRouter } from "wouter";
 import { ClerkProvider, SignIn, SignUp, useClerk } from "@clerk/react";
 import { publishableKeyFromHost } from "@clerk/react/internal";
 import { shadcn } from "@clerk/themes";
+import { arSA } from "@clerk/localizations";
 import { ErrorBoundary, type ErrorFallbackProps } from "@/components/error-boundary";
 import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
@@ -21,7 +22,9 @@ import Faq from "@/pages/faq";
 import Contact from "@/pages/contact";
 import ReviewsPage from "@/pages/reviews";
 import AdminReviewsPage from "@/pages/admin-reviews";
+import AccountPage from "@/pages/account";
 import NotFound from "@/pages/not-found";
+import { usePageMeta } from "@/lib/format";
 
 const queryClient = new QueryClient();
 const basePath = import.meta.env.BASE_URL.replace(/\/$/, "");
@@ -92,7 +95,7 @@ function ClerkQueryClientCacheInvalidator() {
 
 function ClerkProviderWithRoutes({ children }: { children: ReactNode }) {
   const [, setLocation] = useLocation();
-  const { lang } = useI18n();
+  const { lang, t } = useI18n();
 
   return (
     <ClerkProvider
@@ -104,11 +107,12 @@ function ClerkProviderWithRoutes({ children }: { children: ReactNode }) {
       routerPush={(to) => setLocation(stripBase(to))}
       routerReplace={(to) => setLocation(stripBase(to), { replace: true })}
       localization={lang === "ar" ? {
-        signIn: { start: { title: "تسجيل الدخول لإدارة الآراء", subtitle: "تسجيل الدخول باستخدام حساب مسؤول المتجر" } },
-        signUp: { start: { title: "إعداد حساب مسؤول المتجر", subtitle: "استخدم البريد الإلكتروني المصرّح به لإدارة الآراء" } },
+        ...arSA,
+        signIn: { ...(arSA.signIn ?? {}), start: { ...(arSA.signIn?.start ?? {}), title: t.auth.signInTitle, subtitle: t.auth.signInSubtitle } },
+        signUp: { ...(arSA.signUp ?? {}), start: { ...(arSA.signUp?.start ?? {}), title: t.auth.signUpTitle, subtitle: t.auth.signUpSubtitle } },
       } : {
-        signIn: { start: { title: "Celestia review administrator", subtitle: "Sign in to moderate customer reviews." } },
-        signUp: { start: { title: "Set up the Celestia administrator account", subtitle: "Use the email authorized to manage reviews." } },
+        signIn: { start: { title: t.auth.signInTitle, subtitle: t.auth.signInSubtitle } },
+        signUp: { start: { title: t.auth.signUpTitle, subtitle: t.auth.signUpSubtitle } },
       }}
     >
       <ClerkQueryClientCacheInvalidator />
@@ -117,20 +121,37 @@ function ClerkProviderWithRoutes({ children }: { children: ReactNode }) {
   );
 }
 
-function AdminSignInPage() {
+function authRedirectTarget(search: string) {
+  const next = new URLSearchParams(search).get("next");
+  return next === "/admin/reviews" ? `${basePath}/admin/reviews` : `${basePath}/account`;
+}
+
+function authRedirectQuery(search: string) {
+  return new URLSearchParams(search).get("next") === "/admin/reviews" ? "?next=%2Fadmin%2Freviews" : "";
+}
+
+function SignInPage() {
+  const search = useSearch();
+  const { t } = useI18n();
+  usePageMeta(t.meta.signInTitle, t.meta.signInDesc, t.meta.suffix);
+  const redirectQuery = authRedirectQuery(search);
   return (
     <div className="flex min-h-[65dvh] items-center justify-center px-4 py-10">
-      <SignIn routing="path" path={`${basePath}/sign-in`} signUpUrl={`${basePath}/sign-up`}
-        forceRedirectUrl={`${basePath}/admin/reviews`} />
+      <SignIn routing="path" path={`${basePath}/sign-in`} signUpUrl={`${basePath}/sign-up${redirectQuery}`}
+        forceRedirectUrl={authRedirectTarget(search)} />
     </div>
   );
 }
 
-function AdminSignUpPage() {
+function SignUpPage() {
+  const search = useSearch();
+  const { t } = useI18n();
+  usePageMeta(t.meta.signUpTitle, t.meta.signUpDesc, t.meta.suffix);
+  const redirectQuery = authRedirectQuery(search);
   return (
     <div className="flex min-h-[65dvh] items-center justify-center px-4 py-10">
-      <SignUp routing="path" path={`${basePath}/sign-up`} signInUrl={`${basePath}/sign-in`}
-        forceRedirectUrl={`${basePath}/admin/reviews`} />
+      <SignUp routing="path" path={`${basePath}/sign-up`} signInUrl={`${basePath}/sign-in${redirectQuery}`}
+        forceRedirectUrl={authRedirectTarget(search)} />
     </div>
   );
 }
@@ -153,8 +174,9 @@ function Router() {
           <Route path="/contact" component={Contact} />
           <Route path="/reviews" component={ReviewsPage} />
           <Route path="/admin/reviews" component={AdminReviewsPage} />
-          <Route path="/sign-in/*?" component={AdminSignInPage} />
-          <Route path="/sign-up/*?" component={AdminSignUpPage} />
+          <Route path="/account" component={AccountPage} />
+          <Route path="/sign-in/*?" component={SignInPage} />
+          <Route path="/sign-up/*?" component={SignUpPage} />
           <Route component={NotFound} />
         </Switch>
       </RoutedErrorBoundary>

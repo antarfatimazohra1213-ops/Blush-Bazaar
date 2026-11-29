@@ -87,7 +87,7 @@ export default function AdminReviewsPage() {
       ) : !user ? (
         <div className="soft-card mt-8 rounded-3xl p-7 text-center">
           <p className="text-sm text-muted-foreground">{t.reviews.adminSignInRequired}</p>
-          <Link href="/sign-in" className="btn-rose mt-5 inline-flex rounded-full px-6 py-3 text-sm font-bold" data-testid="link-admin-signin">
+          <Link href="/sign-in?next=%2Fadmin%2Freviews" className="btn-rose mt-5 inline-flex rounded-full px-6 py-3 text-sm font-bold" data-testid="link-admin-signin">
             {t.reviews.adminSignIn}
           </Link>
         </div>

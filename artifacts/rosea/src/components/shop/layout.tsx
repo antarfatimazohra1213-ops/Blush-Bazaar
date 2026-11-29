@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "rea
 import { Link, useLocation, useSearch } from "wouter";
 import { AnimatePresence, motion } from "framer-motion";
 import { Languages, Menu, Search, ShoppingBag, X } from "lucide-react";
+import { useClerk, useUser } from "@clerk/react";
 import { SiWhatsapp } from "react-icons/si";
 import { Logo, Sparkle, Wordmark } from "./logo";
 import { SocialIcons } from "./social";
@@ -42,6 +43,43 @@ function LangSwitch({ className = "" }: { className?: string }) {
       className={`inline-flex h-11 items-center gap-1.5 rounded-full border border-border bg-card px-3.5 text-sm font-bold text-[hsl(var(--wine))] transition hover:bg-secondary active:scale-95 ${className}`}>
       <Languages className="h-4 w-4" />{t.header.switchTo}
     </button>
+  );
+}
+
+function AccountNavigation({ mobile = false, onDone, className = "" }: { mobile?: boolean; onDone?: () => void; className?: string }) {
+  const { t } = useI18n();
+  const { isLoaded, user } = useUser();
+  const { signOut } = useClerk();
+  if (!isLoaded) return null;
+
+  if (!user) {
+    return (
+      <nav aria-label={t.auth.accountMenuLabel} className={`${mobile ? "mt-4 grid grid-cols-2 gap-2" : "items-center gap-2"} ${mobile ? "flex" : "hidden lg:flex"} ${className}`}>
+        <Link href="/sign-in" onClick={onDone} data-testid={`link-${mobile ? "mobile-" : ""}login`}
+          className={`${mobile ? "justify-center rounded-2xl py-3.5" : "rounded-full px-3 py-2"} btn-outline inline-flex items-center text-sm font-bold`}>
+          {t.auth.login}
+        </Link>
+        <Link href="/sign-up" onClick={onDone} data-testid={`link-${mobile ? "mobile-" : ""}register`}
+          className={`${mobile ? "justify-center rounded-2xl py-3.5" : "rounded-full px-3 py-2"} btn-rose inline-flex items-center text-sm font-bold`}>
+          {t.auth.register}
+        </Link>
+      </nav>
+    );
+  }
+
+  return (
+    <nav aria-label={t.auth.accountMenuLabel} className={`${mobile ? "mt-4 grid grid-cols-2 gap-2" : "items-center"} ${mobile ? "flex" : "hidden lg:flex"} ${className}`}>
+      <Link href="/account" onClick={onDone} title={user.fullName || t.auth.account} data-testid={`link-${mobile ? "mobile-" : ""}account`}
+        className={`${mobile ? "justify-center rounded-2xl py-3.5" : "max-w-36 rounded-full px-3 py-2"} btn-outline inline-flex items-center truncate text-sm font-bold`}>
+        {user.firstName || t.auth.account}
+      </Link>
+      {mobile && (
+        <button type="button" onClick={() => { onDone?.(); void signOut({ redirectUrl: "/" }); }}
+          className="btn-rose inline-flex items-center justify-center rounded-2xl py-3.5 text-sm font-bold" data-testid="button-mobile-logout">
+          {t.auth.logout}
+        </button>
+      )}
+    </nav>
   );
 }
 
@@ -130,6 +168,7 @@ function Drawer({ open, onClose }: { open: boolean; onClose: () => void }) {
                 </motion.div>
               ))}
             </nav>
+            <AccountNavigation mobile onDone={onClose} />
             <div className="mt-5 flex items-center justify-between rounded-2xl bg-secondary/70 p-3">
               <span className="text-sm font-semibold text-[hsl(var(--wine))]">{t.header.language}</span>
               <LangSwitch />
@@ -185,6 +224,7 @@ function Header() {
               </Link>
             ))}
           </nav>
+          <AccountNavigation />
           <div className="flex shrink-0 items-center gap-1 sm:gap-2">
             <button type="button" onClick={() => setSearchOpen((s) => !s)} aria-label={searchOpen ? t.header.closeSearch : t.header.search} aria-expanded={searchOpen} data-testid="button-search" className={circle}>
               {searchOpen ? <X className="h-[18px] w-[18px]" /> : <Search className="h-[18px] w-[18px]" />}
