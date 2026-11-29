@@ -1,0 +1,96 @@
+import assert from "node:assert/strict";
+import { once } from "node:events";
+import express, { type Response } from "express";
+import { PgDialect } from "drizzle-orm/pg-core";
+import test from "node:test";
+import { walletNotifications, walletOrderPayments, walletRefunds, walletTopUps, walletTransactions } from "@workspace/db/schema";
+import { createRequireStoreAdmin } from "../middlewares/storeAdmin";
+import { createWalletRouter, customerWalletOwnerFilter } from "./wallet";
+
+const reviewEndpoints = [
+  "/admin/wallet/top-ups/not-a-uuid/approve",
+  "/admin/wallet/top-ups/not-a-uuid/reject",
+  "/admin/wallet/refunds/not-a-uuid/approve",
+  "/admin/wallet/refunds/not-a-uuid/reject",
+  "/admin/wallet/order-payments/not-a-uuid/approve",
+  "/admin/wallet/order-payments/not-a-uuid/reject",
+];
+
+test("wallet review endpoints reject unauthenticated and customer requests", async (t) => {
+  const adminGuard = createRequireStoreAdmin({
+    getUserId: (req) => req.get("x-test-user"),
+    getAdminEmail: () => "admin@example.test",
+    getClient: () => ({
+      users: {
+        async getUser(userId) {
+          return {
+            emailAddresses: [{
+              emailAddress: userId === "admin-1" ? "ADMIN@example.test" : "customer@example.test",
+              verification: { status: "verified" },
+            }],
+          };
+        },
+      },
+    }),
+  });
+  const app = express();
+  app.use(express.json());
+  app.use(createWalletRouter(adminGuard));
+  const server = app.listen(0);
+  await once(server, "listening");
+  t.after(() => server.close());
+
+  const address = server.address();
+  assert.ok(address && typeof address !== "string");
+  const baseUrl = `http://127.0.0.1:${address.port}`;
+
+  for (const endpoint of reviewEndpoints) {
+    const unauthenticated = await fetch(`${baseUrl}${endpoint}`, {
+      method: "POST",
+      headers: { "content-type": "application/json", connection: "close" },
+      body: "{}",
+    });
+    assert.equal(unauthenticated.status, 401, `${endpoint} must reject unauthenticated requests`);
+
+    const customer = await fetch(`${baseUrl}${endpoint}`, {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        "x-test-user": "customer-1",
+        connection: "close",
+      },
+      body: "{}",
+    });
+    assert.equal(customer.status, 403, `${endpoint} must reject regular customers`);
+
+    const admin = await fetch(`${baseUrl}${endpoint}`, {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        "x-test-user": "admin-1",
+        connection: "close",
+      },
+      body: "{}",
+    });
+    assert.equal(admin.status, 400, `${endpoint} should reach request validation for an authorized admin`);
+    assert.deepEqual(await admin.json(), { error: "invalid_moderation_request" });
+  }
+});
+
+test("customer wallet records are filtered by the signed-in customer ID", () => {
+  const response = { locals: { walletUserId: "customer-42" } } as unknown as Response;
+  const dialect = new PgDialect();
+  const customerColumns = [
+    walletTopUps.clerkUserId,
+    walletRefunds.clerkUserId,
+    walletOrderPayments.clerkUserId,
+    walletTransactions.clerkUserId,
+    walletNotifications.clerkUserId,
+  ];
+
+  for (const column of customerColumns) {
+    const query = dialect.sqlToQuery(customerWalletOwnerFilter(response, column));
+    assert.match(query.sql, /clerk_user_id/);
+    assert.deepEqual(query.params, ["customer-42"]);
+  }
+});

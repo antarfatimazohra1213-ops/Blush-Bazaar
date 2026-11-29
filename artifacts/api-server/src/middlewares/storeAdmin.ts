@@ -1,6 +1,6 @@
 import { getAuth } from "@clerk/express";
 import { createClerkClient } from "@clerk/backend";
-import type { NextFunction, Request, Response } from "express";
+import type { NextFunction, Request, RequestHandler, Response } from "express";
 
 export function sameOrigin(req: Request): boolean {
   const origin = req.get("origin");
@@ -22,38 +22,65 @@ export function getStoreClerkClient() {
   return clerkClient;
 }
 
-export async function requireStoreAdmin(req: Request, res: Response, next: NextFunction): Promise<void> {
-  if (!sameOrigin(req)) {
-    res.status(403).json({ error: "forbidden" });
-    return;
-  }
+type StoreAdminUser = {
+  emailAddresses: Array<{
+    emailAddress: string;
+    verification?: { status: string | null } | null;
+  }>;
+};
 
-  const { userId } = getAuth(req);
-  if (!userId) {
-    res.status(401).json({ error: "unauthorized" });
-    return;
-  }
+type StoreAdminClient = {
+  users: {
+    getUser(userId: string): Promise<StoreAdminUser>;
+  };
+};
 
-  const adminEmail = process.env.REVIEW_ADMIN_EMAIL?.trim().toLowerCase();
-  const client = getStoreClerkClient();
-  if (!adminEmail || !client) {
-    res.status(503).json({ error: "admin_not_configured" });
-    return;
-  }
+type StoreAdminDependencies = {
+  getUserId?: (req: Request) => string | null | undefined;
+  getAdminEmail?: () => string | undefined;
+  getClient?: () => StoreAdminClient | null;
+};
 
-  try {
-    const user = await client.users.getUser(userId);
-    const hasVerifiedAdminEmail = user.emailAddresses.some(
-      (address) =>
-        address.emailAddress.trim().toLowerCase() === adminEmail &&
-        address.verification?.status === "verified",
-    );
-    if (!hasVerifiedAdminEmail) {
+export function createRequireStoreAdmin(dependencies: StoreAdminDependencies = {}): RequestHandler {
+  const getUserId = dependencies.getUserId ?? ((req: Request) => getAuth(req).userId);
+  const getAdminEmail = dependencies.getAdminEmail ?? (() => process.env.REVIEW_ADMIN_EMAIL);
+  const getClient = dependencies.getClient ?? (() => getStoreClerkClient() as StoreAdminClient | null);
+
+  return async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    if (!sameOrigin(req)) {
       res.status(403).json({ error: "forbidden" });
       return;
     }
-    next();
-  } catch {
-    res.status(503).json({ error: "admin_identity_unavailable" });
-  }
+
+    const userId = getUserId(req);
+    if (!userId) {
+      res.status(401).json({ error: "unauthorized" });
+      return;
+    }
+
+    const adminEmail = getAdminEmail()?.trim().toLowerCase();
+    const client = getClient();
+    if (!adminEmail || !client) {
+      res.status(503).json({ error: "admin_not_configured" });
+      return;
+    }
+
+    try {
+      const user = await client.users.getUser(userId);
+      const hasVerifiedAdminEmail = user.emailAddresses.some(
+        (address) =>
+          address.emailAddress.trim().toLowerCase() === adminEmail &&
+          address.verification?.status === "verified",
+      );
+      if (!hasVerifiedAdminEmail) {
+        res.status(403).json({ error: "forbidden" });
+        return;
+      }
+      next();
+    } catch {
+      res.status(503).json({ error: "admin_identity_unavailable" });
+    }
+  };
 }
+
+export const requireStoreAdmin = createRequireStoreAdmin();

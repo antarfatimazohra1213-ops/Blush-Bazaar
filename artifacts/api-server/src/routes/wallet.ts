@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import express, { Router, type IRouter, type NextFunction, type Request, type Response } from "express";
 import { getAuth } from "@clerk/express";
 import { and, desc, eq, gte, ilike, inArray, isNull, sql } from "drizzle-orm";
+import type { AnyPgColumn } from "drizzle-orm/pg-core";
 import { z } from "zod";
 import { db } from "@workspace/db";
 import {
@@ -30,6 +31,15 @@ import {
   WalletOperationError,
 } from "../lib/wallet-ledger";
 
+function userIdForResponse(res: Response): string {
+  return String(res.locals.walletUserId || "");
+}
+
+export function customerWalletOwnerFilter(res: Response, column: AnyPgColumn) {
+  return eq(column, userIdForResponse(res));
+}
+
+export function createWalletRouter(adminGuard: typeof requireStoreAdmin = requireStoreAdmin): IRouter {
 const router: IRouter = Router();
 const PROOF_LIMIT_BYTES = 2 * 1024 * 1024;
 const METHOD_NAMES = ["baridimob", "ccp", "binance"] as const;
@@ -60,10 +70,6 @@ const refundSchema = z.object({
 const moderationSchema = z.object({
   adminNote: z.string().trim().max(500).optional().default(""),
 }).strict();
-
-function userIdForResponse(res: Response): string {
-  return String(res.locals.walletUserId || "");
-}
 
 function requireWalletUser(req: Request, res: Response, next: NextFunction): void {
   if (!sameOrigin(req)) {
@@ -132,7 +138,7 @@ const availableMethodSettings = async () => {
 };
 
 router.use("/wallet", requireWalletUser);
-router.use("/admin/wallet", requireStoreAdmin);
+router.use("/admin/wallet", adminGuard);
 
 router.get("/wallet", async (_req, res): Promise<void> => {
   try {
@@ -148,7 +154,7 @@ router.get("/wallet", async (_req, res): Promise<void> => {
         createdAt: walletTopUps.createdAt,
         submittedAt: walletTopUps.submittedAt,
         reviewedAt: walletTopUps.reviewedAt,
-      }).from(walletTopUps).where(eq(walletTopUps.clerkUserId, userId)).orderBy(desc(walletTopUps.createdAt)).limit(30),
+      }).from(walletTopUps).where(customerWalletOwnerFilter(res, walletTopUps.clerkUserId)).orderBy(desc(walletTopUps.createdAt)).limit(30),
       db.select({
         id: walletRefunds.id,
         amountDzd: walletRefunds.amountDzd,
@@ -157,7 +163,7 @@ router.get("/wallet", async (_req, res): Promise<void> => {
         status: walletRefunds.status,
         createdAt: walletRefunds.createdAt,
         reviewedAt: walletRefunds.reviewedAt,
-      }).from(walletRefunds).where(eq(walletRefunds.clerkUserId, userId)).orderBy(desc(walletRefunds.createdAt)).limit(30),
+      }).from(walletRefunds).where(customerWalletOwnerFilter(res, walletRefunds.clerkUserId)).orderBy(desc(walletRefunds.createdAt)).limit(30),
       db.select({
         id: walletOrderPayments.id,
         amountDzd: walletOrderPayments.amountDzd,
@@ -165,7 +171,7 @@ router.get("/wallet", async (_req, res): Promise<void> => {
         status: walletOrderPayments.status,
         createdAt: walletOrderPayments.createdAt,
         reviewedAt: walletOrderPayments.reviewedAt,
-      }).from(walletOrderPayments).where(eq(walletOrderPayments.clerkUserId, userId)).orderBy(desc(walletOrderPayments.createdAt)).limit(30),
+      }).from(walletOrderPayments).where(customerWalletOwnerFilter(res, walletOrderPayments.clerkUserId)).orderBy(desc(walletOrderPayments.createdAt)).limit(30),
       db.select({
         id: walletTransactions.id,
         kind: walletTransactions.kind,
@@ -176,7 +182,7 @@ router.get("/wallet", async (_req, res): Promise<void> => {
         referenceId: walletTransactions.referenceId,
         memo: walletTransactions.memo,
         createdAt: walletTransactions.createdAt,
-      }).from(walletTransactions).where(eq(walletTransactions.clerkUserId, userId)).orderBy(desc(walletTransactions.createdAt)).limit(100),
+      }).from(walletTransactions).where(customerWalletOwnerFilter(res, walletTransactions.clerkUserId)).orderBy(desc(walletTransactions.createdAt)).limit(100),
       db.select({
         id: walletNotifications.id,
         type: walletNotifications.type,
@@ -185,7 +191,7 @@ router.get("/wallet", async (_req, res): Promise<void> => {
         referenceLabel: walletNotifications.referenceLabel,
         createdAt: walletNotifications.createdAt,
         readAt: walletNotifications.readAt,
-      }).from(walletNotifications).where(eq(walletNotifications.clerkUserId, userId)).orderBy(desc(walletNotifications.createdAt)).limit(30),
+      }).from(walletNotifications).where(customerWalletOwnerFilter(res, walletNotifications.clerkUserId)).orderBy(desc(walletNotifications.createdAt)).limit(30),
       db.select({ method: walletPaymentMethodSettings.method, enabled: walletPaymentMethodSettings.enabled, instructions: walletPaymentMethodSettings.instructions })
         .from(walletPaymentMethodSettings).where(eq(walletPaymentMethodSettings.enabled, true)),
     ]);
@@ -231,7 +237,7 @@ router.post("/wallet/top-ups", async (req, res): Promise<void> => {
     const [recent] = await db.select({ count: sql<number>`count(*)::int` })
       .from(walletTopUps)
       .where(and(
-        eq(walletTopUps.clerkUserId, userId),
+        customerWalletOwnerFilter(res, walletTopUps.clerkUserId),
         inArray(walletTopUps.status, ["awaiting_proof", "pending"]),
         gte(walletTopUps.createdAt, since),
       ));
@@ -278,7 +284,6 @@ router.put(
       return;
     }
 
-    const userId = userIdForResponse(res);
     try {
       const proofSha256 = createHash("sha256").update(req.body).digest("hex");
       const [updated] = await db.update(walletTopUps).set({
@@ -289,7 +294,7 @@ router.put(
         submittedAt: new Date(),
       }).where(and(
         eq(walletTopUps.id, parsedId.data),
-        eq(walletTopUps.clerkUserId, userId),
+        customerWalletOwnerFilter(res, walletTopUps.clerkUserId),
         eq(walletTopUps.status, "awaiting_proof"),
       )).returning({ id: walletTopUps.id, status: walletTopUps.status });
       if (!updated) {
@@ -319,7 +324,7 @@ router.get("/wallet/top-ups/:id/proof", async (req, res): Promise<void> => {
       proofMimeType: walletTopUps.proofMimeType,
     }).from(walletTopUps).where(and(
       eq(walletTopUps.id, parsedId.data),
-      eq(walletTopUps.clerkUserId, userIdForResponse(res)),
+      customerWalletOwnerFilter(res, walletTopUps.clerkUserId),
     )).limit(1);
     if (!row) {
       res.status(404).json({ error: "proof_not_found" });
@@ -352,7 +357,7 @@ router.post("/wallet/order-payments", async (req, res): Promise<void> => {
     const [recent] = await db.select({ count: sql<number>`count(*)::int` })
       .from(walletOrderPayments)
       .where(and(
-        eq(walletOrderPayments.clerkUserId, userId),
+        customerWalletOwnerFilter(res, walletOrderPayments.clerkUserId),
         eq(walletOrderPayments.status, "pending"),
         gte(walletOrderPayments.createdAt, new Date(Date.now() - 24 * 60 * 60 * 1000)),
       ));
@@ -389,7 +394,7 @@ router.post("/wallet/notifications/:id/read", async (req, res): Promise<void> =>
       .set({ readAt: new Date() })
       .where(and(
         eq(walletNotifications.id, parsedId.data),
-        eq(walletNotifications.clerkUserId, userIdForResponse(res)),
+        customerWalletOwnerFilter(res, walletNotifications.clerkUserId),
         isNull(walletNotifications.readAt),
       ))
       .returning({ id: walletNotifications.id });
@@ -645,4 +650,8 @@ addModerationRoute("/admin/wallet/refunds/:id/reject", "refund", "reject");
 addModerationRoute("/admin/wallet/order-payments/:id/approve", "order-payment", "approve");
 addModerationRoute("/admin/wallet/order-payments/:id/reject", "order-payment", "reject");
 
+return router;
+}
+
+const router = createWalletRouter();
 export default router;
