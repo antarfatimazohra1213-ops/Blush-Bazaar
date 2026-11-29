@@ -23,10 +23,12 @@ export function Mark({ className = "h-9 w-9" }: { className?: string }) {
 }
 
 /** Latin wordmark kept in both locales (brand name). */
-export function Wordmark({ className = "text-[1.7rem]" }: { className?: string }) {
+export function Wordmark({ className = "text-[1.7rem]", showLogoImage = false }: { className?: string; showLogoImage?: boolean }) {
   return (
     <span dir="ltr" className={`inline-flex items-center gap-2 leading-none ${className}`}>
-      <Mark className="h-[1.3em] w-[1.3em] shrink-0" />
+      {showLogoImage
+        ? <img src="/images/celestia-logo.jpg" alt="" className="h-[1.3em] w-[1.3em] shrink-0 object-contain" />
+        : <Mark className="h-[1.3em] w-[1.3em] shrink-0" />}
       <span className="font-[Fraunces,serif] italic tracking-[-0.02em] text-[hsl(var(--wine))]">
         Celest<span className="relative">i<Sparkle className="absolute -top-[0.28em] left-1/2 h-[0.32em] w-[0.32em] -translate-x-1/2 text-[hsl(var(--primary))]" /></span>a
       </span>
@@ -38,7 +40,7 @@ export function Logo() {
   const { t } = useI18n();
   return (
     <Link href="/" className="group flex items-center rounded-full" aria-label={t.header.home} data-testid="link-logo">
-      <span className="transition-transform duration-500 group-hover:-translate-y-0.5"><Wordmark /></span>
+      <span className="transition-transform duration-500 group-hover:-translate-y-0.5"><Wordmark showLogoImage /></span>
     </Link>
   );
 }
