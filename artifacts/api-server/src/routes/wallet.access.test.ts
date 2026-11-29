@@ -5,6 +5,7 @@ import { PgDialect } from "drizzle-orm/pg-core";
 import test from "node:test";
 import { walletNotifications, walletOrderPayments, walletRefunds, walletTopUps, walletTransactions } from "@workspace/db/schema";
 import { createRequireStoreAdmin } from "../middlewares/storeAdmin";
+import { createApiRouter } from "./index";
 import { createWalletRouter, customerAvailablePaymentMethods, customerWalletOwnerFilter } from "./wallet";
 
 const reviewEndpoints = [
@@ -16,24 +17,95 @@ const reviewEndpoints = [
   "/admin/wallet/order-payments/not-a-uuid/reject",
 ];
 
-test("wallet review endpoints reject unauthenticated and customer requests", async (t) => {
+function createTestAdminGuard() {
+  let boundAdminUserId: string | null = null;
+  let claimAttempts = 0;
   const adminGuard = createRequireStoreAdmin({
     getUserId: (req) => req.get("x-test-user"),
     getAdminEmail: () => "admin@example.test",
     getClient: () => ({
       users: {
         async getUser(userId) {
-          const isAdmin = userId === "admin-1" || userId === "admin-unverified";
+          const emailId = `${userId}-primary`;
+          const hasConfiguredAddress = [
+            "admin-1",
+            "admin-unverified",
+            "other-matching",
+            "admin-secondary-only",
+          ].includes(userId);
+          const primaryEmail = userId === "admin-secondary-only"
+            ? "customer@example.test"
+            : hasConfiguredAddress ? "ADMIN@example.test" : "customer@example.test";
           return {
-            emailAddresses: [{
-              emailAddress: isAdmin ? "ADMIN@example.test" : "customer@example.test",
-              verification: { status: userId === "admin-unverified" ? "unverified" : "verified" },
-            }],
+            primaryEmailAddressId: emailId,
+            emailAddresses: [
+              {
+                id: emailId,
+                emailAddress: primaryEmail,
+                verification: { status: userId === "admin-unverified" ? "unverified" : "verified" },
+              },
+              ...(userId === "admin-secondary-only"
+                ? [{
+                    id: `${userId}-secondary`,
+                    emailAddress: "ADMIN@example.test",
+                    verification: { status: "verified" },
+                  }]
+                : []),
+            ],
           };
         },
       },
     }),
+    getBoundAdminUserId: async () => boundAdminUserId,
+    claimFirstAdminUserId: async (userId) => {
+      claimAttempts += 1;
+      if (!boundAdminUserId) boundAdminUserId = userId;
+      return boundAdminUserId;
+    },
   });
+
+  return {
+    adminGuard,
+    getBoundAdminUserId: () => boundAdminUserId,
+    getClaimAttempts: () => claimAttempts,
+  };
+}
+
+test("the API admin prefix rejects unauthenticated and customer requests before routing", async (t) => {
+  const { adminGuard } = createTestAdminGuard();
+  const app = express();
+  app.use(createApiRouter(adminGuard));
+  const server = app.listen(0);
+  await once(server, "listening");
+  t.after(() => server.close());
+
+  const address = server.address();
+  assert.ok(address && typeof address !== "string");
+  const url = `http://127.0.0.1:${address.port}/admin/not-a-real-action`;
+
+  const unauthenticated = await fetch(url, { headers: { connection: "close" } });
+  assert.equal(unauthenticated.status, 401);
+
+  const customer = await fetch(`${url}?role=admin`, {
+    headers: {
+      "x-test-user": "customer-1",
+      connection: "close",
+    },
+  });
+  assert.equal(customer.status, 403);
+
+  const authorizedAdmin = await fetch(url, {
+    headers: {
+      "x-test-user": "admin-1",
+      connection: "close",
+    },
+  });
+  assert.equal(authorizedAdmin.status, 404, "a verified bound admin passes the shared gate before route lookup");
+});
+
+test("wallet review endpoints reject unauthenticated and customer requests", async (t) => {
+  const admin = createTestAdminGuard();
+  const { adminGuard } = admin;
   const app = express();
   app.use(express.json());
   app.use(createWalletRouter(adminGuard));
@@ -60,7 +132,7 @@ test("wallet review endpoints reject unauthenticated and customer requests", asy
         "x-test-user": "customer-1",
         connection: "close",
       },
-      body: "{}",
+      body: JSON.stringify({ role: "admin", email: "admin@example.test" }),
     });
     assert.equal(customer.status, 403, `${endpoint} must reject regular customers`);
 
@@ -75,7 +147,18 @@ test("wallet review endpoints reject unauthenticated and customer requests", asy
     });
     assert.equal(unverifiedAdmin.status, 403, `${endpoint} must reject an unverified admin email`);
 
-    const admin = await fetch(`${baseUrl}${endpoint}`, {
+    const secondaryEmailAccount = await fetch(`${baseUrl}${endpoint}`, {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        "x-test-user": "admin-secondary-only",
+        connection: "close",
+      },
+      body: "{}",
+    });
+    assert.equal(secondaryEmailAccount.status, 403, `${endpoint} must require the authorized email as primary`);
+
+    const authorizedAdmin = await fetch(`${baseUrl}${endpoint}`, {
       method: "POST",
       headers: {
         "content-type": "application/json",
@@ -84,28 +167,26 @@ test("wallet review endpoints reject unauthenticated and customer requests", asy
       },
       body: "{}",
     });
-    assert.equal(admin.status, 400, `${endpoint} should reach request validation for an authorized admin`);
-    assert.deepEqual(await admin.json(), { error: "invalid_moderation_request" });
+    assert.equal(authorizedAdmin.status, 400, `${endpoint} should reach request validation for the authorized admin`);
+    assert.deepEqual(await authorizedAdmin.json(), { error: "invalid_moderation_request" });
+
+    const otherAccountWithMatchingEmail = await fetch(`${baseUrl}${endpoint}?admin=true`, {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        "x-test-user": "other-matching",
+        connection: "close",
+      },
+      body: JSON.stringify({ role: "admin", isAdmin: true }),
+    });
+    assert.equal(otherAccountWithMatchingEmail.status, 403, `${endpoint} must reject a different account after setup`);
   }
+  assert.equal(admin.getBoundAdminUserId(), "admin-1", "the first verified primary-email account should be bound");
+  assert.equal(admin.getClaimAttempts(), 1, "later matching accounts must not replace the stored administrator");
 });
 
 test("wallet payment settings can only be changed by a verified store admin", async (t) => {
-  const adminGuard = createRequireStoreAdmin({
-    getUserId: (req) => req.get("x-test-user"),
-    getAdminEmail: () => "admin@example.test",
-    getClient: () => ({
-      users: {
-        async getUser(userId) {
-          return {
-            emailAddresses: [{
-              emailAddress: userId === "admin-1" ? "ADMIN@example.test" : "customer@example.test",
-              verification: { status: "verified" },
-            }],
-          };
-        },
-      },
-    }),
-  });
+  const { adminGuard } = createTestAdminGuard();
   const savedSettings: Array<{
     method: string;
     enabled: boolean;

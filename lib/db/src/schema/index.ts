@@ -18,4 +18,5 @@
 //   export type Post = typeof postsTable.$inferSelect;
 
 export * from "./reviews";
+export * from "./store-admin";
 export * from "./wallet";

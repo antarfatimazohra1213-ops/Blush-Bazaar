@@ -1,6 +1,9 @@
 import { getAuth } from "@clerk/express";
 import { createClerkClient } from "@clerk/backend";
+import { eq } from "drizzle-orm";
 import type { NextFunction, Request, RequestHandler, Response } from "express";
+import { db } from "@workspace/db";
+import { storeAdminBindings } from "@workspace/db/schema";
 
 export function sameOrigin(req: Request): boolean {
   const origin = req.get("origin");
@@ -23,7 +26,9 @@ export function getStoreClerkClient() {
 }
 
 type StoreAdminUser = {
+  primaryEmailAddressId: string | null;
   emailAddresses: Array<{
+    id: string;
     emailAddress: string;
     verification?: { status: string | null } | null;
   }>;
@@ -39,14 +44,39 @@ type StoreAdminDependencies = {
   getUserId?: (req: Request) => string | null | undefined;
   getAdminEmail?: () => string | undefined;
   getClient?: () => StoreAdminClient | null;
+  getBoundAdminUserId?: () => Promise<string | null>;
+  claimFirstAdminUserId?: (userId: string) => Promise<string | null>;
 };
+
+async function getBoundAdminUserId(): Promise<string | null> {
+  const [binding] = await db
+    .select({ clerkUserId: storeAdminBindings.clerkUserId })
+    .from(storeAdminBindings)
+    .where(eq(storeAdminBindings.singletonId, 1))
+    .limit(1);
+  return binding?.clerkUserId ?? null;
+}
+
+async function claimFirstAdminUserId(userId: string): Promise<string | null> {
+  await db.insert(storeAdminBindings)
+    .values({ clerkUserId: userId })
+    .onConflictDoNothing();
+  return getBoundAdminUserId();
+}
 
 export function createRequireStoreAdmin(dependencies: StoreAdminDependencies = {}): RequestHandler {
   const getUserId = dependencies.getUserId ?? ((req: Request) => getAuth(req).userId);
   const getAdminEmail = dependencies.getAdminEmail ?? (() => process.env.REVIEW_ADMIN_EMAIL);
   const getClient = dependencies.getClient ?? (() => getStoreClerkClient() as StoreAdminClient | null);
+  const getBoundAdmin = dependencies.getBoundAdminUserId ?? getBoundAdminUserId;
+  const claimFirstAdmin = dependencies.claimFirstAdminUserId ?? claimFirstAdminUserId;
 
   return async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    if (res.locals.storeAdminUserId) {
+      next();
+      return;
+    }
+
     if (!sameOrigin(req)) {
       res.status(403).json({ error: "forbidden" });
       return;
@@ -67,15 +97,23 @@ export function createRequireStoreAdmin(dependencies: StoreAdminDependencies = {
 
     try {
       const user = await client.users.getUser(userId);
-      const hasVerifiedAdminEmail = user.emailAddresses.some(
-        (address) =>
-          address.emailAddress.trim().toLowerCase() === adminEmail &&
-          address.verification?.status === "verified",
+      const primaryEmail = user.emailAddresses.find(
+        (address) => address.id === user.primaryEmailAddressId,
       );
+      const hasVerifiedAdminEmail = primaryEmail?.emailAddress.trim().toLowerCase() === adminEmail
+        && primaryEmail.verification?.status === "verified";
       if (!hasVerifiedAdminEmail) {
         res.status(403).json({ error: "forbidden" });
         return;
       }
+
+      const boundAdminUserId = await getBoundAdmin() ?? await claimFirstAdmin(userId);
+      if (boundAdminUserId !== userId) {
+        res.status(403).json({ error: "forbidden" });
+        return;
+      }
+
+      res.locals.storeAdminUserId = userId;
       next();
     } catch {
       res.status(503).json({ error: "admin_identity_unavailable" });

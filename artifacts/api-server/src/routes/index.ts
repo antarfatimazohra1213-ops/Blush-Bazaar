@@ -1,12 +1,18 @@
-import { Router, type IRouter } from "express";
+import { Router, type IRouter, type RequestHandler } from "express";
 import healthRouter from "./health";
 import reviewsRouter from "./reviews";
 import walletRouter from "./wallet";
+import { requireStoreAdmin } from "../middlewares/storeAdmin";
 
-const router: IRouter = Router();
+export function createApiRouter(adminGuard: RequestHandler = requireStoreAdmin): IRouter {
+  const router: IRouter = Router();
 
-router.use(healthRouter);
-router.use(reviewsRouter);
-router.use(walletRouter);
+  router.use(healthRouter);
+  router.use("/admin", adminGuard);
+  router.use(reviewsRouter);
+  router.use(walletRouter);
 
-export default router;
+  return router;
+}
+
+export default createApiRouter();
