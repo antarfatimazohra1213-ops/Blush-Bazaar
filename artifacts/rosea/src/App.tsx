@@ -1,7 +1,10 @@
-import { type ReactNode } from "react";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { useEffect, useRef, type ReactNode } from "react";
+import { QueryClient, QueryClientProvider, useQueryClient } from "@tanstack/react-query";
 import { MotionConfig } from "framer-motion";
 import { Redirect, Route, Switch, useLocation, Router as WouterRouter } from "wouter";
+import { ClerkProvider, SignIn, SignUp, useClerk } from "@clerk/react";
+import { publishableKeyFromHost } from "@clerk/react/internal";
+import { shadcn } from "@clerk/themes";
 import { ErrorBoundary, type ErrorFallbackProps } from "@/components/error-boundary";
 import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
@@ -16,9 +19,121 @@ import Cart from "@/pages/cart";
 import Checkout from "@/pages/checkout";
 import Faq from "@/pages/faq";
 import Contact from "@/pages/contact";
+import ReviewsPage from "@/pages/reviews";
+import AdminReviewsPage from "@/pages/admin-reviews";
 import NotFound from "@/pages/not-found";
 
 const queryClient = new QueryClient();
+const basePath = import.meta.env.BASE_URL.replace(/\/$/, "");
+const clerkPubKey = publishableKeyFromHost(
+  window.location.hostname,
+  import.meta.env.VITE_CLERK_PUBLISHABLE_KEY,
+);
+const clerkProxyUrl = import.meta.env.VITE_CLERK_PROXY_URL;
+if (!clerkPubKey) {
+  throw new Error("Missing VITE_CLERK_PUBLISHABLE_KEY for administrator sign-in.");
+}
+
+const clerkAppearance = {
+  theme: shadcn,
+  cssLayerName: "clerk",
+  options: {
+    logoPlacement: "inside" as const,
+    logoLinkUrl: basePath || "/",
+    logoImageUrl: `${window.location.origin}${basePath}/images/celestia-logo.png`,
+  },
+  variables: {
+    colorPrimary: "#dc86a2",
+    colorForeground: "#54253a",
+    colorMutedForeground: "#826d77",
+    colorDanger: "#b42318",
+    colorBackground: "#fffaf7",
+    colorInput: "#fffdfb",
+    colorInputForeground: "#54253a",
+    colorNeutral: "#54253a",
+    fontFamily: "'Nunito Sans', sans-serif",
+    borderRadius: "1rem",
+  },
+  elements: {
+    rootBox: "w-full flex justify-center",
+    cardBox: "bg-[hsl(var(--card))] rounded-3xl w-[440px] max-w-full overflow-hidden border border-border shadow-xl",
+    card: "!shadow-none !border-0 !bg-transparent",
+    footer: "!shadow-none !border-0 !bg-transparent",
+    headerTitle: "font-[Fraunces,serif] text-[hsl(var(--wine))]",
+    headerSubtitle: "text-muted-foreground",
+    formFieldLabel: "text-[hsl(var(--wine))]",
+    formFieldInput: "rounded-xl bg-background text-foreground border-border",
+    formButtonPrimary: "rounded-full bg-primary text-primary-foreground",
+    footerActionLink: "text-[hsl(var(--wine))]",
+    footerActionText: "text-muted-foreground",
+    socialButtonsBlockButton: "rounded-full border-border bg-card",
+  },
+};
+
+function stripBase(path: string) {
+  return basePath && path.startsWith(basePath) ? path.slice(basePath.length) || "/" : path;
+}
+
+function ClerkQueryClientCacheInvalidator() {
+  const { addListener } = useClerk();
+  const client = useQueryClient();
+  const previousUserId = useRef<string | null | undefined>(undefined);
+
+  useEffect(() => addListener(({ user }) => {
+    const userId = user?.id ?? null;
+    if (previousUserId.current !== undefined && previousUserId.current !== userId) {
+      client.clear();
+    }
+    previousUserId.current = userId;
+  }), [addListener, client]);
+
+  return null;
+}
+
+function ClerkProviderWithRoutes({ children }: { children: ReactNode }) {
+  const [, setLocation] = useLocation();
+  const { lang } = useI18n();
+
+  return (
+    <ClerkProvider
+      publishableKey={clerkPubKey}
+      proxyUrl={clerkProxyUrl}
+      appearance={clerkAppearance}
+      signInUrl={`${basePath}/sign-in`}
+      signUpUrl={`${basePath}/sign-up`}
+      routerPush={(to) => setLocation(stripBase(to))}
+      routerReplace={(to) => setLocation(stripBase(to), { replace: true })}
+      localization={lang === "ar" ? {
+        signIn: { start: { title: "تسجيل الدخول لإدارة الآراء", subtitle: "تسجيل الدخول باستخدام حساب مسؤول المتجر" } },
+        signUp: { start: { title: "إعداد حساب مسؤول المتجر", subtitle: "استخدم البريد الإلكتروني المصرّح به لإدارة الآراء" } },
+      } : {
+        signIn: { start: { title: "Celestia review administrator", subtitle: "Sign in to moderate customer reviews." } },
+        signUp: { start: { title: "Set up the Celestia administrator account", subtitle: "Use the email authorized to manage reviews." } },
+      }}
+    >
+      <ClerkQueryClientCacheInvalidator />
+      {children}
+    </ClerkProvider>
+  );
+}
+
+function AdminSignInPage() {
+  return (
+    <div className="flex min-h-[65dvh] items-center justify-center px-4 py-10">
+      <SignIn routing="path" path={`${basePath}/sign-in`} signUpUrl={`${basePath}/sign-up`}
+        forceRedirectUrl={`${basePath}/admin/reviews`} />
+    </div>
+  );
+}
+
+function AdminSignUpPage() {
+  return (
+    <div className="flex min-h-[65dvh] items-center justify-center px-4 py-10">
+      <SignUp routing="path" path={`${basePath}/sign-up`} signInUrl={`${basePath}/sign-in`}
+        forceRedirectUrl={`${basePath}/admin/reviews`} />
+    </div>
+  );
+}
 
 function Router() {
   return (
@@ -36,6 +151,10 @@ function Router() {
           <Route path="/checkout" component={Checkout} />
           <Route path="/faq" component={Faq} />
           <Route path="/contact" component={Contact} />
+          <Route path="/reviews" component={ReviewsPage} />
+          <Route path="/admin/reviews" component={AdminReviewsPage} />
+          <Route path="/sign-in/*?" component={AdminSignInPage} />
+          <Route path="/sign-up/*?" component={AdminSignUpPage} />
           <Route component={NotFound} />
         </Switch>
       </RoutedErrorBoundary>
@@ -66,8 +185,10 @@ function App() {
         <TooltipProvider>
           <MotionConfig reducedMotion="user">
             <CartProvider>
-              <WouterRouter base={import.meta.env.BASE_URL.replace(/\/$/, "")}>
-                <Router />
+              <WouterRouter base={basePath}>
+                <ClerkProviderWithRoutes>
+                  <Router />
+                </ClerkProviderWithRoutes>
               </WouterRouter>
             </CartProvider>
           </MotionConfig>

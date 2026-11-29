@@ -1,11 +1,82 @@
 import { useRef } from "react";
-import { ChevronLeft, ChevronRight, Heart } from "lucide-react";
-import { SAMPLE_REVIEWS } from "@/data/reviews";
+import { useQuery } from "@tanstack/react-query";
+import { ChevronLeft, ChevronRight, Star } from "lucide-react";
 import { useI18n } from "@/lib/i18n";
+import { getPublicReviews, type PublicReview } from "@/lib/reviews-api";
+
+export function ReviewStars({ rating, label }: { rating: number; label: string }) {
+  return (
+    <span className="inline-flex items-center gap-1 text-[hsl(var(--primary))]" role="img" aria-label={label}>
+      {Array.from({ length: 5 }, (_, i) => (
+        <Star key={i} className={`h-4 w-4 ${i < rating ? "fill-current" : "opacity-30"}`} />
+      ))}
+    </span>
+  );
+}
+
+function ReviewCard({ review }: { review: PublicReview }) {
+  const { t, lang } = useI18n();
+  const date = new Intl.DateTimeFormat(lang === "ar" ? "ar-DZ" : "en-DZ", { dateStyle: "medium" })
+    .format(new Date(review.createdAt));
+  return (
+    <article data-card className="soft-card w-[82%] max-w-[320px] shrink-0 snap-start rounded-[1.6rem] p-5 sm:w-[280px]">
+      <div className="flex items-center justify-between gap-3">
+        <ReviewStars rating={review.rating} label={t.reviews.starsLabel(review.rating)} />
+        <time dateTime={review.createdAt} className="text-xs text-muted-foreground">{date}</time>
+      </div>
+      <p lang={lang} dir={lang === "ar" ? "rtl" : "ltr"} className="mt-3 min-h-16 text-sm leading-relaxed text-foreground/85">
+        “{review.comment}”
+      </p>
+      <p className="mt-3 truncate text-sm font-bold text-[hsl(var(--wine))]">
+        {review.name || t.reviews.anonymous}
+      </p>
+    </article>
+  );
+}
+
+export function ReviewSummary({ averageRating, totalApproved }: { averageRating: number; totalApproved: number }) {
+  const { t } = useI18n();
+  return (
+    <div className="mt-3 inline-flex flex-wrap items-center justify-center gap-2 rounded-full bg-secondary/70 px-4 py-2 text-sm text-[hsl(var(--wine))]" data-testid="text-review-summary">
+      <Star className="h-4 w-4 fill-current text-[hsl(var(--primary))]" aria-hidden="true" />
+      <strong>{averageRating.toFixed(1)}</strong>
+      <span>{t.reviews.outOfFive}</span>
+      <span aria-hidden="true">·</span>
+      <span>{t.reviews.approvedCount(totalApproved)}</span>
+    </div>
+  );
+}
+
+export function ApprovedReviews({ limit }: { limit?: number }) {
+  const { t } = useI18n();
+  const { data, isPending, isError } = useQuery({
+    queryKey: ["public-reviews"],
+    queryFn: getPublicReviews,
+    staleTime: 30_000,
+  });
+  if (isPending) return <p className="py-8 text-center text-sm text-muted-foreground">{t.reviews.loading}</p>;
+  if (isError || !data) return <p className="py-8 text-center text-sm text-muted-foreground" role="status">{t.reviews.loadError}</p>;
+  const reviews = limit ? data.reviews.slice(0, limit) : data.reviews;
+  return (
+    <>
+      <div className="mb-5 text-center"><ReviewSummary averageRating={data.averageRating} totalApproved={data.totalApproved} /></div>
+      {reviews.length === 0
+        ? <p className="soft-card rounded-3xl p-8 text-center text-sm text-muted-foreground">{t.reviews.empty}</p>
+        : <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3" data-testid="list-approved-reviews">
+            {reviews.map((review) => <ReviewCard key={review.id} review={review} />)}
+          </div>}
+    </>
+  );
+}
 
 export function ReviewsCarousel() {
   const { t, dir } = useI18n();
   const ref = useRef<HTMLDivElement>(null);
+  const { data, isPending, isError } = useQuery({
+    queryKey: ["public-reviews"],
+    queryFn: getPublicReviews,
+    staleTime: 30_000,
+  });
   const go = (step: 1 | -1) => {
     const el = ref.current;
     if (!el) return;
@@ -14,20 +85,25 @@ export function ReviewsCarousel() {
     // In RTL, "next" content lies to the left (negative scrollLeft).
     el.scrollBy({ left: step * w * (dir === "rtl" ? -1 : 1), behavior: "smooth" });
   };
+  if (isPending) return <p className="py-8 text-center text-sm text-muted-foreground">{t.reviews.loading}</p>;
+  if (isError || !data) return <p className="py-8 text-center text-sm text-muted-foreground" role="status">{t.reviews.loadError}</p>;
+  if (!data.reviews.length) {
+    return (
+      <>
+        <div className="mb-4 text-center"><ReviewSummary averageRating={data.averageRating} totalApproved={data.totalApproved} /></div>
+        <div className="soft-card rounded-[1.6rem] p-7 text-center text-sm text-muted-foreground">
+          {t.reviews.empty}
+          <p className="mt-2 text-xs">{t.reviews.moderationNote}</p>
+        </div>
+      </>
+    );
+  }
   return (
     <div className="relative">
+      <div className="mb-4 text-center"><ReviewSummary averageRating={data.averageRating} totalApproved={data.totalApproved} /></div>
       <div ref={ref} role="region" aria-label={t.home.reviewsRegion} tabIndex={0}
         className="no-scrollbar -mx-5 flex snap-x snap-mandatory gap-4 overflow-x-auto scroll-px-5 px-5 pb-3 pt-1" data-testid="carousel-reviews">
-        {SAMPLE_REVIEWS.map((r) => (
-          <article key={r.id} data-card className="soft-card w-[78%] max-w-[300px] shrink-0 snap-start rounded-[1.6rem] p-5 text-center sm:w-[260px]" data-testid={`card-review-${r.id}`}>
-            <div className="flex justify-center gap-1 text-[hsl(var(--primary))]" role="img" aria-label={t.home.heartsLabel(r.hearts)}>
-              {Array.from({ length: 5 }, (_, i) => <Heart key={i} className={`h-4 w-4 ${i < r.hearts ? "fill-current" : "opacity-30"}`} />)}
-            </div>
-            <p lang={r.lang} dir={r.lang === "ar" ? "rtl" : "ltr"} className="mt-3 text-sm leading-relaxed text-foreground/85">&ldquo;{r.text}&rdquo;</p>
-            <p className="mt-3 text-sm font-bold text-[hsl(var(--wine))]">{t.home.reviewSample}</p>
-            <p className="mt-2 rounded-full bg-secondary px-3 py-1.5 text-[11px] font-semibold leading-snug text-[hsl(var(--wine))]">{t.home.reviewBadge}</p>
-          </article>
-        ))}
+        {data.reviews.map((review) => <ReviewCard key={review.id} review={review} />)}
       </div>
       <div className="mt-4 flex justify-center gap-2">
         <button type="button" onClick={() => go(-1)} aria-label={t.home.prev} data-testid="button-reviews-prev"

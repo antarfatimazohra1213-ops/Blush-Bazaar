@@ -118,6 +118,17 @@ function Drawer({ open, onClose }: { open: boolean; onClose: () => void }) {
                   </Link>
                 </motion.div>
               ))}
+              {[
+                { href: "/reviews", label: t.reviews.nav, id: "reviews" },
+                { href: "/admin/reviews", label: t.reviews.manageNav, id: "admin-reviews" },
+              ].map((n, i) => (
+                <motion.div key={n.id} initial={{ opacity: 0, x: dir === "rtl" ? -16 : 16 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: 0.04 * (nav.length + i) + 0.08 }}>
+                  <Link href={n.href} onClick={onClose} data-testid={`link-mobile-${n.id}`} aria-current={isActive(n.href) ? "page" : undefined}
+                    className={`flex items-center justify-between rounded-2xl px-4 py-3.5 text-lg font-semibold transition ${isActive(n.href) ? "bg-primary text-[hsl(var(--primary-foreground))]" : "text-[hsl(var(--wine))] hover:bg-secondary"}`}>
+                    {n.label}<Sparkle className={`h-3 w-3 ${isActive(n.href) ? "opacity-100" : "opacity-0"}`} />
+                  </Link>
+                </motion.div>
+              ))}
             </nav>
             <div className="mt-5 flex items-center justify-between rounded-2xl bg-secondary/70 p-3">
               <span className="text-sm font-semibold text-[hsl(var(--wine))]">{t.header.language}</span>
