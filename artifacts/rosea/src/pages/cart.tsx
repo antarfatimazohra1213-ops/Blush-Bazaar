@@ -1,65 +1,83 @@
 import { Link } from "wouter";
-import { ArrowRight, Trash2 } from "lucide-react";
+import { ArrowRight, ShoppingBag, Trash2 } from "lucide-react";
 import { useCart } from "@/lib/cart";
-import { formatDZD, priceLabel, usePageMeta } from "@/lib/format";
+import { useI18n } from "@/lib/i18n";
+import { amountLabel, formatDZD, priceLabel, usePageMeta } from "@/lib/format";
+import { useToast } from "@/hooks/use-toast";
 import { PageHead } from "@/components/shop/page-head";
 import { QtyStepper } from "@/components/shop/qty-stepper";
+import { TotalsList } from "@/components/shop/totals";
+import {
+  AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription,
+  AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger,
+} from "@/components/ui/alert-dialog";
 import { img } from "@/config";
 
-export function TotalsList({ testPrefix }: { testPrefix: string }) {
-  const { count, knownSubtotal, unpricedCount, total, lines } = useCart();
-  const priced = lines.length - unpricedCount;
+export function EmptyState({ title, body, cta, testId }: { title: string; body: string; cta: string; testId: string }) {
   return (
-    <dl className="space-y-2 text-sm">
-      <div className="flex justify-between"><dt className="text-muted-foreground">Items</dt><dd>{count}</dd></div>
-      {unpricedCount > 0 && priced > 0 && <div className="flex justify-between"><dt className="text-muted-foreground">Known subtotal</dt><dd data-testid={`${testPrefix}-known-subtotal`}>{formatDZD(knownSubtotal)}</dd></div>}
-      {unpricedCount > 0 && <div className="flex justify-between"><dt className="text-muted-foreground">Price on request</dt><dd>{unpricedCount} {unpricedCount === 1 ? "package" : "packages"}</dd></div>}
-      <div className="flex justify-between border-t border-border pt-3 text-base font-semibold"><dt>Total</dt><dd data-testid={`${testPrefix}-total`} className={total === null ? "text-accent" : ""}>{total === null ? "To be confirmed" : formatDZD(total)}</dd></div>
-    </dl>
+    <div className="mx-auto max-w-md px-5 py-20 text-center" data-testid={testId}>
+      <span className="mx-auto grid h-20 w-20 place-items-center rounded-full bg-secondary text-[hsl(var(--wine))]"><ShoppingBag className="h-8 w-8" /></span>
+      <h1 className="mt-5 text-4xl">{title}</h1>
+      <p className="mt-3 text-muted-foreground">{body}</p>
+      <Link href="/games" data-testid={`link-${testId}-games`} className="btn-rose mt-8 inline-block rounded-full px-6 py-3 font-bold">{cta}</Link>
+    </div>
   );
 }
 
 export default function Cart() {
-  usePageMeta("Cart", "Review the top-up packages in your Lauren cart.");
+  const { t, lang } = useI18n();
+  usePageMeta(t.meta.cartTitle, t.meta.cartDesc, t.meta.suffix);
   const { lines, setQty, remove, clear } = useCart();
-  if (lines.length === 0) {
-    return (
-      <div className="mx-auto max-w-md px-5 py-24 text-center">
-        <p className="font-serif text-5xl italic text-primary">Your cart is empty</p>
-        <p className="mt-3 text-muted-foreground">Choose a game and a package to start a request.</p>
-        <Link href="/games" data-testid="link-empty-games" className="mt-8 inline-block rounded-full bg-primary px-6 py-3 font-semibold text-primary-foreground">Browse games</Link>
-      </div>
-    );
-  }
+  const { toast } = useToast();
+  if (lines.length === 0) return <EmptyState title={t.cart.empty} body={t.cart.emptyBody} cta={t.cart.browse} testId="empty-cart" />;
   return (
     <>
-      <PageHead eyebrow="Cart" title={<>Your <em className="text-primary">selection.</em></>} />
-      <div className="mx-auto grid max-w-6xl gap-10 px-5 lg:grid-cols-[1fr_360px]">
+      <PageHead eyebrow={t.cart.eyebrow} title={t.cart.title} />
+      <div className="mx-auto grid max-w-6xl gap-8 px-5 pt-8 lg:grid-cols-[1fr_360px]">
         <div>
           <ul className="space-y-3">
-            {lines.map((l) => (
-              <li key={l.key} data-testid={`row-cart-${l.pkg.id}`} className="flex flex-wrap items-center gap-4 rounded-3xl border border-border bg-card p-3 pr-4">
-                <Link href={`/game/${l.game.slug}`}><img src={img(l.game.image)} alt="" className="h-20 w-16 rounded-2xl object-cover" /></Link>
-                <div className="min-w-[10rem] flex-1">
-                  <Link href={`/game/${l.game.slug}`} className="font-serif text-2xl leading-none hover:text-primary">{l.game.name}</Link>
-                  <p className="mt-1 font-mono text-sm text-muted-foreground">{l.pkg.name}</p>
-                  <p className="text-xs text-muted-foreground">Unit: {priceLabel(l.unit)}</p>
-                </div>
-                <QtyStepper value={l.qty} onChange={(n) => setQty(l.key, n)} label={`Quantity for ${l.game.name} ${l.pkg.name}`} id={l.pkg.id} />
-                <p className="w-32 text-right text-sm font-semibold" data-testid={`text-line-total-${l.pkg.id}`}>{l.lineTotal === null ? "Price on request" : formatDZD(l.lineTotal)}</p>
-                <button type="button" onClick={() => remove(l.key)} aria-label={`Remove ${l.game.name} ${l.pkg.name}`} data-testid={`button-remove-${l.pkg.id}`}
-                  className="grid h-10 w-10 place-items-center rounded-full text-muted-foreground transition hover:bg-secondary hover:text-destructive"><Trash2 className="h-4 w-4" /></button>
-              </li>
-            ))}
+            {lines.map((l) => {
+              const name = amountLabel(l.game, l.pkg, lang);
+              const full = `${l.game.name} ${name}`;
+              return (
+                <li key={l.key} data-testid={`row-cart-${l.pkg.id}`} className="soft-card flex flex-wrap items-center gap-3 rounded-[1.6rem] p-3">
+                  <Link href={`/game/${l.game.slug}`} className="shrink-0"><img src={img(l.game.image)} alt="" className="h-20 w-16 rounded-2xl object-cover" /></Link>
+                  <div className="min-w-0 flex-1 basis-40">
+                    <Link href={`/game/${l.game.slug}`} className="font-bold text-[hsl(var(--wine))] hover:underline"><bdi>{l.game.name}</bdi></Link>
+                    <p className="text-sm">{name}</p>
+                    <p className="text-xs text-muted-foreground">{t.cart.unit}: <bdi>{priceLabel(l.unit, lang)}</bdi></p>
+                  </div>
+                  <div className="flex w-full items-center justify-between gap-3 sm:w-auto">
+                    <QtyStepper value={l.qty} onChange={(n) => setQty(l.key, n)} label={t.game.qtyFor(full)} id={l.pkg.id} />
+                    <p className="min-w-24 text-end text-sm font-bold" data-testid={`text-line-total-${l.pkg.id}`}><bdi>{l.lineTotal === null ? t.price.onRequest : formatDZD(l.lineTotal, lang)}</bdi></p>
+                    <button type="button" onClick={() => { remove(l.key); toast({ title: t.cart.removed, description: full }); }} aria-label={t.cart.remove(full)} data-testid={`button-remove-${l.pkg.id}`}
+                      className="grid h-10 w-10 place-items-center rounded-full text-muted-foreground transition hover:bg-secondary hover:text-destructive"><Trash2 className="h-4 w-4" /></button>
+                  </div>
+                </li>
+              );
+            })}
           </ul>
-          <button type="button" onClick={clear} data-testid="button-clear-cart" className="mt-4 text-sm text-muted-foreground hover:text-destructive">Clear cart</button>
+          <div className="mt-5 flex flex-wrap items-center justify-between gap-3">
+            <Link href="/games" className="btn-outline rounded-full px-5 py-2.5 text-sm font-bold" data-testid="link-continue-shopping">{t.cart.continue}</Link>
+            <AlertDialog>
+              <AlertDialogTrigger asChild>
+                <button type="button" data-testid="button-clear-cart" className="text-sm font-semibold text-muted-foreground underline-offset-4 hover:text-destructive hover:underline">{t.cart.clear}</button>
+              </AlertDialogTrigger>
+              <AlertDialogContent className="rounded-[1.6rem]">
+                <AlertDialogHeader><AlertDialogTitle>{t.cart.clearTitle}</AlertDialogTitle><AlertDialogDescription>{t.cart.clearBody}</AlertDialogDescription></AlertDialogHeader>
+                <AlertDialogFooter className="gap-2">
+                  <AlertDialogCancel className="rounded-full" data-testid="button-cancel-clear">{t.cart.cancel}</AlertDialogCancel>
+                  <AlertDialogAction className="rounded-full bg-[hsl(var(--wine))] text-[hsl(30_50%_97%)]" data-testid="button-confirm-clear" onClick={() => { clear(); toast({ title: t.cart.cleared }); }}>{t.cart.confirmClear}</AlertDialogAction>
+                </AlertDialogFooter>
+              </AlertDialogContent>
+            </AlertDialog>
+          </div>
         </div>
-        <aside className="h-fit rounded-[2rem] border border-border bg-card p-7 lg:sticky lg:top-28">
-          <h2 className="text-3xl">Summary</h2>
+        <aside className="soft-card h-fit rounded-[1.8rem] p-6 lg:sticky lg:top-24">
+          <h2 className="text-2xl">{t.cart.summary}</h2>
           <div className="mt-5"><TotalsList testPrefix="text-cart" /></div>
-          <p className="mt-4 rounded-xl bg-secondary p-3 text-xs text-muted-foreground">Prices and availability are confirmed on WhatsApp before fulfillment. No payment is taken on this site.</p>
-          <Link href="/checkout" data-testid="link-checkout" className="glow mt-5 flex h-14 items-center justify-center gap-2 rounded-full bg-primary font-semibold text-primary-foreground">Continue to checkout <ArrowRight className="h-4 w-4" /></Link>
-          <Link href="/games" className="mt-3 block text-center text-sm text-muted-foreground hover:text-primary">Keep browsing</Link>
+          <p className="mt-4 rounded-xl bg-secondary p-3 text-xs text-[hsl(var(--wine))]">{t.cart.note}</p>
+          <Link href="/checkout" data-testid="link-checkout" className="btn-rose mt-5 flex h-12 items-center justify-center gap-2 rounded-full font-bold">{t.cart.checkout}<ArrowRight className="h-4 w-4 rtl:-scale-x-100" /></Link>
         </aside>
       </div>
     </>

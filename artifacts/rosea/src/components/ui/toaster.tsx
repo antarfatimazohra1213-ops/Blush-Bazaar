@@ -7,12 +7,14 @@ import {
   ToastViewport,
 } from '@/components/ui/toast';
 import { useToast } from '@/hooks/use-toast';
+import { useI18n } from '@/lib/i18n';
 
 export function Toaster() {
   const { toasts } = useToast();
+  const { t, lang } = useI18n();
 
   return (
-    <ToastProvider>
+    <ToastProvider label={lang === 'ar' ? 'الإشعارات' : 'Notifications'} swipeDirection={lang === 'ar' ? 'left' : 'right'}>
       {toasts.map(function ({ id, title, description, action, ...props }) {
         return (
           <Toast key={id} {...props}>
@@ -23,7 +25,7 @@ export function Toaster() {
               )}
             </div>
             {action}
-            <ToastClose />
+            <ToastClose aria-label={t.toastClose} />
           </Toast>
         );
       })}

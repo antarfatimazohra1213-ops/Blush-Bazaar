@@ -1,90 +1,169 @@
 import { Link } from "wouter";
-import { ArrowRight, MessageCircle, ShieldCheck, ListChecks, Gamepad2 } from "lucide-react";
-import { GAMES } from "@/data/catalog";
-import { GameCard } from "@/components/shop/game-card";
+import { ArrowRight, Gift, Heart, KeyRound, MessageCircleHeart, WalletCards } from "lucide-react";
+import { motion } from "framer-motion";
+import { CATEGORIES, GAMES, OFFERS, getGame } from "@/data/catalog";
+import { img } from "@/config";
+import { useI18n } from "@/lib/i18n";
 import { usePageMeta } from "@/lib/format";
-import { img, waLink } from "@/config";
+import { GameCard } from "@/components/shop/game-card";
+import { SectionHead } from "@/components/shop/page-head";
+import { Sparkle } from "@/components/shop/logo";
+import { ReviewsCarousel } from "@/components/shop/reviews";
+import { FaqList } from "@/components/shop/faq-list";
+import { SocialCards } from "@/components/shop/social";
 
-const STEPS = [
-  { icon: Gamepad2, title: "Choose your game", body: "Pick a package and quantity. Prices are shown when listed, otherwise marked Price on request." },
-  { icon: ListChecks, title: "Add your account details", body: "At checkout, add the player ID and server for each item. Never a password." },
-  { icon: MessageCircle, title: "Confirm on WhatsApp", body: "Your request opens as a WhatsApp message. You press Send; we confirm availability and price before anything happens." },
-];
+const CAT_IMG: Record<string, string> = { moba: "mlbb.jpg", rpg: "genshin.jpg", "battle-royale": "pubg.jpg", romance: "lads.jpg", sandbox: "roblox.jpg" };
 
-export default function Home() {
-  usePageMeta("Gaming top-ups in Algeria", "Lauren is an independent Algerian store for top-up requests: Diamonds, Genesis Crystals, Oneiric Shards, Lunites, Aurum, UC and Robux. Confirm on WhatsApp.");
+function ViewAll({ href, label, id }: { href: string; label: string; id: string }) {
   return (
-    <>
-      <section className="relative overflow-hidden">
-        <div className="absolute inset-0 -z-10">
-          <img src={img("hero.jpg")} alt="" className="h-full w-full object-cover object-right opacity-70" />
-          <div className="absolute inset-0 bg-gradient-to-r from-background via-background/80 to-background/10" />
-          <div className="absolute inset-0 bg-gradient-to-t from-background via-transparent to-transparent" />
-        </div>
-        <div className="mx-auto max-w-6xl px-5 pb-20 pt-16 md:pb-32 md:pt-28">
-          <p className="rise font-mono text-[11px] uppercase tracking-[0.4em] text-accent">Digital top-ups · Algeria</p>
-          <h1 className="rise mt-5 max-w-3xl text-[3.4rem] leading-[0.92] sm:text-7xl md:text-[6.5rem]" style={{ animationDelay: "80ms" }}>
-            Your next pull,<br /><em className="text-sheen">handled with care.</em>
-          </h1>
-          <p className="rise mt-6 max-w-md text-base text-muted-foreground md:text-lg" style={{ animationDelay: "160ms" }}>
-            Request Diamonds, Crystals, Shards, UC and Robux in a few taps. Lauren confirms every detail with you personally on WhatsApp.
+    <Link href={href} data-testid={`link-viewall-${id}`} className="inline-flex items-center gap-1.5 rounded-full border border-border bg-card px-4 py-2 text-sm font-bold text-[hsl(var(--wine))] hover:bg-secondary">
+      {label}<ArrowRight className="h-4 w-4 rtl:-scale-x-100" />
+    </Link>
+  );
+}
+
+function Hero() {
+  const { t } = useI18n();
+  const cards = [
+    { src: "genshin.jpg", cls: "start-0 top-6 w-[52%] -rotate-6 z-10" },
+    { src: "lads.jpg", cls: "start-[30%] top-0 w-[46%] rotate-3 z-20" },
+    { src: "hsr.jpg", cls: "end-0 top-[34%] w-[42%] rotate-[8deg] z-30" },
+  ];
+  return (
+    <section className="hero-wash relative overflow-hidden">
+      {/* original decoration: crescent orbit + sparkles */}
+      <svg aria-hidden="true" viewBox="0 0 600 600" className="pointer-events-none absolute -end-40 -top-32 h-[560px] w-[560px] text-[hsl(346_70%_86%)]">
+        <circle cx="300" cy="300" r="230" fill="none" stroke="currentColor" strokeWidth="26" />
+        <circle cx="300" cy="300" r="150" fill="none" stroke="currentColor" strokeWidth="10" strokeDasharray="2 22" strokeLinecap="round" />
+      </svg>
+      <Sparkle className="twinkle absolute start-[8%] top-10 h-5 w-5 text-[hsl(var(--primary))]" />
+      <Sparkle className="twinkle absolute bottom-16 start-[44%] h-3 w-3 text-[hsl(var(--rose))]" />
+      <Sparkle className="twinkle absolute end-[6%] top-[60%] h-6 w-6 text-[hsl(346_70%_82%)]" />
+
+      <div className="relative mx-auto grid max-w-6xl items-center gap-10 px-5 pb-16 pt-10 md:grid-cols-[1.05fr_1fr] md:pb-24 md:pt-16">
+        <div>
+          <p className="rise inline-flex items-center gap-1.5 rounded-full bg-card px-3 py-1.5 text-xs font-bold text-[hsl(var(--wine))] shadow-sm">
+            <Sparkle className="h-3 w-3 text-[hsl(var(--primary))]" />{t.hero.badge}
           </p>
-          <div className="rise mt-9 flex flex-wrap gap-3" style={{ animationDelay: "240ms" }}>
-            <Link href="/games" data-testid="link-hero-games" className="glow group inline-flex h-14 items-center gap-2 rounded-full bg-primary px-7 font-semibold text-primary-foreground transition hover:-translate-y-0.5">
-              Browse games <ArrowRight className="h-4 w-4 transition group-hover:translate-x-1" />
+          <h1 className="rise mt-5 text-[2.6rem] italic leading-[1.05] sm:text-6xl md:text-[4.1rem] rtl:not-italic" style={{ animationDelay: "60ms" }} data-testid="text-hero-title">
+            {t.hero.title}
+            <Heart aria-hidden="true" className="ms-2 inline h-[0.6em] w-[0.6em] -translate-y-1 fill-[hsl(var(--primary))] text-[hsl(var(--primary))] ltr:inline rtl:hidden" />
+          </h1>
+          <p className="rise mt-5 max-w-lg text-[15px] leading-relaxed text-foreground/75 md:text-base" style={{ animationDelay: "120ms" }}>{t.hero.body}</p>
+          <div className="rise mt-7 flex flex-wrap gap-3" style={{ animationDelay: "180ms" }}>
+            <Link href="/games?popular=1" data-testid="link-hero-shop" className="btn-rose inline-flex h-12 items-center gap-2 rounded-full px-6 text-sm font-bold transition hover:-translate-y-0.5">
+              {t.hero.shop}<ArrowRight className="h-4 w-4 rtl:-scale-x-100" />
             </Link>
-            <a href={waLink()} target="_blank" rel="noopener noreferrer" data-testid="link-hero-whatsapp" className="inline-flex h-14 items-center gap-2 rounded-full border border-border bg-card/60 px-7 font-semibold backdrop-blur transition hover:border-primary/50">
-              <MessageCircle className="h-4 w-4" /> Ask a question
-            </a>
+            <Link href="/games" data-testid="link-hero-browse" className="btn-outline inline-flex h-12 items-center rounded-full px-6 text-sm font-bold transition hover:-translate-y-0.5">{t.hero.browse}</Link>
+          </div>
+          <div className="mt-6 flex flex-wrap gap-2 text-xs font-semibold text-[hsl(var(--wine))]">
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-card/70 px-3 py-1.5"><MessageCircleHeart className="h-3.5 w-3.5" />{t.hero.chip1}</span>
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-card/70 px-3 py-1.5"><KeyRound className="h-3.5 w-3.5" />{t.hero.chip2}</span>
           </div>
         </div>
-      </section>
-
-      <div className="overflow-hidden border-y border-border/70 bg-card/40 py-4" aria-hidden="true">
-        <div className="marquee flex w-max gap-10 whitespace-nowrap font-serif text-2xl italic text-foreground/60">
-          {[...GAMES, ...GAMES].map((g, i) => <span key={i} className="flex items-center gap-10">{g.name}<span className="h-1.5 w-1.5 rotate-45 bg-primary" /></span>)}
-        </div>
-      </div>
-
-      <section className="mx-auto max-w-6xl px-5 pt-20">
-        <div className="flex flex-wrap items-end justify-between gap-4">
-          <div>
-            <p className="font-mono text-[11px] uppercase tracking-[0.35em] text-accent">The library</p>
-            <h2 className="mt-2 text-5xl md:text-6xl">Seven worlds, <em className="text-primary">one inbox.</em></h2>
-          </div>
-          <Link href="/games" data-testid="link-all-games" className="text-sm font-semibold text-primary hover:underline">See all games</Link>
-        </div>
-        <div className="mt-10 grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4">
-          {GAMES.map((g, i) => (
-            <div key={g.slug} className={i === 0 ? "sm:col-span-2 lg:row-span-1" : ""}><GameCard game={g} index={i} /></div>
+        <div className="relative mx-auto aspect-[1/0.92] w-full max-w-[460px]" aria-hidden="true">
+          {cards.map((c, i) => (
+            <motion.div key={c.src} initial={{ opacity: 0, y: 24 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.15 + i * 0.12, duration: 0.7, ease: [0.2, 0.7, 0.2, 1] }}
+              className={`absolute ${c.cls}`}>
+              <div className={i === 1 ? "drift" : ""}>
+                <img src={img(c.src)} alt="" className="aspect-[4/5] w-full rounded-[1.6rem] border-[6px] border-[hsl(30_60%_99%)] object-cover shadow-[0_24px_50px_-24px_hsl(343_50%_30%/.55)]" />
+              </div>
+            </motion.div>
           ))}
         </div>
-      </section>
+      </div>
+    </section>
+  );
+}
 
-      <section className="mx-auto max-w-6xl px-5 pt-24">
-        <div className="grid gap-10 rounded-[2rem] border border-border bg-card/60 p-8 md:grid-cols-[0.9fr_1.1fr] md:p-12">
-          <div>
-            <p className="font-mono text-[11px] uppercase tracking-[0.35em] text-accent">How it works</p>
-            <h2 className="mt-2 text-5xl leading-none">Three calm steps.</h2>
-            <p className="mt-4 max-w-sm text-muted-foreground">No accounts, no online payment on this site. Just a clear request, then a real conversation.</p>
-          </div>
-          <ol className="space-y-6">
-            {STEPS.map((s, i) => (
-              <li key={s.title} className="flex gap-5">
-                <span className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl border border-primary/30 bg-primary/10 text-primary"><s.icon className="h-5 w-5" /></span>
-                <div><p className="font-mono text-[10px] text-muted-foreground">0{i + 1}</p><h3 className="text-2xl">{s.title}</h3><p className="mt-1 text-sm text-muted-foreground">{s.body}</p></div>
-              </li>
-            ))}
-          </ol>
+export default function Home() {
+  const { t, l } = useI18n();
+  usePageMeta(t.meta.homeTitle, t.meta.homeDesc, t.meta.suffix);
+  const featured = GAMES.filter((g) => g.featured);
+  const popular = GAMES.filter((g) => g.popular);
+  const benefits = [
+    { Icon: MessageCircleHeart, h: t.home.benefit1, d: t.home.benefit1d },
+    { Icon: KeyRound, h: t.home.benefit2, d: t.home.benefit2d },
+    { Icon: WalletCards, h: t.home.benefit3, d: t.home.benefit3d },
+  ];
+  return (
+    <>
+      <Hero />
+
+      <section className="mx-auto max-w-6xl px-5 pt-14" aria-labelledby="h-featured">
+        <SectionHead title={t.home.featuredTitle} sub={t.home.featuredSub} action={<ViewAll href="/games" label={t.home.viewAll} id="featured" />} />
+        <div className="grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-3 lg:grid-cols-6">
+          {featured.map((g) => <GameCard key={g.slug} game={g} />)}
         </div>
       </section>
 
-      <section className="mx-auto max-w-6xl px-5 pt-24">
-        <div className="relative overflow-hidden rounded-[2rem] border border-accent/25 bg-gradient-to-br from-[hsl(300_40%_14%)] to-[hsl(262_35%_14%)] p-8 md:p-12">
-          <ShieldCheck className="h-8 w-8 text-accent" />
-          <h2 className="mt-4 max-w-2xl text-4xl md:text-5xl">We only ever need your player ID.</h2>
-          <p className="mt-4 max-w-xl text-muted-foreground">Lauren never asks for passwords, verification codes or login tokens. Prices, availability and the right method for your account are confirmed with you before fulfillment.</p>
-          <Link href="/faq" data-testid="link-home-faq" className="mt-6 inline-flex items-center gap-2 text-sm font-semibold text-accent hover:underline">Read the FAQ <ArrowRight className="h-4 w-4" /></Link>
+      <section className="mx-auto max-w-6xl px-5 pt-16">
+        <SectionHead title={t.home.popularTitle} sub={t.home.popularSub} action={<ViewAll href="/games?popular=1" label={t.home.viewAll} id="popular" />} />
+        <div className="grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-4">
+          {popular.map((g) => <GameCard key={g.slug} game={g} badge={t.home.popularBadge} />)}
+        </div>
+      </section>
+
+      <section className="mx-auto max-w-6xl px-5 pt-16">
+        <SectionHead title={t.home.offersTitle} sub={t.home.offersSub} />
+        {OFFERS.length === 0 ? (
+          <div className="soft-card flex flex-col items-start gap-4 rounded-[1.8rem] bg-[linear-gradient(120deg,hsl(346_75%_94%),hsl(30_60%_98%))] p-6 sm:flex-row sm:items-center" data-testid="status-no-offers">
+            <span className="grid h-14 w-14 shrink-0 place-items-center rounded-full bg-card text-[hsl(var(--wine))]"><Gift className="h-6 w-6" /></span>
+            <div className="flex-1"><p className="font-bold text-[hsl(var(--wine))]">{t.offers.noneTitle}</p><p className="mt-1 text-sm text-muted-foreground">{t.offers.noneBody}</p></div>
+            <Link href="/offers" className="btn-outline rounded-full px-5 py-2.5 text-sm font-bold" data-testid="link-home-offers">{t.nav.offers}</Link>
+          </div>
+        ) : (
+          <div className="grid gap-3 sm:grid-cols-2">
+            {OFFERS.map((o) => { const g = getGame(o.gameSlug); return g && (
+              <Link key={o.packageId} href={`/game/${g.slug}`} className="soft-card flex items-center gap-4 rounded-[1.6rem] p-3">
+                <img src={img(g.image)} alt="" className="h-20 w-16 rounded-xl object-cover" />
+                <div><p className="font-bold text-[hsl(var(--wine))]">{l(o.title)}</p><p className="text-sm text-muted-foreground">{l(o.detail)}</p></div>
+              </Link>); })}
+          </div>
+        )}
+      </section>
+
+      <section className="pt-16">
+        <div className="mx-auto max-w-6xl px-5 text-center">
+          <h2 className="text-3xl md:text-4xl">{t.home.reviewsTitle}</h2>
+          <p className="mt-1.5 text-sm text-muted-foreground">{t.home.reviewsSub}</p>
+        </div>
+        <div className="mx-auto mt-6 max-w-6xl px-5"><ReviewsCarousel /></div>
+      </section>
+
+      <section className="mx-auto max-w-6xl px-5 pt-16">
+        <SectionHead title={t.home.categoriesTitle} sub={t.home.categoriesSub} />
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+          {CATEGORIES.map((c) => {
+            const n = GAMES.filter((g) => g.category === c).length;
+            return (
+              <Link key={c} href={`/games?cat=${c}`} data-testid={`card-category-${c}`} className="soft-card group flex items-center gap-3 rounded-full p-1.5 pe-4 transition hover:-translate-y-0.5">
+                <img src={img(CAT_IMG[c])} alt="" className="h-12 w-12 shrink-0 rounded-full object-cover" />
+                <span className="min-w-0"><span className="block truncate text-sm font-bold text-[hsl(var(--wine))]">{t.categories[c]}</span><span className="text-xs text-muted-foreground">{t.gameCount(n)}</span></span>
+              </Link>
+            );
+          })}
+        </div>
+      </section>
+
+      <section className="mx-auto max-w-3xl px-5 pt-16">
+        <SectionHead title={t.home.faqTitle} action={<ViewAll href="/faq" label={t.home.faqAll} id="faq" />} />
+        <FaqList limit={4} />
+      </section>
+
+      <section className="mx-auto max-w-6xl px-5 pt-16">
+        <div className="rounded-[2rem] bg-[linear-gradient(135deg,hsl(346_72%_93%),hsl(30_60%_97%)_70%)] p-6 md:p-10">
+          <p className="mx-auto max-w-2xl text-center font-serif text-xl leading-relaxed text-[hsl(var(--wine))] md:text-2xl">{t.home.statement}</p>
+          <div className="mt-8 grid gap-3 sm:grid-cols-3">
+            {benefits.map(({ Icon, h, d }) => (
+              <div key={h} className="rounded-[1.4rem] bg-card/80 p-4"><Icon className="h-5 w-5 text-[hsl(var(--rose))]" /><p className="mt-2 font-bold text-[hsl(var(--wine))]">{h}</p><p className="mt-1 text-sm text-muted-foreground">{d}</p></div>
+            ))}
+          </div>
+          <div className="mt-10 text-center">
+            <h2 className="text-3xl">{t.home.socialTitle}</h2>
+            <p className="mt-1.5 text-sm text-muted-foreground">{t.home.socialSub}</p>
+          </div>
+          <div className="mt-6"><SocialCards /></div>
         </div>
       </section>
     </>

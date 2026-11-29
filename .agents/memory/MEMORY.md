@@ -1,1 +1,1 @@
-- [Lauren store scope](lauren-scope.md) — Existing boutique replaced by a premium gaming top-up store; editable DZD pricing, WhatsApp requests, no online payments.
+- [Celestia store scope](celestia-scope.md) — In-place bilingual gaming boutique; Wisteria-inspired cream/blush styling, complete Arabic RTL, honest placeholders and WhatsApp orders.

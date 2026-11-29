@@ -1,89 +1,84 @@
 import { useState } from "react";
-import { Link, useParams, useSearch } from "wouter";
-import { ArrowLeft, Check, Info, ShoppingBag } from "lucide-react";
-import { getGame, isPriced } from "@/data/catalog";
-import { useCart } from "@/lib/cart";
-import { formatDZD, priceLabel, usePageMeta } from "@/lib/format";
-import { QtyStepper } from "@/components/shop/qty-stepper";
-import { useToast } from "@/hooks/use-toast";
+import { Link, useParams } from "wouter";
+import { ArrowLeft, Info, ShieldCheck, ShoppingBag } from "lucide-react";
+import { getGame, isPriced, type Game, type Package } from "@/data/catalog";
 import { img } from "@/config";
+import { useCart } from "@/lib/cart";
+import { useI18n } from "@/lib/i18n";
+import { amountLabel, priceLabel, usePageMeta } from "@/lib/format";
+import { useToast } from "@/hooks/use-toast";
+import { QtyStepper } from "@/components/shop/qty-stepper";
+import { Sparkle } from "@/components/shop/logo";
 import NotFound from "./not-found";
+
+function PackageCard({ game, pkg }: { game: Game; pkg: Package }) {
+  const { t, lang } = useI18n();
+  const { add } = useCart();
+  const { toast } = useToast();
+  const [qty, setQty] = useState(1);
+  const name = amountLabel(game, pkg, lang);
+  return (
+    <div className="soft-card flex flex-col rounded-[1.5rem] p-2" data-testid={`card-package-${pkg.id}`}>
+      <div className="relative aspect-[5/3] overflow-hidden rounded-[1.1rem]">
+        <img src={img(game.image)} alt="" loading="lazy" className="h-full w-full object-cover" />
+        <div className="absolute inset-0 bg-[linear-gradient(180deg,transparent_30%,hsl(343_50%_20%/.65))]" />
+        <Sparkle className="absolute end-2 top-2 h-4 w-4 text-[hsl(30_60%_98%)]" />
+        <p className="absolute bottom-2 start-3 text-xl font-extrabold text-[hsl(30_60%_98%)] md:text-2xl"><bdi dir="ltr">{pkg.amount.toLocaleString("en-US")}</bdi></p>
+      </div>
+      <div className="flex flex-1 flex-col gap-2 px-1.5 pb-1.5 pt-2.5">
+        <p className="text-sm font-bold text-[hsl(var(--wine))]">{name}</p>
+        <p className={`text-xs font-semibold ${isPriced(pkg) ? "text-foreground" : "text-[hsl(var(--rose))]"}`} data-testid={`text-price-${pkg.id}`}><bdi>{priceLabel(pkg.priceDzd, lang)}</bdi></p>
+        <div className="mt-auto flex flex-col gap-2">
+          <QtyStepper size="sm" value={qty} onChange={(n) => setQty(Math.min(10, Math.max(1, n)))} label={t.game.qtyFor(name)} id={pkg.id} />
+          <button type="button" data-testid={`button-add-${pkg.id}`}
+            onClick={() => { add(game.slug, pkg.id, qty); toast({ title: t.game.added, description: t.game.addedDesc(`${game.name} · ${name}`, qty) }); setQty(1); }}
+            className="btn-rose inline-flex h-10 items-center justify-center gap-1.5 rounded-full px-3 text-xs font-bold transition active:scale-[0.98] sm:text-sm">
+            <ShoppingBag className="h-4 w-4" />{t.game.add}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
 
 export default function GamePage() {
   const { slug = "" } = useParams<{ slug: string }>();
   const game = getGame(slug);
-  usePageMeta(game ? `${game.name} — ${game.currency}` : "Game not found", game ? `Request ${game.currency} for ${game.name} with Lauren. ${game.tagline}` : "This game is not in the Lauren catalog.", game?.image);
-  const search = useSearch();
-  const initial = new URLSearchParams(search).get("pkg");
-  const [pkgId, setPkgId] = useState<string>(() => (game?.packages.some((p) => p.id === initial) ? initial! : game?.packages[0]?.id ?? ""));
-  const [qty, setQty] = useState(1);
-  const [added, setAdded] = useState(false);
-  const { add } = useCart();
-  const { toast } = useToast();
-
+  const { t, l } = useI18n();
+  usePageMeta(game ? `${game.name} — ${l(game.currency)}` : t.meta.notFoundTitle, game ? t.meta.gameDesc(game.name, l(game.currency)) : t.notFound.body, t.meta.suffix, game?.image);
   if (!game) return <NotFound />;
-  const pkg = game.packages.find((p) => p.id === pkgId);
-
-  const onAdd = () => {
-    if (!pkg) return;
-    add(game.slug, pkg.id, qty);
-    setAdded(true); window.setTimeout(() => setAdded(false), 1800);
-    toast({ title: "Added to cart", description: `${game.name}: ${pkg.name} × ${qty}` });
-  };
-
   return (
-    <div className="mx-auto max-w-6xl px-5 pt-8">
-      <Link href="/games" data-testid="link-back-games" className="inline-flex items-center gap-2 text-sm text-muted-foreground hover:text-primary"><ArrowLeft className="h-4 w-4" /> All games</Link>
-      <div className="mt-6 grid gap-10 lg:grid-cols-[0.9fr_1.1fr]">
-        <div className="rise relative overflow-hidden rounded-[2rem] border border-border lg:sticky lg:top-24 lg:h-fit">
-          <img src={img(game.image)} alt={`${game.name} themed illustration`} className="aspect-[4/5] w-full object-cover" />
-          <div className="absolute inset-0 bg-gradient-to-t from-background/90 via-transparent" />
-          <p className="absolute bottom-4 left-5 right-5 text-[11px] text-foreground/60">Original illustration inspired by {game.name}. Not official artwork.</p>
-        </div>
-        <div>
-          <p className="font-mono text-[11px] uppercase tracking-[0.35em] text-accent">{game.category} · {game.currency}</p>
-          <h1 className="mt-2 text-5xl leading-[0.95] md:text-7xl" data-testid="text-game-name">{game.name}</h1>
-          <p className="mt-4 text-muted-foreground">{game.description}</p>
-
-          <fieldset className="mt-8">
-            <legend className="text-sm font-semibold">Choose a package</legend>
-            <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-3">
-              {game.packages.map((p) => {
-                const on = p.id === pkgId;
-                return (
-                  <label key={p.id} data-testid={`option-package-${p.id}`}
-                    className={`relative cursor-pointer rounded-2xl border p-4 transition ${on ? "glow border-primary bg-primary/10" : "border-border bg-card hover:border-primary/40"}`}>
-                    <input type="radio" name="package" value={p.id} checked={on} onChange={() => setPkgId(p.id)} className="sr-only" />
-                    {on && <Check className="absolute right-3 top-3 h-4 w-4 text-primary" />}
-                    <span className="block font-mono text-xl">{p.amount.toLocaleString("en-US")}</span>
-                    <span className="block text-xs text-muted-foreground">{game.currency}</span>
-                    <span className={`mt-3 block text-sm ${isPriced(p) ? "font-semibold" : "text-accent"}`}>{priceLabel(p.priceDzd)}</span>
-                  </label>
-                );
-              })}
+    <>
+      <section className="hero-wash">
+        <div className="mx-auto max-w-6xl px-5 pb-10 pt-6">
+          <Link href="/games" data-testid="link-back-games" className="inline-flex items-center gap-1.5 rounded-full bg-card/80 px-3 py-1.5 text-sm font-semibold text-[hsl(var(--wine))]">
+            <ArrowLeft className="h-4 w-4 rtl:-scale-x-100" />{t.game.back}
+          </Link>
+          <div className="mt-6 grid items-center gap-6 md:grid-cols-[280px_1fr] md:gap-10">
+            <img src={img(game.image)} alt="" className="mx-auto aspect-[4/5] w-48 -rotate-2 rounded-[1.6rem] border-[6px] border-[hsl(30_60%_99%)] object-cover shadow-[0_24px_50px_-24px_hsl(343_50%_30%/.55)] md:w-full" />
+            <div>
+              <p className="inline-flex rounded-full bg-card px-3 py-1 text-xs font-bold text-[hsl(var(--wine))]">{t.categories[game.category]} · {l(game.currency)}</p>
+              <h1 className="mt-3 text-4xl leading-tight md:text-6xl" data-testid="text-game-name"><bdi>{game.name}</bdi></h1>
+              <p className="mt-3 max-w-xl text-foreground/75">{l(game.description)}</p>
+              <div className="mt-5 flex flex-wrap gap-2 text-xs font-semibold text-[hsl(var(--wine))]">
+                <span className="rounded-full bg-card/80 px-3 py-1.5">{t.game.need(l(game.accountLabel))}</span>
+                {game.server && <span className="rounded-full bg-card/80 px-3 py-1.5">{t.game.needServer(l(game.server.label))}</span>}
+                <span className="inline-flex items-center gap-1 rounded-full bg-card/80 px-3 py-1.5"><ShieldCheck className="h-3.5 w-3.5" />{t.game.never}</span>
+              </div>
+              {game.note && <p className="mt-4 max-w-xl rounded-2xl bg-card/80 p-3 text-xs text-[hsl(var(--wine))]">{l(game.note)}</p>}
             </div>
-          </fieldset>
-
-          <div className="mt-6 flex flex-wrap items-center gap-4 rounded-3xl border border-border bg-card/70 p-4">
-            <QtyStepper value={qty} onChange={setQty} label="Quantity" id="game" />
-            <div className="mr-auto text-sm">
-              <p className="text-muted-foreground">Line price</p>
-              <p className="font-semibold" data-testid="text-line-price">{pkg && isPriced(pkg) ? formatDZD(pkg.priceDzd * qty) : "Price on request"}</p>
-            </div>
-            <button type="button" onClick={onAdd} disabled={!pkg} data-testid="button-add-to-cart"
-              className="glow inline-flex h-12 items-center gap-2 rounded-full bg-primary px-6 font-semibold text-primary-foreground transition hover:-translate-y-0.5 active:scale-[0.98] disabled:opacity-50">
-              {added ? <Check className="h-4 w-4" /> : <ShoppingBag className="h-4 w-4" />} {added ? "Added" : "Add to cart"}
-            </button>
-          </div>
-          <Link href="/cart" data-testid="link-view-cart" className="mt-3 inline-block text-sm font-semibold text-primary hover:underline">View cart</Link>
-
-          <div className="mt-8 space-y-3 text-sm">
-            <p className="flex gap-3 rounded-2xl bg-secondary p-4"><Info className="mt-0.5 h-4 w-4 shrink-0 text-accent" />
-              <span>At checkout you'll add your {game.accountLabel}{game.server ? ` and ${game.server.label}` : ""}. Package listings are illustrative; availability, price and the method for your account are confirmed on WhatsApp before fulfillment. We never ask for passwords or login codes.</span></p>
-            {game.note && <p className="rounded-2xl border border-accent/30 p-4 text-accent" data-testid="text-game-note">{game.note}</p>}
           </div>
         </div>
-      </div>
-    </div>
+      </section>
+      <section className="mx-auto max-w-6xl px-5 pt-10">
+        <h2 className="text-3xl">{t.game.packages}</h2>
+        <p className="mt-2 flex max-w-2xl items-start gap-2 rounded-2xl bg-secondary/70 p-3 text-xs text-[hsl(var(--wine))]" data-testid="text-illustrative-note">
+          <Info className="mt-0.5 h-4 w-4 shrink-0" />{t.game.illustrative}
+        </p>
+        <div className="mt-5 grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-3 lg:grid-cols-4">
+          {game.packages.map((p) => <PackageCard key={p.id} game={game} pkg={p} />)}
+        </div>
+      </section>
+    </>
   );
 }

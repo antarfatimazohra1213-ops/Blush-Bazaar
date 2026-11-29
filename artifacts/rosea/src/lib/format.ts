@@ -1,9 +1,14 @@
 import { useEffect } from "react";
 import { img } from "@/config";
+import type { Lang } from "@/lib/i18n";
+import type { Game, Package } from "@/data/catalog";
 
-export const formatDZD = (n: number) => `${new Intl.NumberFormat("fr-DZ").format(n).replace(/\u202f|\u00a0/g, " ")} DZD`;
-export const PRICE_ON_REQUEST = "Price on request";
-export const priceLabel = (n: number | null) => (n === null || !(n > 0) ? PRICE_ON_REQUEST : formatDZD(n));
+const group = (n: number) => new Intl.NumberFormat("en-US").format(n).replace(/,/g, " ");
+
+export const formatDZD = (n: number, lang: Lang) => `${group(n)} ${lang === "ar" ? "د.ج" : "DZD"}`;
+export const priceLabel = (n: number | null, lang: Lang) =>
+  n === null || !(n > 0) ? (lang === "ar" ? "السعر عند الطلب" : "Price on request") : formatDZD(n, lang);
+export const amountLabel = (game: Game, pkg: Package, lang: Lang) => `${group(pkg.amount)} ${game.currency[lang]}`;
 
 function setMeta(attr: "name" | "property", key: string, content: string) {
   let el = document.head.querySelector<HTMLMetaElement>(`meta[${attr}="${key}"]`);
@@ -15,9 +20,9 @@ function setMeta(attr: "name" | "property", key: string, content: string) {
   el.content = content;
 }
 
-export function usePageMeta(title: string, description: string, image = "hero.jpg") {
+export function usePageMeta(title: string, description: string, suffix: string, image = "hero.jpg") {
   useEffect(() => {
-    const full = `${title} | Lauren`;
+    const full = `${title} | ${suffix}`;
     document.title = full;
     const abs = new URL(img(image), window.location.origin).href;
     setMeta("name", "description", description);
@@ -28,12 +33,20 @@ export function usePageMeta(title: string, description: string, image = "hero.jp
     setMeta("name", "twitter:title", full);
     setMeta("name", "twitter:description", description);
     setMeta("name", "twitter:image", abs);
-  }, [title, description, image]);
+  }, [title, description, suffix, image]);
 }
 
-// Algerian mobile: 05/06/07 + 8 digits, optionally +213 / 00213 / 213 prefix
+/** Algerian mobile: 05/06/07 + 8 digits, optionally +213 / 00213 / 213 prefix */
 export function normalizeDzPhone(input: string): string | null {
-  const d = input.replace(/[\s.\-()]/g, "");
+  const d = input.replace(/[\s.\-()]/g, "").replace(/[٠-٩]/g, (c) => String(c.charCodeAt(0) - 0x0660));
   const m = d.match(/^(?:\+213|00213|213|0)([567]\d{8})$/);
   return m ? `0${m[1]}` : null;
+}
+
+/** Normalize for bilingual search: lowercase, strip Arabic diacritics/tatweel, unify alef/ya/ta marbuta. */
+export function norm(s: string) {
+  return s.toLowerCase()
+    .replace(/[\u064B-\u0652\u0640]/g, "")
+    .replace(/[أإآ]/g, "ا").replace(/ى/g, "ي").replace(/ة/g, "ه")
+    .replace(/[^\p{L}\p{N}]+/gu, " ").trim();
 }

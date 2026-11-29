@@ -1,21 +1,52 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
-import { Link, useLocation } from "wouter";
+import { Link, useLocation, useSearch } from "wouter";
 import { AnimatePresence, motion } from "framer-motion";
-import { Menu, Search, ShoppingBag, X, MessageCircle } from "lucide-react";
-import { Logo, Wordmark } from "./logo";
+import { Languages, Menu, Search, ShoppingBag, X } from "lucide-react";
+import { SiWhatsapp } from "react-icons/si";
+import { Logo, Sparkle, Wordmark } from "./logo";
+import { SocialIcons } from "./social";
 import { useCart } from "@/lib/cart";
+import { useI18n } from "@/lib/i18n";
 import { STORE, waLink } from "@/config";
 import { GAMES } from "@/data/catalog";
 
-const NAV = [
-  { href: "/", label: "Home" },
-  { href: "/games", label: "Games" },
-  { href: "/offers", label: "Offers" },
-  { href: "/faq", label: "FAQ" },
-  { href: "/contact", label: "Contact" },
-];
+function useNav() {
+  const { t } = useI18n();
+  return [
+    { href: "/", label: t.nav.home, id: "home" },
+    { href: "/games", label: t.nav.games, id: "games" },
+    { href: "/games?popular=1", label: t.nav.popular, id: "popular" },
+    { href: "/offers", label: t.nav.offers, id: "offers" },
+    { href: "/faq", label: t.nav.faq, id: "faq" },
+    { href: "/contact", label: t.nav.contact, id: "contact" },
+  ];
+}
 
-function SearchBox({ onDone, autoFocus }: { onDone?: () => void; autoFocus?: boolean }) {
+function useIsActive() {
+  const [location] = useLocation();
+  const search = useSearch();
+  const popular = new URLSearchParams(search).get("popular") === "1";
+  return (href: string) => {
+    if (href === "/") return location === "/";
+    if (href === "/games?popular=1") return location === "/games" && popular;
+    if (href === "/games") return (location === "/games" && !popular) || location.startsWith("/game/");
+    return location.startsWith(href);
+  };
+}
+
+function LangSwitch({ className = "" }: { className?: string }) {
+  const { t, lang, setLang } = useI18n();
+  return (
+    <button type="button" onClick={() => setLang(lang === "ar" ? "en" : "ar")} aria-label={t.header.switchLabel} data-testid="button-language"
+      lang={lang === "ar" ? "en" : "ar"}
+      className={`inline-flex h-11 items-center gap-1.5 rounded-full border border-border bg-card px-3.5 text-sm font-bold text-[hsl(var(--wine))] transition hover:bg-secondary active:scale-95 ${className}`}>
+      <Languages className="h-4 w-4" />{t.header.switchTo}
+    </button>
+  );
+}
+
+function SearchBox({ onDone, id, autoFocus }: { onDone?: () => void; id: string; autoFocus?: boolean }) {
+  const { t } = useI18n();
   const [q, setQ] = useState("");
   const [, navigate] = useLocation();
   const submit = (e: FormEvent) => {
@@ -26,142 +57,192 @@ function SearchBox({ onDone, autoFocus }: { onDone?: () => void; autoFocus?: boo
   };
   return (
     <form role="search" onSubmit={submit} className="relative w-full">
-      <label htmlFor={autoFocus ? "site-search" : "site-search-m"} className="sr-only">Search games</label>
-      <Search className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-      <input id={autoFocus ? "site-search" : "site-search-m"} autoFocus={autoFocus} value={q} onChange={(e) => setQ(e.target.value)}
-        placeholder="Search Genshin, UC, Robux..." data-testid="input-site-search"
-        className="h-12 w-full rounded-full border border-input bg-card pl-11 pr-4 text-sm outline-none transition focus:border-primary" />
+      <label htmlFor={id} className="sr-only">{t.search.label}</label>
+      <Search className="pointer-events-none absolute start-4 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+      <input id={id} autoFocus={autoFocus} value={q} onChange={(e) => setQ(e.target.value)} type="search" enterKeyHint="search"
+        placeholder={t.search.placeholder} data-testid={`input-${id}`}
+        className="h-12 w-full rounded-full border border-input bg-card pe-24 ps-11 text-base outline-none transition focus:border-[hsl(var(--rose))] md:text-sm" />
+      <button type="submit" className="btn-rose absolute end-1.5 top-1/2 h-9 -translate-y-1/2 rounded-full px-4 text-xs font-bold" data-testid={`button-submit-${id}`}>{t.search.submit}</button>
     </form>
   );
 }
 
+function Drawer({ open, onClose }: { open: boolean; onClose: () => void }) {
+  const { t, dir } = useI18n();
+  const nav = useNav();
+  const isActive = useIsActive();
+  const panel = useRef<HTMLDivElement>(null);
+  const closeRef = useRef<HTMLButtonElement>(null);
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
+
+  useEffect(() => {
+    if (!open) return;
+    const prev = document.activeElement as HTMLElement | null;
+    document.body.style.overflow = "hidden";
+    const id = window.setTimeout(() => closeRef.current?.focus(), 40);
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") { e.preventDefault(); onCloseRef.current(); return; }
+      if (e.key !== "Tab" || !panel.current) return;
+      const f = [...panel.current.querySelectorAll<HTMLElement>('a[href],button:not([disabled]),input,[tabindex]:not([tabindex="-1"])')];
+      if (!f.length) return;
+      const first = f[0], last = f[f.length - 1];
+      if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+      else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+    };
+    document.addEventListener("keydown", onKey);
+    return () => { window.clearTimeout(id); document.removeEventListener("keydown", onKey); document.body.style.overflow = ""; prev?.focus?.(); };
+  }, [open]);
+
+  const off = dir === "rtl" ? "-100%" : "100%";
+  return (
+    <AnimatePresence>
+      {open && (
+        <motion.div className="fixed inset-0 z-50 lg:hidden" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
+          <div aria-hidden="true" className="absolute inset-0 bg-[hsl(343_40%_20%/.35)] backdrop-blur-[2px]" onClick={onClose} data-testid="overlay-menu" />
+          <motion.div ref={panel} role="dialog" aria-modal="true" aria-label={t.header.menu}
+            initial={{ x: off }} animate={{ x: 0 }} exit={{ x: off }} transition={{ type: "spring", stiffness: 340, damping: 36 }}
+            className="absolute end-0 top-0 flex h-[100dvh] w-[86%] max-w-sm flex-col overflow-y-auto rounded-s-[2rem] bg-background p-5 shadow-2xl">
+            <div className="flex items-center justify-between">
+              <Wordmark className="text-2xl" />
+              <button ref={closeRef} type="button" onClick={onClose} aria-label={t.header.closeMenu} data-testid="button-close-menu"
+                className="grid h-11 w-11 place-items-center rounded-full border border-border bg-card"><X className="h-5 w-5" /></button>
+            </div>
+            <div className="mt-6"><SearchBox id="drawer-search" onDone={onClose} /></div>
+            <nav aria-label={t.nav.mobile} className="mt-5 flex flex-col gap-1.5">
+              {nav.map((n, i) => (
+                <motion.div key={n.id} initial={{ opacity: 0, x: dir === "rtl" ? -16 : 16 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: 0.04 * i + 0.08 }}>
+                  <Link href={n.href} onClick={onClose} data-testid={`link-mobile-${n.id}`} aria-current={isActive(n.href) ? "page" : undefined}
+                    className={`flex items-center justify-between rounded-2xl px-4 py-3.5 text-lg font-semibold transition ${isActive(n.href) ? "bg-primary text-[hsl(var(--primary-foreground))]" : "text-[hsl(var(--wine))] hover:bg-secondary"}`}>
+                    {n.label}<Sparkle className={`h-3 w-3 ${isActive(n.href) ? "opacity-100" : "opacity-0"}`} />
+                  </Link>
+                </motion.div>
+              ))}
+            </nav>
+            <div className="mt-5 flex items-center justify-between rounded-2xl bg-secondary/70 p-3">
+              <span className="text-sm font-semibold text-[hsl(var(--wine))]">{t.header.language}</span>
+              <LangSwitch />
+            </div>
+            <div className="mt-auto pt-6">
+              <a href={waLink()} target="_blank" rel="noopener noreferrer" data-testid="link-menu-whatsapp"
+                className="btn-rose flex items-center justify-center gap-2 rounded-full py-3.5 text-sm font-bold"><SiWhatsapp className="h-4 w-4" /> {t.header.whatsapp}</a>
+              <SocialIcons className="mt-4 justify-center" />
+            </div>
+          </motion.div>
+        </motion.div>
+      )}
+    </AnimatePresence>
+  );
+}
+
 function Header() {
+  const { t } = useI18n();
   const [location] = useLocation();
+  const search = useSearch();
   const { count } = useCart();
+  const nav = useNav();
+  const isActive = useIsActive();
   const [menu, setMenu] = useState(false);
-  const [search, setSearch] = useState(false);
-  const [scrolled, setScrolled] = useState(false);
+  const [searchOpen, setSearchOpen] = useState(false);
   const prevCount = useRef(count);
   const [bump, setBump] = useState(0);
 
-  useEffect(() => { setMenu(false); setSearch(false); }, [location]);
-  useEffect(() => {
-    const on = () => setScrolled(window.scrollY > 8);
-    on(); window.addEventListener("scroll", on, { passive: true });
-    return () => window.removeEventListener("scroll", on);
-  }, []);
+  useEffect(() => { setMenu(false); setSearchOpen(false); }, [location, search]);
   useEffect(() => { if (count > prevCount.current) setBump((b) => b + 1); prevCount.current = count; }, [count]);
   useEffect(() => {
-    document.body.style.overflow = menu ? "hidden" : "";
-    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") { setMenu(false); setSearch(false); } };
+    if (!searchOpen) return;
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") setSearchOpen(false); };
     window.addEventListener("keydown", onKey);
-    return () => { window.removeEventListener("keydown", onKey); document.body.style.overflow = ""; };
-  }, [menu]);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [searchOpen]);
 
-  const isActive = (href: string) => (href === "/" ? location === "/" : location.startsWith(href) || (href === "/games" && location.startsWith("/game/")));
+  const circle = "relative grid h-11 w-11 place-items-center rounded-full border border-border bg-card text-[hsl(var(--wine))] transition hover:bg-secondary active:scale-95";
 
   return (
-    <header className={`sticky top-0 z-40 transition-all duration-300 ${scrolled ? "border-b border-border/70 bg-background/80 backdrop-blur-xl" : "border-b border-transparent"}`}>
-      <div className="mx-auto flex h-[72px] max-w-6xl items-center justify-between gap-4 px-5">
-        <Logo />
-        <nav aria-label="Main" className="hidden items-center gap-1 rounded-full border border-border/70 bg-card/50 p-1 backdrop-blur md:flex">
-          {NAV.map((n) => (
-            <Link key={n.href} href={n.href} data-testid={`link-nav-${n.label.toLowerCase()}`}
-              className={`relative rounded-full px-4 py-2 text-sm font-medium transition-colors ${isActive(n.href) ? "text-primary-foreground" : "text-foreground/70 hover:text-foreground"}`}>
-              {isActive(n.href) && <motion.span layoutId="nav-pill" className="absolute inset-0 -z-10 rounded-full bg-primary" transition={{ type: "spring", stiffness: 380, damping: 32 }} />}
-              {n.label}
-            </Link>
-          ))}
-        </nav>
-        <div className="flex items-center gap-1.5">
-          <button type="button" onClick={() => setSearch((s) => !s)} aria-label="Search games" aria-expanded={search} data-testid="button-search"
-            className="grid h-11 w-11 place-items-center rounded-full transition hover:bg-secondary active:scale-95"><Search className="h-5 w-5" /></button>
-          <Link href="/cart" aria-label={`Cart, ${count} items`} data-testid="link-cart"
-            className="relative grid h-11 w-11 place-items-center rounded-full transition hover:bg-secondary active:scale-95">
-            <ShoppingBag className="h-5 w-5" />
-            {count > 0 && (
-              <motion.span key={bump} initial={{ scale: 0.4 }} animate={{ scale: 1 }} transition={{ type: "spring", stiffness: 500, damping: 15 }}
-                className="absolute -right-0.5 -top-0.5 grid h-5 min-w-5 place-items-center rounded-full bg-primary px-1 text-[11px] font-bold text-primary-foreground shadow-[0_0_14px_hsl(var(--primary)/.7)]" data-testid="text-cart-count">{count}</motion.span>
-            )}
-          </Link>
-          <button type="button" onClick={() => setMenu(true)} aria-label="Open menu" aria-expanded={menu} data-testid="button-menu"
-            className="grid h-11 w-11 place-items-center rounded-full transition hover:bg-secondary md:hidden"><Menu className="h-5 w-5" /></button>
-        </div>
+    <>
+      <div className="bg-[hsl(var(--wine))] px-4 py-2 text-center text-[11px] font-semibold leading-snug text-[hsl(30_50%_96%)] sm:text-xs" data-testid="text-announcement">
+        <Sparkle className="me-1.5 inline h-3 w-3 -translate-y-px text-[hsl(var(--primary))]" />{t.announce}
       </div>
-
-      <AnimatePresence>
-        {search && (
-          <motion.div initial={{ opacity: 0, y: -8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -8 }} transition={{ duration: 0.2 }}
-            className="border-t border-border/60 bg-background/95 backdrop-blur-xl">
-            <div className="mx-auto max-w-2xl px-5 py-4"><SearchBox autoFocus onDone={() => setSearch(false)} /></div>
-          </motion.div>
-        )}
-      </AnimatePresence>
-
-      <AnimatePresence>
-        {menu && (
-          <motion.div className="fixed inset-0 z-50 md:hidden" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
-            <button type="button" aria-label="Close menu" className="absolute inset-0 bg-black/60 backdrop-blur-sm" onClick={() => setMenu(false)} />
-            <motion.div role="dialog" aria-modal="true" aria-label="Menu"
-              initial={{ x: "100%" }} animate={{ x: 0 }} exit={{ x: "100%" }} transition={{ type: "spring", stiffness: 320, damping: 34 }}
-              className="absolute right-0 top-0 flex h-[100dvh] w-[86%] max-w-sm flex-col border-l border-border bg-background p-6">
-              <div className="flex items-center justify-between">
-                <Logo />
-                <button type="button" onClick={() => setMenu(false)} aria-label="Close menu" data-testid="button-close-menu"
-                  className="grid h-11 w-11 place-items-center rounded-full bg-secondary"><X className="h-5 w-5" /></button>
-              </div>
-              <div className="mt-8"><SearchBox onDone={() => setMenu(false)} /></div>
-              <nav aria-label="Mobile" className="mt-6 flex flex-col">
-                {NAV.map((n, i) => (
-                  <motion.div key={n.href} initial={{ opacity: 0, x: 20 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: 0.06 * i + 0.1 }}>
-                    <Link href={n.href} data-testid={`link-mobile-${n.label.toLowerCase()}`}
-                      className={`flex items-baseline justify-between border-b border-border py-4 font-serif text-4xl ${isActive(n.href) ? "italic text-primary" : ""}`}>
-                      {n.label}<span className="font-mono text-[10px] text-muted-foreground">0{i + 1}</span>
-                    </Link>
-                  </motion.div>
-                ))}
-              </nav>
-              <a href={waLink()} target="_blank" rel="noopener noreferrer" data-testid="link-menu-whatsapp" className="mt-auto flex items-center justify-center gap-2 rounded-full bg-primary py-4 text-sm font-semibold text-primary-foreground">
-                <MessageCircle className="h-4 w-4" /> Message Lauren on WhatsApp
-              </a>
+      <header className="sticky top-0 z-40 border-b border-border/70 bg-background/90 backdrop-blur-xl">
+        <div className="mx-auto flex h-[68px] max-w-6xl items-center justify-between gap-3 px-4 sm:px-5">
+          <Logo />
+          <nav aria-label={t.nav.main} className="hidden items-center gap-1.5 lg:flex">
+            {nav.map((n) => (
+              <Link key={n.id} href={n.href} data-testid={`link-nav-${n.id}`} aria-current={isActive(n.href) ? "page" : undefined}
+                className={`rounded-full border px-3.5 py-1.5 text-[13px] font-semibold transition ${isActive(n.href) ? "border-transparent bg-primary text-[hsl(var(--primary-foreground))] shadow-sm" : "border-border bg-card text-[hsl(var(--wine))] hover:bg-secondary"}`}>
+                {n.label}
+              </Link>
+            ))}
+          </nav>
+          <div className="flex items-center gap-1.5 sm:gap-2">
+            <button type="button" onClick={() => setSearchOpen((s) => !s)} aria-label={searchOpen ? t.header.closeSearch : t.header.search} aria-expanded={searchOpen} data-testid="button-search" className={circle}>
+              {searchOpen ? <X className="h-[18px] w-[18px]" /> : <Search className="h-[18px] w-[18px]" />}
+            </button>
+            <LangSwitch className="hidden sm:inline-flex" />
+            <Link href="/cart" aria-label={t.header.cart(count)} data-testid="link-cart"
+              className="relative inline-flex h-11 items-center gap-2 rounded-full bg-secondary px-3.5 text-sm font-bold text-[hsl(var(--wine))] transition hover:bg-primary active:scale-95">
+              <ShoppingBag className="h-[18px] w-[18px]" /><span className="hidden sm:inline">{t.header.cartShort}</span>
+              {count > 0 && (
+                <motion.span key={bump} initial={{ scale: 0.4 }} animate={{ scale: 1 }} transition={{ type: "spring", stiffness: 500, damping: 15 }}
+                  className="grid h-5 min-w-5 place-items-center rounded-full bg-[hsl(var(--wine))] px-1 text-[11px] font-bold text-[hsl(30_50%_96%)]" data-testid="text-cart-count"><bdi>{count}</bdi></motion.span>
+              )}
+            </Link>
+            <button type="button" onClick={() => setMenu(true)} aria-label={t.header.openMenu} aria-expanded={menu} aria-haspopup="dialog" data-testid="button-menu" className={`${circle} lg:hidden`}>
+              <Menu className="h-5 w-5" />
+            </button>
+          </div>
+        </div>
+        <AnimatePresence>
+          {searchOpen && (
+            <motion.div initial={{ opacity: 0, y: -6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -6 }} transition={{ duration: 0.18 }}
+              className="border-t border-border/60 bg-background">
+              <div className="mx-auto max-w-2xl px-5 py-4"><SearchBox id="site-search" autoFocus onDone={() => setSearchOpen(false)} /></div>
             </motion.div>
-          </motion.div>
-        )}
-      </AnimatePresence>
-    </header>
+          )}
+        </AnimatePresence>
+      </header>
+      <Drawer open={menu} onClose={() => setMenu(false)} />
+    </>
   );
 }
 
 function Footer() {
+  const { t, l } = useI18n();
+  const nav = useNav();
   return (
-    <footer className="mt-28 border-t border-border bg-[hsl(290_35%_4%)]">
-      <div className="hairline" />
-      <div className="mx-auto grid max-w-6xl gap-10 px-5 py-14 md:grid-cols-[1.4fr_1fr_1fr]">
+    <footer className="mt-24 border-t border-border bg-[hsl(346_60%_95%)]">
+      <div className="mx-auto grid max-w-6xl gap-10 px-5 py-14 sm:grid-cols-2 lg:grid-cols-[1.4fr_1fr_1fr_1fr]">
         <div>
-          <Wordmark className="text-5xl" />
-          <p className="mt-4 max-w-xs text-sm text-muted-foreground">An independent Algerian store for game top-up requests. Every request is reviewed and confirmed personally on WhatsApp before anything is processed.</p>
+          <Wordmark className="text-3xl" />
+          <p className="mt-4 max-w-xs text-sm text-muted-foreground">{t.footer.desc}</p>
+          <SocialIcons className="mt-5" />
         </div>
         <div>
-          <h2 className="font-mono text-[11px] uppercase tracking-[0.3em] text-muted-foreground">Games</h2>
-          <ul className="mt-4 space-y-2 text-sm">
-            {GAMES.map((g) => <li key={g.slug}><Link href={`/game/${g.slug}`} className="text-foreground/80 hover:text-primary">{g.name}</Link></li>)}
+          <h2 className="text-lg">{t.footer.shop}</h2>
+          <ul className="mt-3 space-y-2 text-sm">
+            {nav.map((n) => <li key={n.id}><Link href={n.href} className="text-foreground/75 hover:text-[hsl(var(--wine))]" data-testid={`link-footer-${n.id}`}>{n.label}</Link></li>)}
+            <li><Link href="/cart" className="text-foreground/75 hover:text-[hsl(var(--wine))]" data-testid="link-footer-cart">{t.footer.cart}</Link></li>
           </ul>
         </div>
         <div>
-          <h2 className="font-mono text-[11px] uppercase tracking-[0.3em] text-muted-foreground">Help</h2>
-          <ul className="mt-4 space-y-2 text-sm">
-            <li><Link href="/offers" className="text-foreground/80 hover:text-primary">Offers</Link></li>
-            <li><Link href="/faq" className="text-foreground/80 hover:text-primary">FAQ</Link></li>
-            <li><Link href="/contact" className="text-foreground/80 hover:text-primary">Contact</Link></li>
-            <li><Link href="/cart" className="text-foreground/80 hover:text-primary">Your cart</Link></li>
-            <li><a href={waLink()} target="_blank" rel="noopener noreferrer" className="text-foreground/80 hover:text-primary" data-testid="link-footer-whatsapp">WhatsApp {STORE.whatsappDisplay}</a></li>
+          <h2 className="text-lg">{t.footer.games}</h2>
+          <ul className="mt-3 space-y-2 text-sm">
+            {GAMES.map((g) => <li key={g.slug}><Link href={`/game/${g.slug}`} className="text-foreground/75 hover:text-[hsl(var(--wine))]" title={l(g.currency)}><bdi>{g.name}</bdi></Link></li>)}
+          </ul>
+        </div>
+        <div>
+          <h2 className="text-lg">{t.footer.contact}</h2>
+          <ul className="mt-3 space-y-2 text-sm">
+            <li><a href={waLink()} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-2 text-foreground/75 hover:text-[hsl(var(--wine))]" data-testid="link-footer-whatsapp"><SiWhatsapp className="h-4 w-4" /><bdi dir="ltr">{STORE.whatsappDisplay}</bdi></a></li>
+            <li><Link href="/faq" className="text-foreground/75 hover:text-[hsl(var(--wine))]">{t.nav.faq}</Link></li>
+            <li><Link href="/contact" className="text-foreground/75 hover:text-[hsl(var(--wine))]">{t.nav.contact}</Link></li>
           </ul>
         </div>
       </div>
-      <div className="border-t border-border/60">
+      <div className="border-t border-border/70">
         <div className="mx-auto max-w-6xl space-y-2 px-5 py-6 text-xs text-muted-foreground">
-          <p>Lauren is an independent store and is not affiliated with, endorsed by or sponsored by any game publisher. Game names and trademarks belong to their respective owners. Artwork on this site is original illustration inspired by each game, not official art.</p>
-          <p>© {new Date().getFullYear()} Lauren · Algeria · Prices in Algerian dinar when listed. No online payment is taken on this site. We never ask for passwords or login codes.</p>
+          <p>{t.footer.disclaimer}</p>
+          <p>{t.footer.rights(new Date().getFullYear())}</p>
         </div>
       </div>
     </footer>
@@ -169,14 +250,15 @@ function Footer() {
 }
 
 export function Layout({ children }: { children: ReactNode }) {
+  const { t } = useI18n();
   const [location] = useLocation();
   useEffect(() => { window.scrollTo(0, 0); }, [location]);
   return (
-    <div className="flex min-h-[100dvh] flex-col">
-      <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-full focus:bg-primary focus:px-4 focus:py-2 focus:text-primary-foreground">Skip to content</a>
+    <div className="flex min-h-[100dvh] flex-col overflow-x-clip">
+      <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:start-4 focus:top-4 focus:z-50 focus:rounded-full focus:bg-primary focus:px-4 focus:py-2">{t.header.skip}</a>
       <Header />
       <main id="main" className="flex-1">
-        <motion.div key={location} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.45, ease: [0.2, 0.7, 0.2, 1] }}>
+        <motion.div key={location} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.4, ease: [0.2, 0.7, 0.2, 1] }}>
           {children}
         </motion.div>
       </main>

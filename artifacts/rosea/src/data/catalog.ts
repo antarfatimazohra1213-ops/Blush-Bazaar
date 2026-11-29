@@ -1,179 +1,151 @@
 /**
- * LAUREN CATALOG — the single source of truth for games, packages and prices.
- * See CATALOG.md. Edit this file, then republish so every visitor sees the change.
+ * CELESTIA CATALOG — single source of truth for games, packages and prices. See CATALOG.md.
  *
  * priceDzd: a positive number in Algerian dinar, or null = "Price on request".
- * Never use 0 to mean unknown. Package names/amounts are editable listings;
- * availability and fulfillment are always confirmed on WhatsApp.
+ * Never use 0 to mean unknown. Package amounts are ILLUSTRATIVE/editable listings
+ * until the owner supplies real packages; everything is confirmed on WhatsApp.
+ * Package ids are stable (saved carts use them) — never reuse an id for a different package.
  */
+import type { L } from "@/lib/i18n";
 
-export type Category = "MOBA" | "Open-world RPG" | "Battle royale" | "Romance" | "Sandbox";
+export type CategoryId = "moba" | "rpg" | "battle-royale" | "romance" | "sandbox";
+export const CATEGORIES: CategoryId[] = ["moba", "rpg", "battle-royale", "romance", "sandbox"];
 
 export type ServerField =
-  | { kind: "select"; label: string; options: string[] }
-  | { kind: "text"; label: string; placeholder: string; hint?: string };
+  | { kind: "select"; label: L; options: { value: string; label: L }[] }
+  | { kind: "text"; label: L; placeholder: L; hint?: L };
 
-export type Package = {
-  /** Stable id used in saved carts. Do not reuse an id for a different package. */
-  id: string;
-  name: string;
-  amount: number;
-  priceDzd: number | null;
-};
+export type Package = { id: string; amount: number; priceDzd: number | null };
 
 export type Game = {
   slug: string;
   name: string;
-  currency: string;
-  category: Category;
+  /** Arabic transliteration + aliases used by search. */
+  nameAr: string;
+  aliases: string[];
+  currency: L;
+  category: CategoryId;
   image: string;
-  tagline: string;
-  description: string;
-  accountLabel: string;
-  accountPlaceholder: string;
-  accountHint: string;
+  /** Editorial selections (not sales ranking). */
+  featured: boolean;
+  popular: boolean;
+  tagline: L;
+  description: L;
+  accountLabel: L;
+  accountPlaceholder: L;
+  accountHint: L;
   server: ServerField | null;
-  /** Extra caution shown on the game page and checkout. */
-  note?: string;
+  note?: L;
   packages: Package[];
 };
 
-export const CATEGORIES: Category[] = ["MOBA", "Open-world RPG", "Battle royale", "Romance", "Sandbox"];
+const pk = (id: string, amount: number, priceDzd: number | null = null): Package => ({ id, amount, priceDzd });
 
-const pk = (id: string, amount: number, currency: string, priceDzd: number | null = null): Package => ({
-  id, amount, name: `${amount.toLocaleString("en-US")} ${currency}`, priceDzd,
-});
+const REGIONS = (extra: string[] = []) => [
+  { value: "America", label: { en: "America", ar: "أمريكا" } },
+  { value: "Europe", label: { en: "Europe", ar: "أوروبا" } },
+  { value: "Asia", label: { en: "Asia", ar: "آسيا" } },
+  ...extra.map((v) => ({ value: v, label: { en: v, ar: v } })),
+];
 
 export const GAMES: Game[] = [
   {
-    slug: "mobile-legends",
-    name: "Mobile Legends: Bang Bang",
-    currency: "Diamonds",
-    category: "MOBA",
-    image: "mlbb.jpg",
-    tagline: "Diamonds for skins, passes and your next climb.",
-    description: "Request Diamonds for your Mobile Legends: Bang Bang account. Share your User ID and Zone ID and we confirm the package and price with you before anything is processed.",
-    accountLabel: "User ID",
-    accountPlaceholder: "e.g. 123456789",
-    accountHint: "Found on your in-game profile, before the brackets.",
-    server: { kind: "text", label: "Zone ID", placeholder: "e.g. 2041", hint: "The number in brackets next to your User ID." },
-    packages: [
-      pk("mlbb-86", 86, "Diamonds"), pk("mlbb-172", 172, "Diamonds"), pk("mlbb-257", 257, "Diamonds"),
-      pk("mlbb-344", 344, "Diamonds"), pk("mlbb-514", 514, "Diamonds"), pk("mlbb-706", 706, "Diamonds"),
-      pk("mlbb-1412", 1412, "Diamonds"),
-    ],
+    slug: "mobile-legends", name: "Mobile Legends: Bang Bang", nameAr: "موبايل ليجندز", aliases: ["mlbb", "ml", "موبايل ليجند", "ماسات"],
+    currency: { en: "Diamonds", ar: "ماسة" }, category: "moba", image: "mlbb.jpg", featured: true, popular: true,
+    tagline: { en: "Diamonds for skins, passes and your next climb.", ar: "ماسات للأزياء والتذاكر وصعودك القادم." },
+    description: {
+      en: "Request Diamonds for your Mobile Legends: Bang Bang account. Share your User ID and Zone ID and we confirm the package and price with you before anything is processed.",
+      ar: "اطلبي الماسات لحسابك في Mobile Legends. شاركينا معرّف المستخدم ورقم المنطقة، ونؤكد معك الباقة والسعر قبل أي تنفيذ.",
+    },
+    accountLabel: { en: "User ID", ar: "معرّف المستخدم" }, accountPlaceholder: { en: "e.g. 123456789", ar: "مثال: 123456789" },
+    accountHint: { en: "Found on your in-game profile, before the brackets.", ar: "تجدينه في ملفك داخل اللعبة، قبل القوسين." },
+    server: { kind: "text", label: { en: "Zone ID", ar: "رقم المنطقة (Zone ID)" }, placeholder: { en: "e.g. 2041", ar: "مثال: 2041" }, hint: { en: "The number in brackets next to your User ID.", ar: "الرقم بين القوسين بجانب معرّفك." } },
+    packages: [pk("mlbb-86", 86), pk("mlbb-172", 172), pk("mlbb-257", 257), pk("mlbb-344", 344), pk("mlbb-514", 514), pk("mlbb-706", 706), pk("mlbb-1412", 1412)],
   },
   {
-    slug: "genshin-impact",
-    name: "Genshin Impact",
-    currency: "Genesis Crystals",
-    category: "Open-world RPG",
-    image: "genshin.jpg",
-    tagline: "Genesis Crystals for wishes and Teyvat treasures.",
-    description: "Request Genesis Crystals for your Genshin Impact account. We need your UID and server so we can confirm availability and price with you first.",
-    accountLabel: "UID",
-    accountPlaceholder: "e.g. 712345678",
-    accountHint: "Shown at the bottom-right of your game screen.",
-    server: { kind: "select", label: "Server", options: ["America", "Europe", "Asia", "TW, HK, MO"] },
-    packages: [
-      pk("gi-60", 60, "Genesis Crystals"), pk("gi-330", 330, "Genesis Crystals"), pk("gi-1090", 1090, "Genesis Crystals"),
-      pk("gi-2240", 2240, "Genesis Crystals"), pk("gi-3880", 3880, "Genesis Crystals"), pk("gi-8080", 8080, "Genesis Crystals"),
-    ],
+    slug: "genshin-impact", name: "Genshin Impact", nameAr: "جينشين إمباكت", aliases: ["genshin", "gi", "جنشن", "جينشين", "كريستال"],
+    currency: { en: "Genesis Crystals", ar: "كريستالة تكوين" }, category: "rpg", image: "genshin.jpg", featured: true, popular: true,
+    tagline: { en: "Genesis Crystals for wishes and Teyvat treasures.", ar: "كريستالات التكوين لأمنياتك وكنوز تيفات." },
+    description: {
+      en: "Request Genesis Crystals for your Genshin Impact account. We need your UID and server so we can confirm availability and price with you first.",
+      ar: "اطلبي كريستالات التكوين لحسابك في Genshin Impact. نحتاج رقم UID والسيرفر لنؤكد معك التوفر والسعر أولًا.",
+    },
+    accountLabel: { en: "UID", ar: "رقم UID" }, accountPlaceholder: { en: "e.g. 712345678", ar: "مثال: 712345678" },
+    accountHint: { en: "Shown at the bottom-right of your game screen.", ar: "يظهر أسفل شاشة اللعبة." },
+    server: { kind: "select", label: { en: "Server", ar: "السيرفر" }, options: REGIONS(["TW, HK, MO"]) },
+    packages: [pk("gi-60", 60), pk("gi-330", 330), pk("gi-1090", 1090), pk("gi-2240", 2240), pk("gi-3880", 3880), pk("gi-8080", 8080)],
   },
   {
-    slug: "honkai-star-rail",
-    name: "Honkai: Star Rail",
-    currency: "Oneiric Shards",
-    category: "Open-world RPG",
-    image: "hsr.jpg",
-    tagline: "Oneiric Shards for your next stop on the Express.",
-    description: "Request Oneiric Shards for your Honkai: Star Rail account. Share your UID and server; we reply with availability and price before fulfillment.",
-    accountLabel: "UID",
-    accountPlaceholder: "e.g. 801234567",
-    accountHint: "Visible in your Trailblazer profile.",
-    server: { kind: "select", label: "Server", options: ["America", "Europe", "Asia", "TW, HK, MO"] },
-    packages: [
-      pk("hsr-60", 60, "Oneiric Shards"), pk("hsr-330", 330, "Oneiric Shards"), pk("hsr-1090", 1090, "Oneiric Shards"),
-      pk("hsr-2240", 2240, "Oneiric Shards"), pk("hsr-3880", 3880, "Oneiric Shards"), pk("hsr-8080", 8080, "Oneiric Shards"),
-    ],
+    slug: "honkai-star-rail", name: "Honkai: Star Rail", nameAr: "هونكاي ستار ريل", aliases: ["hsr", "honkai", "هونكاي", "ستار ريل"],
+    currency: { en: "Oneiric Shards", ar: "شظية حالمة" }, category: "rpg", image: "hsr.jpg", featured: true, popular: false,
+    tagline: { en: "Oneiric Shards for your next stop on the Express.", ar: "شظايا حالمة لمحطتك التالية على القطار." },
+    description: {
+      en: "Request Oneiric Shards for your Honkai: Star Rail account. Share your UID and server; we reply with availability and price before fulfillment.",
+      ar: "اطلبي الشظايا الحالمة لحسابك في Honkai: Star Rail. شاركينا UID والسيرفر، ونرد عليك بالتوفر والسعر قبل التنفيذ.",
+    },
+    accountLabel: { en: "UID", ar: "رقم UID" }, accountPlaceholder: { en: "e.g. 801234567", ar: "مثال: 801234567" },
+    accountHint: { en: "Visible in your Trailblazer profile.", ar: "يظهر في ملفك الشخصي داخل اللعبة." },
+    server: { kind: "select", label: { en: "Server", ar: "السيرفر" }, options: REGIONS(["TW, HK, MO"]) },
+    packages: [pk("hsr-60", 60), pk("hsr-330", 330), pk("hsr-1090", 1090), pk("hsr-2240", 2240), pk("hsr-3880", 3880), pk("hsr-8080", 8080)],
   },
   {
-    slug: "wuthering-waves",
-    name: "Wuthering Waves",
-    currency: "Lunites",
-    category: "Open-world RPG",
-    image: "wuwa.jpg",
-    tagline: "Lunites for convenes and resonance.",
-    description: "Request Lunites for your Wuthering Waves account. Share your UID and server and we confirm everything on WhatsApp first.",
-    accountLabel: "UID",
-    accountPlaceholder: "e.g. 900123456",
-    accountHint: "Found in your in-game profile.",
-    server: { kind: "select", label: "Server", options: ["America", "Europe", "Asia", "SEA", "HMT"] },
-    packages: [
-      pk("ww-60", 60, "Lunites"), pk("ww-300", 300, "Lunites"), pk("ww-980", 980, "Lunites"),
-      pk("ww-1980", 1980, "Lunites"), pk("ww-3280", 3280, "Lunites"), pk("ww-6480", 6480, "Lunites"),
-    ],
+    slug: "wuthering-waves", name: "Wuthering Waves", nameAr: "وذرينغ ويفز", aliases: ["wuwa", "ww", "ويذرينغ", "لونايت"],
+    currency: { en: "Lunites", ar: "لونايت" }, category: "rpg", image: "wuwa.jpg", featured: false, popular: false,
+    tagline: { en: "Lunites for convenes and resonance.", ar: "لونايت لاستدعاءاتك ورنينك." },
+    description: {
+      en: "Request Lunites for your Wuthering Waves account. Share your UID and server and we confirm everything on WhatsApp first.",
+      ar: "اطلبي اللونايت لحسابك في Wuthering Waves. شاركينا UID والسيرفر ونؤكد كل شيء عبر واتساب أولًا.",
+    },
+    accountLabel: { en: "UID", ar: "رقم UID" }, accountPlaceholder: { en: "e.g. 900123456", ar: "مثال: 900123456" },
+    accountHint: { en: "Found in your in-game profile.", ar: "تجدينه في ملفك داخل اللعبة." },
+    server: { kind: "select", label: { en: "Server", ar: "السيرفر" }, options: REGIONS(["SEA", "HMT"]) },
+    packages: [pk("ww-60", 60), pk("ww-300", 300), pk("ww-980", 980), pk("ww-1980", 1980), pk("ww-3280", 3280), pk("ww-6480", 6480)],
   },
   {
-    slug: "love-and-deepspace",
-    name: "Love and Deepspace",
-    currency: "Aurum",
-    category: "Romance",
-    image: "lads.jpg",
-    tagline: "Aurum for memories, outfits and moments.",
-    description: "Request Aurum for Love and Deepspace. Share your account ID and region; the available top-up method depends on your region, so we confirm whether and how it can be fulfilled before anything else.",
-    accountLabel: "Account ID",
-    accountPlaceholder: "Your in-game ID",
-    accountHint: "Found in your profile or settings.",
-    server: { kind: "text", label: "Region / server", placeholder: "e.g. Global, Asia", hint: "As shown in your game settings." },
-    note: "Fulfillment for Love and Deepspace depends on region and current availability. We confirm the method with you on WhatsApp; an ID-based top-up is not guaranteed.",
-    packages: [
-      pk("lads-60", 60, "Aurum"), pk("lads-300", 300, "Aurum"), pk("lads-980", 980, "Aurum"),
-      pk("lads-1980", 1980, "Aurum"), pk("lads-3280", 3280, "Aurum"), pk("lads-6480", 6480, "Aurum"),
-    ],
+    slug: "love-and-deepspace", name: "Love and Deepspace", nameAr: "لوف آند ديب سبيس", aliases: ["lads", "deepspace", "ديب سبيس", "أوروم"],
+    currency: { en: "Aurum", ar: "أوروم" }, category: "romance", image: "lads.jpg", featured: true, popular: true,
+    tagline: { en: "Aurum for memories, outfits and moments.", ar: "أوروم للذكريات والإطلالات واللحظات." },
+    description: {
+      en: "Request Aurum for Love and Deepspace. Share your account ID and region; the top-up method depends on your region, so we confirm whether and how it can be fulfilled first.",
+      ar: "اطلبي الأوروم للعبة Love and Deepspace. شاركينا معرّف الحساب والمنطقة؛ طريقة الشحن تعتمد على منطقتك، لذلك نؤكد معك إمكانية التنفيذ وطريقته أولًا.",
+    },
+    accountLabel: { en: "Account ID", ar: "معرّف الحساب" }, accountPlaceholder: { en: "Your in-game ID", ar: "معرّفك داخل اللعبة" },
+    accountHint: { en: "Found in your profile or settings.", ar: "تجدينه في الملف الشخصي أو الإعدادات." },
+    server: { kind: "text", label: { en: "Region / server", ar: "المنطقة / السيرفر" }, placeholder: { en: "e.g. Global, Asia", ar: "مثال: Global أو Asia" }, hint: { en: "As shown in your game settings.", ar: "كما يظهر في إعدادات اللعبة." } },
+    note: { en: "Fulfillment depends on region and current availability. We confirm the method on WhatsApp; an ID-based top-up is not guaranteed.", ar: "التنفيذ يعتمد على المنطقة والتوفر الحالي. نؤكد الطريقة عبر واتساب، والشحن عبر المعرّف غير مضمون." },
+    packages: [pk("lads-60", 60), pk("lads-300", 300), pk("lads-980", 980), pk("lads-1980", 1980), pk("lads-3280", 3280), pk("lads-6480", 6480)],
   },
   {
-    slug: "pubg-mobile",
-    name: "PUBG Mobile",
-    currency: "UC",
-    category: "Battle royale",
-    image: "pubg.jpg",
-    tagline: "UC for Royale Pass, crates and drops.",
-    description: "Request UC for your PUBG Mobile account. Share your Character ID and we confirm availability and price with you first.",
-    accountLabel: "Character ID",
-    accountPlaceholder: "e.g. 5123456789",
-    accountHint: "Tap your avatar in the lobby to see it.",
+    slug: "pubg-mobile", name: "PUBG Mobile", nameAr: "ببجي موبايل", aliases: ["pubg", "uc", "ببجي", "شدات", "يوسي"],
+    currency: { en: "UC", ar: "شدة UC" }, category: "battle-royale", image: "pubg.jpg", featured: true, popular: true,
+    tagline: { en: "UC for Royale Pass, crates and drops.", ar: "شدات للرويال باس والصناديق." },
+    description: {
+      en: "Request UC for your PUBG Mobile account. Share your Character ID and we confirm availability and price with you first.",
+      ar: "اطلبي شدات UC لحسابك في PUBG Mobile. شاركينا معرّف الشخصية ونؤكد معك التوفر والسعر أولًا.",
+    },
+    accountLabel: { en: "Character ID", ar: "معرّف الشخصية" }, accountPlaceholder: { en: "e.g. 5123456789", ar: "مثال: 5123456789" },
+    accountHint: { en: "Tap your avatar in the lobby to see it.", ar: "اضغطي على صورتك في الواجهة لرؤيته." },
     server: null,
-    packages: [
-      pk("pubg-60", 60, "UC"), pk("pubg-325", 325, "UC"), pk("pubg-660", 660, "UC"),
-      pk("pubg-1800", 1800, "UC"), pk("pubg-3850", 3850, "UC"), pk("pubg-8100", 8100, "UC"),
-    ],
+    packages: [pk("pubg-60", 60), pk("pubg-325", 325), pk("pubg-660", 660), pk("pubg-1800", 1800), pk("pubg-3850", 3850), pk("pubg-8100", 8100)],
   },
   {
-    slug: "roblox",
-    name: "Roblox",
-    currency: "Robux",
-    category: "Sandbox",
-    image: "roblox.jpg",
-    tagline: "Robux for experiences, items and style.",
-    description: "Request Robux for your Roblox account. Share your Roblox username; the method (for example a gift card or another route) is confirmed with you on WhatsApp.",
-    accountLabel: "Roblox username",
-    accountPlaceholder: "e.g. lauren_plays",
-    accountHint: "Your username, not your display name.",
+    slug: "roblox", name: "Roblox", nameAr: "روبلوكس", aliases: ["robux", "روبكس", "روبوكس"],
+    currency: { en: "Robux", ar: "روبوكس" }, category: "sandbox", image: "roblox.jpg", featured: true, popular: false,
+    tagline: { en: "Robux for experiences, items and style.", ar: "روبوكس للتجارب والعناصر والستايل." },
+    description: {
+      en: "Request Robux for your Roblox account. Share your Roblox username; the method (for example a gift card) is confirmed with you on WhatsApp.",
+      ar: "اطلبي روبوكس لحسابك في Roblox. شاركينا اسم المستخدم؛ وتُؤكَّد الطريقة (مثل بطاقة هدية) معك عبر واتساب.",
+    },
+    accountLabel: { en: "Roblox username", ar: "اسم المستخدم في Roblox" }, accountPlaceholder: { en: "e.g. star_player", ar: "مثال: star_player" },
+    accountHint: { en: "Your username, not your display name.", ar: "اسم المستخدم وليس الاسم الظاهر." },
     server: null,
-    note: "Roblox fulfillment method and availability are confirmed with you on WhatsApp. We never ask for your password or login codes.",
-    packages: [
-      pk("rbx-400", 400, "Robux"), pk("rbx-800", 800, "Robux"), pk("rbx-1700", 1700, "Robux"),
-      pk("rbx-4500", 4500, "Robux"), pk("rbx-10000", 10000, "Robux"),
-    ],
+    note: { en: "Method and availability are confirmed on WhatsApp. We never ask for your password or login codes.", ar: "تُؤكَّد الطريقة والتوفر عبر واتساب. لا نطلب أبدًا كلمة المرور أو رموز الدخول." },
+    packages: [pk("rbx-400", 400), pk("rbx-800", 800), pk("rbx-1700", 1700), pk("rbx-4500", 4500), pk("rbx-10000", 10000)],
   },
 ];
 
-/**
- * Real offers only. Leave empty when nothing is running.
- * Example: { gameSlug: "pubg-mobile", packageId: "pubg-660", title: "Weekend pick", detail: "Ask us about this one" }
- */
-export type Offer = { gameSlug: string; packageId: string; title: string; detail: string };
+/** Real offers only. Leave empty when nothing is running (see CATALOG.md). */
+export type Offer = { gameSlug: string; packageId: string; title: L; detail: L };
 export const OFFERS: Offer[] = [];
 
 export const getGame = (slug: string) => GAMES.find((g) => g.slug === slug);

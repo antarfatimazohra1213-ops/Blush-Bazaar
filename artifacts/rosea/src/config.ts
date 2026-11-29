@@ -1,11 +1,20 @@
+/**
+ * CELESTIA STORE CONFIG — edit contact + social links here (see CATALOG.md).
+ * Social URLs: set to a full https:// URL once the real account exists.
+ * Leave null to show a localized "Link coming soon" button instead.
+ */
 export const STORE = {
-  name: "Lauren",
-  tagline: "Top-ups, gracefully handled",
+  name: "Celestia",
   whatsappNumber: "213652069902",
   whatsappDisplay: "0652 06 99 02",
   currency: "DZD",
   maxQty: 10,
 } as const;
+
+export const SOCIAL: { instagram: string | null; facebook: string | null } = {
+  instagram: null,
+  facebook: null,
+};
 
 export function waLink(text?: string) {
   const base = `https://wa.me/${STORE.whatsappNumber}`;

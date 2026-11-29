@@ -2,8 +2,21 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState, t
 import { getGame, getPackage, isPriced, type Game, type Package } from "@/data/catalog";
 import { STORE } from "@/config";
 
-/** New namespace: old store carts (other keys) are ignored and left untouched. */
-const KEY = "lauren-cart-v1";
+/** Celestia cart namespace. Only the immediately previous game cart is migrated, once. */
+const KEY = "celestia-cart-v1";
+const LEGACY_KEY = "lauren-cart-v1";
+const MIGRATED_FLAG = "celestia-cart-migrated";
+
+function migrateOnce() {
+  try {
+    const ls = window.localStorage;
+    if (ls.getItem(MIGRATED_FLAG)) return;
+    ls.setItem(MIGRATED_FLAG, "1");
+    if (ls.getItem(KEY) !== null) return;
+    const legacy = ls.getItem(LEGACY_KEY);
+    if (legacy) ls.setItem(KEY, legacy); // validated item-by-item in load()
+  } catch { /* storage unavailable */ }
+}
 
 export type CartLine = { game: string; pkg: string; qty: number };
 export type ResolvedLine = { key: string; game: Game; pkg: Package; qty: number; unit: number | null; lineTotal: number | null };
@@ -23,6 +36,7 @@ const valid = (game: unknown, pkg: unknown): game is string => {
 };
 
 function load(): CartLine[] {
+  migrateOnce();
   try {
     const raw = window.localStorage.getItem(KEY);
     if (!raw) return [];

@@ -1,29 +1,27 @@
 import { Link } from "wouter";
-import { ArrowUpRight } from "lucide-react";
-import { lowestPrice, type Game } from "@/data/catalog";
-import { formatDZD } from "@/lib/format";
+import { ArrowRight } from "lucide-react";
+import type { Game } from "@/data/catalog";
 import { img } from "@/config";
+import { useI18n } from "@/lib/i18n";
 
-export function GameCard({ game, index = 0 }: { game: Game; index?: number }) {
-  const low = lowestPrice(game);
+export function GameCard({ game, badge }: { game: Game; badge?: string }) {
+  const { t, l } = useI18n();
   return (
     <Link href={`/game/${game.slug}`} data-testid={`card-game-${game.slug}`}
-      className="rise group relative block overflow-hidden rounded-[1.75rem] border border-border bg-card transition duration-500 hover:-translate-y-1 hover:border-primary/40 hover:shadow-[0_30px_60px_-30px_hsl(332_92%_60%/.55)]"
-      style={{ animationDelay: `${index * 60}ms` }}>
-      <div className="relative aspect-[4/5] overflow-hidden">
-        <img src={img(game.image)} alt={`${game.name} themed illustration`} loading="lazy" className="h-full w-full object-cover transition duration-700 group-hover:scale-[1.06]" />
-        <div className="absolute inset-0 bg-gradient-to-t from-[hsl(290_32%_5%)] via-[hsl(290_32%_5%/.35)] to-transparent" />
-        <span className="absolute left-4 top-4 rounded-full border border-white/15 bg-black/30 px-3 py-1 font-mono text-[10px] uppercase tracking-[0.2em] text-foreground/85 backdrop-blur">{game.category}</span>
-        <span className="absolute right-4 top-4 grid h-10 w-10 place-items-center rounded-full bg-primary text-primary-foreground opacity-0 transition duration-300 group-hover:opacity-100"><ArrowUpRight className="h-4 w-4" /></span>
-        <div className="absolute inset-x-0 bottom-0 p-5">
-          <p className="font-mono text-[11px] uppercase tracking-[0.25em] text-primary">{game.currency}</p>
-          <h3 className="mt-1 text-[1.9rem] leading-none">{game.name}</h3>
-          <p className="mt-3 flex items-center justify-between text-xs text-muted-foreground">
-            <span>{game.packages.length} packages</span>
-            <span data-testid={`text-from-${game.slug}`}>{low === null ? "Price on request" : `From ${formatDZD(low)}`}</span>
-          </p>
-        </div>
+      className="soft-card group flex flex-col overflow-hidden rounded-[1.6rem] p-2 transition duration-300 hover:-translate-y-1">
+      <div className="relative aspect-[4/5] overflow-hidden rounded-[1.25rem] bg-secondary">
+        <img src={img(game.image)} alt="" loading="lazy" className="h-full w-full object-cover transition duration-700 group-hover:scale-[1.04]" />
+        {badge && <span className="absolute start-2 top-2 rounded-full bg-card/90 px-2.5 py-1 text-[11px] font-bold text-[hsl(var(--wine))] shadow-sm">{badge}</span>}
+        <span className="absolute bottom-2 start-2 rounded-full bg-card/90 px-2.5 py-1 text-[11px] font-semibold text-[hsl(var(--wine))]">{l(game.currency)}</span>
+      </div>
+      <div className="flex flex-1 flex-col px-2 pb-2 pt-3">
+        <h3 className="text-base leading-snug md:text-lg" dir="ltr" style={{ textAlign: "start" }}>{game.name}</h3>
+        <p className="mt-1 line-clamp-2 text-xs text-muted-foreground md:text-sm">{l(game.tagline)}</p>
+        <span className="mt-3 inline-flex items-center gap-1.5 self-start rounded-full bg-secondary px-3 py-1.5 text-xs font-bold text-[hsl(var(--wine))] transition group-hover:bg-primary">
+          {t.card.browse}<ArrowRight className="h-3.5 w-3.5 rtl:-scale-x-100" />
+        </span>
       </div>
     </Link>
   );
 }
+

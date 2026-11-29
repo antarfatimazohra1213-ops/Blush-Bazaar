@@ -2,10 +2,11 @@ import { type ReactNode } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MotionConfig } from "framer-motion";
 import { Redirect, Route, Switch, useLocation, Router as WouterRouter } from "wouter";
-import { ErrorBoundary } from "@/components/error-boundary";
+import { ErrorBoundary, type ErrorFallbackProps } from "@/components/error-boundary";
 import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { CartProvider } from "@/lib/cart";
+import { I18nProvider, useI18n } from "@/lib/i18n";
 import { Layout } from "@/components/shop/layout";
 import Home from "@/pages/home";
 import Games from "@/pages/games";
@@ -42,24 +43,37 @@ function Router() {
   );
 }
 
+function LocalizedFallback({ resetError }: ErrorFallbackProps) {
+  const { t } = useI18n();
+  return (
+    <div className="mx-auto max-w-md px-5 py-24 text-center" role="alert">
+      <h1 className="text-3xl">{t.error.title}</h1>
+      <p className="mt-2 text-muted-foreground">{t.error.body}</p>
+      <button type="button" onClick={resetError} className="btn-rose mt-6 rounded-full px-6 py-3 font-bold" data-testid="button-error-retry">{t.error.retry}</button>
+    </div>
+  );
+}
+
 function RoutedErrorBoundary({ children }: { children: ReactNode }) {
   const [location] = useLocation();
-  return <ErrorBoundary resetKey={location}>{children}</ErrorBoundary>;
+  return <ErrorBoundary resetKey={location} FallbackComponent={LocalizedFallback}>{children}</ErrorBoundary>;
 }
 
 function App() {
   return (
     <QueryClientProvider client={queryClient}>
-      <TooltipProvider>
-        <MotionConfig reducedMotion="user">
-          <CartProvider>
-            <WouterRouter base={import.meta.env.BASE_URL.replace(/\/$/, "")}>
-              <Router />
-            </WouterRouter>
-          </CartProvider>
-        </MotionConfig>
-        <Toaster />
-      </TooltipProvider>
+      <I18nProvider>
+        <TooltipProvider>
+          <MotionConfig reducedMotion="user">
+            <CartProvider>
+              <WouterRouter base={import.meta.env.BASE_URL.replace(/\/$/, "")}>
+                <Router />
+              </WouterRouter>
+            </CartProvider>
+          </MotionConfig>
+          <Toaster />
+        </TooltipProvider>
+      </I18nProvider>
     </QueryClientProvider>
   );
 }
