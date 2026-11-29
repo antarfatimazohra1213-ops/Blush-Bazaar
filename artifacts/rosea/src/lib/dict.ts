@@ -1,5 +1,5 @@
 /** Celestia UI dictionaries. `ar` must satisfy the same shape as `en`. */
-type CategoryId = "moba" | "rpg" | "battle-royale" | "romance" | "sandbox";
+type CategoryId = "moba" | "rpg" | "battle-royale" | "romance" | "sandbox" | "action";
 
 export const en = {
   meta: {
@@ -164,7 +164,7 @@ export const en = {
     actionError: "That action could not be completed. Refresh and try again.",
     submittedDate: "Submitted",
   },
-  categories: { moba: "MOBA", rpg: "Open-world RPG", "battle-royale": "Battle royale", romance: "Romance", sandbox: "Sandbox" } as Record<CategoryId, string>,
+  categories: { moba: "MOBA", rpg: "Open-world RPG", "battle-royale": "Battle royale", romance: "Romance", sandbox: "Sandbox", action: "Action & multiplayer" } as Record<CategoryId, string>,
   gameCount: (n: number) => `${n} ${n === 1 ? "game" : "games"}`,
   price: { onRequest: "Price on request", onRequestShort: "On request", currency: "DZD", from: "From" },
   card: { browse: "Browse packages", packages: (n: number) => `${n} packages` },
@@ -411,7 +411,7 @@ export const ar: Dict = {
     actionError: "تعذّر تنفيذ الإجراء. أعد التحميل وحاول مجددًا.",
     submittedDate: "تاريخ الإرسال",
   },
-  categories: { moba: "موبا", rpg: "مغامرات عالم مفتوح", "battle-royale": "باتل رويال", romance: "رومانسية", sandbox: "عالم مفتوح للإبداع" },
+  categories: { moba: "موبا", rpg: "مغامرات عالم مفتوح", "battle-royale": "باتل رويال", romance: "رومانسية", sandbox: "عالم مفتوح للإبداع", action: "ألعاب حركة ولعب جماعي" },
   gameCount: (n: number) => `${n} ${n === 1 ? "لعبة" : n === 2 ? "لعبتان" : "ألعاب"}`,
   price: { onRequest: "السعر عند الطلب", onRequestShort: "عند الطلب", currency: "د.ج", from: "ابتداءً من" },
   card: { browse: "تصفح الباقات", packages: (n: number) => `${n} باقات` },

@@ -8,7 +8,7 @@
  */
 import type { L } from "@/lib/i18n";
 
-export type CategoryId = "moba" | "rpg" | "battle-royale" | "romance" | "sandbox";
+export type CategoryId = "moba" | "rpg" | "battle-royale" | "romance" | "sandbox" | "action";
 export const CATEGORIES: CategoryId[] = ["moba", "rpg", "battle-royale", "romance", "sandbox"];
 
 export type ServerField =
@@ -141,6 +141,71 @@ export const GAMES: Game[] = [
     server: null,
     note: { en: "Method and availability are confirmed on WhatsApp. We never ask for your password or login codes.", ar: "تُؤكَّد الطريقة والتوفر عبر واتساب. لا نطلب أبدًا كلمة المرور أو رموز الدخول." },
     packages: [pk("rbx-400", 400), pk("rbx-800", 800), pk("rbx-1700", 1700), pk("rbx-4500", 4500), pk("rbx-10000", 10000)],
+  },
+  {
+    slug: "free-fire", name: "Free Fire", nameAr: "فري فاير", aliases: ["ff", "freefire", "فري فاير", "جواهر"],
+    currency: { en: "Diamonds", ar: "جوهرة" }, category: "battle-royale", image: "free-fire.jpg", featured: false, popular: false,
+    tagline: { en: "Diamonds for bundles, passes and personal style.", ar: "جواهر للأطقم والتذاكر واللمسات الخاصة." },
+    description: {
+      en: "Request Diamonds for your Free Fire account. Share your Player ID; package availability and price are confirmed before anything is processed.",
+      ar: "يمكن طلب الجواهر لحساب Free Fire. أرسل معرّف اللاعب، وسنؤكد توفر الباقة وسعرها قبل تنفيذ أي طلب.",
+    },
+    accountLabel: { en: "Player ID", ar: "معرّف اللاعب" }, accountPlaceholder: { en: "e.g. 123456789", ar: "مثال: 123456789" },
+    accountHint: { en: "Shown on your in-game profile.", ar: "يظهر في ملفك الشخصي داخل اللعبة." },
+    server: null,
+    packages: [pk("free-fire-100", 100), pk("free-fire-310", 310), pk("free-fire-520", 520), pk("free-fire-1060", 1060), pk("free-fire-2180", 2180), pk("free-fire-5600", 5600)],
+  },
+  {
+    slug: "zenless-zone-zero", name: "Zenless Zone Zero", nameAr: "زينليس زون زيرو", aliases: ["zzz", "zenless", "زنلس زون زيرو"],
+    currency: { en: "Monochrome", ar: "مونوكروم" }, category: "rpg", image: "zenless-zone-zero.jpg", featured: false, popular: false,
+    tagline: { en: "Monochrome for your next mission in New Eridu.", ar: "مونوكروم لمهمتك التالية في نيو إيريدو." },
+    description: {
+      en: "Request Monochrome for your Zenless Zone Zero account. Share your UID and server; availability and price are confirmed with you first.",
+      ar: "يمكن طلب مونوكروم لحساب Zenless Zone Zero. أرسل UID والسيرفر، وسنؤكد التوفر والسعر معك أولًا.",
+    },
+    accountLabel: { en: "UID", ar: "رقم UID" }, accountPlaceholder: { en: "Your in-game UID", ar: "رقم UID داخل اللعبة" },
+    accountHint: { en: "Shown in your Inter-Knot profile.", ar: "يظهر في ملفك الشخصي داخل اللعبة." },
+    server: { kind: "select", label: { en: "Server", ar: "السيرفر" }, options: REGIONS() },
+    packages: [pk("zzz-60", 60), pk("zzz-300", 300), pk("zzz-980", 980), pk("zzz-1980", 1980), pk("zzz-3280", 3280), pk("zzz-6480", 6480)],
+  },
+  {
+    slug: "neverness-to-everness", name: "Neverness to Everness", nameAr: "نيفرنس تو إيفرنس", aliases: ["nte", "neverness", "neverness to everness"],
+    currency: { en: "Annulith", ar: "أنوليث" }, category: "rpg", image: "neverness-to-everness.jpg", featured: false, popular: false,
+    tagline: { en: "Annulith for your next journey through Hethereau.", ar: "أنوليث لرحلتك التالية في هيثيرو." },
+    description: {
+      en: "Request Annulith for your Neverness to Everness account. Share your UID; package availability and price are confirmed before anything is processed.",
+      ar: "يمكن طلب أنوليث لحساب Neverness to Everness. أرسل UID، وسنؤكد توفر الباقة وسعرها قبل تنفيذ أي طلب.",
+    },
+    accountLabel: { en: "UID", ar: "رقم UID" }, accountPlaceholder: { en: "Your in-game UID", ar: "رقم UID داخل اللعبة" },
+    accountHint: { en: "Shown on your in-game profile.", ar: "يظهر في ملفك الشخصي داخل اللعبة." },
+    server: null,
+    packages: [pk("nte-60", 60), pk("nte-300", 300), pk("nte-980", 980), pk("nte-1980", 1980), pk("nte-3280", 3280), pk("nte-6480", 6480)],
+  },
+  {
+    slug: "identity-v", name: "Identity V", nameAr: "آيدنتيتي فايف", aliases: ["identity v", "idv", "آيدنتيتي"],
+    currency: { en: "Echoes", ar: "أصداء" }, category: "action", image: "identity-v.jpg", featured: false, popular: false,
+    tagline: { en: "Echoes for costumes, clues and manor moments.", ar: "أصداء للأزياء والقرائن ولحظات القصر." },
+    description: {
+      en: "Request Echoes for your Identity V account. Share your in-game ID; availability and price are confirmed with you before anything is processed.",
+      ar: "يمكن طلب الأصداء لحساب Identity V. أرسل معرّفك داخل اللعبة، وسنؤكد التوفر والسعر قبل تنفيذ أي طلب.",
+    },
+    accountLabel: { en: "Player ID", ar: "معرّف اللاعب" }, accountPlaceholder: { en: "Your in-game ID", ar: "المعرّف داخل اللعبة" },
+    accountHint: { en: "Shown in your player profile.", ar: "يظهر في ملف اللاعب الشخصي." },
+    server: null,
+    packages: [pk("identity-v-60", 60), pk("identity-v-185", 185), pk("identity-v-305", 305), pk("identity-v-690", 690), pk("identity-v-2025", 2025), pk("identity-v-3350", 3350)],
+  },
+  {
+    slug: "marvel-rivals", name: "Marvel Rivals", nameAr: "مارفل رايفلز", aliases: ["marvel rivals", "rivals", "مارفل"],
+    currency: { en: "Lattice", ar: "لاتيس" }, category: "action", image: "marvel-rivals.jpg", featured: false, popular: false,
+    tagline: { en: "Lattice for your favorite heroes and looks.", ar: "لاتيس لأبطالك المفضلين وإطلالاتهم." },
+    description: {
+      en: "Request Lattice for your Marvel Rivals account. Share your account ID; availability and price are confirmed with you before anything is processed.",
+      ar: "يمكن طلب لاتيس لحساب Marvel Rivals. أرسل معرّف الحساب، وسنؤكد التوفر والسعر معك قبل تنفيذ أي طلب.",
+    },
+    accountLabel: { en: "Account ID", ar: "معرّف الحساب" }, accountPlaceholder: { en: "Your in-game account ID", ar: "معرّف الحساب داخل اللعبة" },
+    accountHint: { en: "Shown in your player profile.", ar: "يظهر في ملف اللاعب الشخصي." },
+    server: null,
+    packages: [pk("marvel-rivals-100", 100), pk("marvel-rivals-500", 500), pk("marvel-rivals-1000", 1000), pk("marvel-rivals-2180", 2180), pk("marvel-rivals-5680", 5680)],
   },
 ];
 
