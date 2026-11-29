@@ -402,7 +402,6 @@ body::after { content:''; position:fixed; inset:0; pointer-events:none; z-index:
 .form-input { width: 100%; border: 1px solid hsl(var(--border)); border-radius: .9rem; background: hsl(var(--background)); padding: .75rem .9rem; color: hsl(var(--foreground)); font: inherit; font-size: .9rem; outline: none; transition: border-color .18s ease, box-shadow .18s ease; }
 .form-input:focus { border-color: hsl(var(--wine) / .65); box-shadow: 0 0 0 3px hsl(var(--primary) / .18); }
 .form-input::placeholder { color: hsl(var(--muted-foreground) / .8); }
-.wallet-balance-card { background: linear-gradient(130deg, hsl(343 55% 31%), hsl(336 48% 43%) 58%, hsl(346 55% 56%)); }
 .no-scrollbar { scrollbar-width: none; } .no-scrollbar::-webkit-scrollbar { display: none; }
 @keyframes rise { from { opacity:0; transform: translateY(16px);} to {opacity:1; transform:none;} }
 .rise { animation: rise .7s cubic-bezier(.2,.7,.2,1) both; }

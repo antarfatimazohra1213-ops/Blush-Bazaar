@@ -45,7 +45,7 @@ export default function GamePage() {
   const { slug = "" } = useParams<{ slug: string }>();
   const game = getGame(slug);
   const { t, l } = useI18n();
-  usePageMeta(game ? `${game.name} — ${l(game.currency)}` : t.meta.notFoundTitle, game ? t.meta.gameDesc(game.name, l(game.currency)) : t.notFound.body, t.meta.suffix, game?.image);
+  usePageMeta(game ? `${game.name} — ${l(game.currency)}` : t.meta.notFoundTitle, game ? t.meta.gameDesc(game.name, l(game.currency)) : t.notFound.body, t.meta.suffix);
   if (!game) return <NotFound />;
   return (
     <>

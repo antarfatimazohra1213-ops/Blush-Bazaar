@@ -1,5 +1,4 @@
 import { useEffect } from "react";
-import { img } from "@/config";
 import type { Lang } from "@/lib/i18n";
 import type { Game, Package } from "@/data/catalog";
 
@@ -20,20 +19,25 @@ function setMeta(attr: "name" | "property", key: string, content: string) {
   el.content = content;
 }
 
-export function usePageMeta(title: string, description: string, suffix: string, image = "hero.jpg") {
+const CANONICAL_SITE_URL = "https://celestia-store.replit.app/";
+const SOCIAL_PREVIEW_URL = new URL("social-preview.jpg", CANONICAL_SITE_URL).href;
+const SOCIAL_TITLE = "Celestia Store";
+const SOCIAL_DESCRIPTION = "Shop mobile game top-ups in Algeria with Celestia Store. Choose your game package and confirm every order personally on WhatsApp.";
+
+export function usePageMeta(title: string, description: string, suffix: string) {
   useEffect(() => {
     const full = `${title} | ${suffix}`;
     document.title = full;
-    const abs = new URL(img(image), window.location.origin).href;
     setMeta("name", "description", description);
-    setMeta("property", "og:title", full);
-    setMeta("property", "og:description", description);
-    setMeta("property", "og:image", abs);
-    setMeta("property", "og:url", window.location.href);
-    setMeta("name", "twitter:title", full);
-    setMeta("name", "twitter:description", description);
-    setMeta("name", "twitter:image", abs);
-  }, [title, description, suffix, image]);
+    setMeta("property", "og:title", SOCIAL_TITLE);
+    setMeta("property", "og:description", SOCIAL_DESCRIPTION);
+    setMeta("property", "og:image", SOCIAL_PREVIEW_URL);
+    setMeta("property", "og:image:secure_url", SOCIAL_PREVIEW_URL);
+    setMeta("property", "og:url", CANONICAL_SITE_URL);
+    setMeta("name", "twitter:title", SOCIAL_TITLE);
+    setMeta("name", "twitter:description", SOCIAL_DESCRIPTION);
+    setMeta("name", "twitter:image", SOCIAL_PREVIEW_URL);
+  }, [title, description, suffix]);
 }
 
 /** Algerian mobile: 05/06/07 + 8 digits, optionally +213 / 00213 / 213 prefix */

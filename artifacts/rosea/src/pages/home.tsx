@@ -1,5 +1,5 @@
 import { Link } from "wouter";
-import { ArrowRight, Gift, Heart, KeyRound, MessageCircleHeart, WalletCards } from "lucide-react";
+import { ArrowRight, Gift, Heart, KeyRound, MessageCircleHeart, ShieldCheck } from "lucide-react";
 import { motion } from "framer-motion";
 import { CATEGORIES, GAMES, OFFERS, getGame } from "@/data/catalog";
 import { img } from "@/config";
@@ -84,7 +84,7 @@ export default function Home() {
   const benefits = [
     { Icon: MessageCircleHeart, h: t.home.benefit1, d: t.home.benefit1d },
     { Icon: KeyRound, h: t.home.benefit2, d: t.home.benefit2d },
-    { Icon: WalletCards, h: t.home.benefit3, d: t.home.benefit3d },
+    { Icon: ShieldCheck, h: t.home.benefit3, d: t.home.benefit3d },
   ];
   return (
     <>
