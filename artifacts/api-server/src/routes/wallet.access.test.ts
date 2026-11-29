@@ -287,6 +287,17 @@ test("wallet payment settings can only be changed by a verified store admin", as
     body,
   });
   assert.equal(customer.status, 403);
+
+  const unverifiedAdmin = await fetch(url, {
+    method: "PUT",
+    headers: {
+      "content-type": "application/json",
+      "x-test-user": "admin-unverified",
+      connection: "close",
+    },
+    body,
+  });
+  assert.equal(unverifiedAdmin.status, 403);
   assert.deepEqual(savedSettings, [], "unauthorized callers must not change payment settings");
 
   const admin = await fetch(url, {
