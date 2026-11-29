@@ -11,7 +11,7 @@ import {
 import { getStoreClerkClient } from "../middlewares/storeAdmin";
 
 export const MAX_WALLET_AMOUNT_DZD = 100_000_000n;
-const MAX_WALLET_BALANCE_DZD = 99_999_999_999_999n;
+export const MAX_WALLET_BALANCE_DZD = 99_999_999_999_999n;
 
 export class WalletOperationError extends Error {
   readonly statusCode: number;
@@ -178,8 +178,13 @@ export async function rejectTopUp(id: string, actorClerkUserId: string, adminNot
   });
 }
 
-export async function approveRefund(id: string, actorClerkUserId: string, adminNote: string | null) {
-  return db.transaction(async (tx) => {
+export async function approveRefund(
+  id: string,
+  actorClerkUserId: string,
+  adminNote: string | null,
+  database: typeof db = db,
+) {
+  return database.transaction(async (tx) => {
     const [row] = await tx.select().from(walletRefunds).where(eq(walletRefunds.id, id)).for("update");
     if (!row) throw new WalletOperationError(404, "refund_not_found");
     if (row.status === "credited") return { status: row.status, changed: false };

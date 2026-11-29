@@ -1,8 +1,15 @@
 import assert from "node:assert/strict";
 import { AsyncLocalStorage } from "node:async_hooks";
 import test from "node:test";
-import { walletAccounts, walletNotifications, walletOrderPayments, walletTopUps, walletTransactions } from "@workspace/db/schema";
-import { approveOrderPayment, approveTopUp, createTopUpRequest, WalletOperationError } from "./wallet-ledger";
+import { walletAccounts, walletNotifications, walletOrderPayments, walletRefunds, walletTopUps, walletTransactions } from "@workspace/db/schema";
+import {
+  approveOrderPayment,
+  approveRefund,
+  approveTopUp,
+  createTopUpRequest,
+  MAX_WALLET_BALANCE_DZD,
+  WalletOperationError,
+} from "./wallet-ledger";
 
 type Row = Record<string, unknown>;
 
@@ -28,12 +35,21 @@ class FakeWalletDatabase {
     orderReference: "order-1",
     status: "pending",
   };
+  readonly refund: Row = {
+    id: "refund-1",
+    walletId: "wallet-1",
+    clerkUserId: "customer-1",
+    amountDzd: "750",
+    orderReference: "order-1",
+    status: "pending",
+  };
   readonly transactions: Row[] = [];
   readonly notifications: Row[] = [];
 
   private rowFor(table: unknown): Row | undefined {
     if (table === walletAccounts) return this.account;
     if (table === walletTopUps) return this.topUp;
+    if (table === walletRefunds) return this.refund;
     if (table === walletOrderPayments) return this.orderPayment;
     return undefined;
   }
@@ -182,4 +198,40 @@ test("approving a debit larger than the balance does not create a negative balan
   assert.equal(fake.account.balanceDzd, "100");
   assert.equal(fake.orderPayment.status, "pending");
   assert.equal(fake.transactions.length, 0);
+});
+
+test("approving a top-up above the maximum balance changes nothing", async () => {
+  const fake = new FakeWalletDatabase();
+  fake.account.balanceDzd = (MAX_WALLET_BALANCE_DZD - 749n).toString();
+  const balanceBefore = fake.account.balanceDzd;
+
+  await assert.rejects(
+    approveTopUp("top-up-1", "admin-1", null, asDatabase(fake)),
+    (error: unknown) => error instanceof WalletOperationError &&
+      error.statusCode === 409 &&
+      error.code === "balance_limit",
+  );
+
+  assert.equal(fake.account.balanceDzd, balanceBefore);
+  assert.equal(fake.topUp.status, "pending");
+  assert.equal(fake.transactions.length, 0);
+  assert.equal(fake.notifications.length, 0);
+});
+
+test("approving a refund above the maximum balance changes nothing", async () => {
+  const fake = new FakeWalletDatabase();
+  fake.account.balanceDzd = (MAX_WALLET_BALANCE_DZD - 749n).toString();
+  const balanceBefore = fake.account.balanceDzd;
+
+  await assert.rejects(
+    approveRefund("refund-1", "admin-1", null, asDatabase(fake)),
+    (error: unknown) => error instanceof WalletOperationError &&
+      error.statusCode === 409 &&
+      error.code === "balance_limit",
+  );
+
+  assert.equal(fake.account.balanceDzd, balanceBefore);
+  assert.equal(fake.refund.status, "pending");
+  assert.equal(fake.transactions.length, 0);
+  assert.equal(fake.notifications.length, 0);
 });
