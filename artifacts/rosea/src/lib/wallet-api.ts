@@ -6,9 +6,12 @@ export type WalletSnapshot = {
   balanceDzd: string;
   topUps: Array<{
     id: string;
+    requestReference: string;
     amountDzd: string;
+    creditedAmountDzd: string | null;
     method: WalletMethod;
-    paymentReference: string;
+    paymentReference: string | null;
+    hasProof: boolean;
     status: "awaiting_proof" | "pending" | "approved" | "rejected";
     createdAt: string;
     submittedAt: string | null;
@@ -39,6 +42,9 @@ export type WalletSnapshot = {
     balanceAfterDzd: string;
     referenceType: string;
     referenceId: string;
+    referenceLabel: string | null;
+    paymentMethod: WalletMethod | null;
+    status: "completed";
     memo: string | null;
     createdAt: string;
   }>;
@@ -56,8 +62,10 @@ export type WalletSnapshot = {
 
 export type AdminWalletOverview = {
   topUps: Array<{
-    id: string; clerkUserId: string; customerEmail: string | null; amountDzd: string; method: WalletMethod;
-    paymentReference: string; status: "pending"; createdAt: string; submittedAt: string | null;
+    id: string; clerkUserId: string; customerEmail: string | null; amountDzd: string; creditedAmountDzd: string | null;
+    requestReference: string; method: WalletMethod; paymentReference: string | null; hasProof: boolean;
+    status: "awaiting_proof" | "pending" | "approved" | "rejected"; createdAt: string; submittedAt: string | null;
+    reviewedAt: string | null; adminNote: string | null;
   }>;
   refunds: Array<{
     id: string; clerkUserId: string; customerEmail: string | null; amountDzd: string; orderReference: string;
@@ -70,7 +78,8 @@ export type AdminWalletOverview = {
   transactions: Array<{
     id: string; clerkUserId: string; customerEmail: string | null; kind: "top_up" | "refund" | "order_payment";
     direction: "credit" | "debit"; amountDzd: string; balanceAfterDzd: string; referenceType: string;
-    referenceId: string; memo: string | null; createdAt: string;
+    referenceId: string; referenceLabel: string | null; paymentMethod: WalletMethod | null; status: "completed";
+    memo: string | null; createdAt: string;
   }>;
   paymentMethods: Array<{
     method: WalletMethod; enabled: boolean; instructions: string; complianceConfirmedAt: string | null; updatedAt: string | null;
@@ -100,8 +109,8 @@ async function jsonRequest<T>(path: string, init?: RequestInit): Promise<T> {
 
 export const getWallet = () => jsonRequest<WalletSnapshot>("/api/wallet");
 
-export function createTopUp(input: { amountDzd: string; method: WalletMethod; paymentReference: string }) {
-  return jsonRequest<{ id: string; status: "awaiting_proof" }>("/api/wallet/top-ups", {
+export function createTopUp(input: { amountDzd: string; method: WalletMethod; paymentReference?: string }) {
+  return jsonRequest<{ id: string; requestReference: string; status: "pending" }>("/api/wallet/top-ups", {
     method: "POST",
     body: JSON.stringify(input),
   });
@@ -158,9 +167,10 @@ export function moderateWalletRecord(
   id: string,
   action: "approve" | "reject",
   adminNote = "",
+  creditedAmountDzd?: string,
 ) {
   return jsonRequest<{ status: string; changed: boolean }>(`/api/admin/wallet/${type}/${encodeURIComponent(id)}/${action}`, {
     method: "POST",
-    body: JSON.stringify({ adminNote }),
+    body: JSON.stringify({ adminNote, ...(creditedAmountDzd ? { creditedAmountDzd } : {}) }),
   });
 }

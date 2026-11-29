@@ -6,7 +6,7 @@ import test from "node:test";
 import { walletNotifications, walletOrderPayments, walletRefunds, walletTopUps, walletTransactions } from "@workspace/db/schema";
 import { createRequireStoreAdmin } from "../middlewares/storeAdmin";
 import { createApiRouter } from "./index";
-import { createWalletRouter, customerAvailablePaymentMethods, customerWalletOwnerFilter } from "./wallet";
+import { createWalletRouter, customerAvailablePaymentMethods, customerWalletOwnerFilter, newTopUpSchema } from "./wallet";
 
 const reviewEndpoints = [
   "/admin/wallet/top-ups/not-a-uuid/approve",
@@ -185,6 +185,38 @@ test("wallet review endpoints reject unauthenticated and customer requests", asy
   assert.equal(admin.getClaimAttempts(), 1, "later matching accounts must not replace the stored administrator");
 });
 
+test("top-up approvals require a valid exact credit amount from the administrator", async (t) => {
+  const { adminGuard } = createTestAdminGuard();
+  const app = express();
+  app.use(express.json());
+  app.use(createWalletRouter(adminGuard));
+  const server = app.listen(0);
+  await once(server, "listening");
+  t.after(() => server.close());
+
+  const address = server.address();
+  assert.ok(address && typeof address !== "string");
+  const url = `http://127.0.0.1:${address.port}/admin/wallet/top-ups/11111111-1111-4111-8111-111111111111/approve`;
+  for (const body of [
+    { adminNote: "Payment confirmed" },
+    { adminNote: "Payment confirmed", creditedAmountDzd: "0" },
+    { adminNote: "Payment confirmed", creditedAmountDzd: "100000001" },
+    { adminNote: "Payment confirmed", creditedAmountDzd: "750", status: "approved" },
+  ]) {
+    const response = await fetch(url, {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        "x-test-user": "admin-1",
+        connection: "close",
+      },
+      body: JSON.stringify(body),
+    });
+    assert.equal(response.status, 400);
+    assert.deepEqual(await response.json(), { error: "invalid_moderation_request" });
+  }
+});
+
 test("wallet payment settings can only be changed by a verified store admin", async (t) => {
   const { adminGuard } = createTestAdminGuard();
   const savedSettings: Array<{
@@ -315,6 +347,19 @@ test("customers only receive enabled payment methods with instructions and confi
     enabled: true,
     instructions: "Transfer to the verified store account",
   }]);
+});
+
+test("customer deposit requests cannot set approval amounts, status, or wallet balances", () => {
+  const request = { amountDzd: "750", method: "ccp" };
+  assert.equal(newTopUpSchema.safeParse(request).success, true);
+  for (const field of [
+    { status: "approved" },
+    { creditedAmountDzd: "999" },
+    { balanceDzd: "999999" },
+    { clerkUserId: "another-user" },
+  ]) {
+    assert.equal(newTopUpSchema.safeParse({ ...request, ...field }).success, false);
+  }
 });
 
 test("customer wallet records are filtered by the signed-in customer ID", () => {

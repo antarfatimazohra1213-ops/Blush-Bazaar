@@ -1,4 +1,5 @@
 import { eq } from "drizzle-orm";
+import { randomUUID } from "node:crypto";
 import { db } from "@workspace/db";
 import {
   walletAccounts,
@@ -67,14 +68,20 @@ export async function createTopUpRequest(
     clerkUserId: string;
     amountDzd: string;
     method: "baridimob" | "ccp" | "binance";
-    paymentReference: string;
+    paymentReference: string | null;
   },
   database: typeof db = db,
 ) {
+  const requestReference = `CS-${randomUUID().replaceAll("-", "").toUpperCase()}`;
   const [request] = await database.insert(walletTopUps).values({
     ...input,
-    status: "awaiting_proof",
-  }).returning({ id: walletTopUps.id, status: walletTopUps.status });
+    requestReference,
+    status: "pending",
+  }).returning({
+    id: walletTopUps.id,
+    requestReference: walletTopUps.requestReference,
+    status: walletTopUps.status,
+  });
   return request;
 }
 
@@ -121,38 +128,52 @@ async function updateBalance(
 export async function approveTopUp(
   id: string,
   actorClerkUserId: string,
+  creditedAmountDzd: string,
   adminNote: string | null,
   database: typeof db = db,
 ) {
+  const parsedCreditAmount = parseWalletAmount(creditedAmountDzd);
+  if (!parsedCreditAmount) throw new WalletOperationError(400, "invalid_credit_amount");
+
   return database.transaction(async (tx) => {
     const [row] = await tx.select().from(walletTopUps).where(eq(walletTopUps.id, id)).for("update");
     if (!row) throw new WalletOperationError(404, "top_up_not_found");
     if (row.status === "approved") return { status: row.status, changed: false };
-    if (row.status !== "pending") throw new WalletOperationError(409, "top_up_not_pending");
+    if (row.status !== "pending" && row.status !== "awaiting_proof") {
+      throw new WalletOperationError(409, "top_up_not_pending");
+    }
 
-    const balanceAfter = await updateBalance(tx, row.walletId, "credit", row.amountDzd);
+    const balanceAfter = await updateBalance(tx, row.walletId, "credit", parsedCreditAmount);
     await tx.insert(walletTransactions).values({
       walletId: row.walletId,
       clerkUserId: row.clerkUserId,
       kind: "top_up",
       direction: "credit",
-      amountDzd: row.amountDzd,
+      amountDzd: parsedCreditAmount,
       balanceAfterDzd: balanceAfter,
       referenceType: "top_up",
       referenceId: row.id,
+      referenceLabel: row.requestReference,
+      paymentMethod: row.method,
       idempotencyKey: `top-up:${row.id}`,
       actorClerkUserId,
-      memo: `Manual ${row.method} top-up · ${row.paymentReference}`,
+      memo: `Manual ${row.method} top-up · ${row.requestReference}${row.paymentReference ? ` · Payment ${row.paymentReference}` : ""}`,
     });
     const now = new Date();
-    await tx.update(walletTopUps).set({ status: "approved", reviewedAt: now, reviewedBy: actorClerkUserId, adminNote }).where(eq(walletTopUps.id, row.id));
+    await tx.update(walletTopUps).set({
+      status: "approved",
+      creditedAmountDzd: parsedCreditAmount,
+      reviewedAt: now,
+      reviewedBy: actorClerkUserId,
+      adminNote,
+    }).where(eq(walletTopUps.id, row.id));
     await insertNotification(tx, {
       walletId: row.walletId,
       clerkUserId: row.clerkUserId,
       type: "top_up_approved",
       referenceId: row.id,
-      amountDzd: row.amountDzd,
-      referenceLabel: row.paymentReference,
+      amountDzd: parsedCreditAmount,
+      referenceLabel: row.requestReference,
     });
     return { status: "approved", changed: true };
   });
@@ -163,7 +184,9 @@ export async function rejectTopUp(id: string, actorClerkUserId: string, adminNot
     const [row] = await tx.select().from(walletTopUps).where(eq(walletTopUps.id, id)).for("update");
     if (!row) throw new WalletOperationError(404, "top_up_not_found");
     if (row.status === "rejected") return { status: row.status, changed: false };
-    if (row.status !== "pending") throw new WalletOperationError(409, "top_up_not_pending");
+    if (row.status !== "pending" && row.status !== "awaiting_proof") {
+      throw new WalletOperationError(409, "top_up_not_pending");
+    }
     const now = new Date();
     await tx.update(walletTopUps).set({ status: "rejected", reviewedAt: now, reviewedBy: actorClerkUserId, adminNote }).where(eq(walletTopUps.id, row.id));
     await insertNotification(tx, {
@@ -172,7 +195,7 @@ export async function rejectTopUp(id: string, actorClerkUserId: string, adminNot
       type: "top_up_rejected",
       referenceId: row.id,
       amountDzd: row.amountDzd,
-      referenceLabel: row.paymentReference,
+      referenceLabel: row.requestReference,
     });
     return { status: "rejected", changed: true };
   });
@@ -200,6 +223,8 @@ export async function approveRefund(
       balanceAfterDzd: balanceAfter,
       referenceType: "refund",
       referenceId: row.id,
+      referenceLabel: row.orderReference,
+      paymentMethod: null,
       idempotencyKey: `refund:${row.id}`,
       actorClerkUserId,
       memo: `Refund for ${row.orderReference}`,
@@ -252,6 +277,8 @@ export async function approveOrderPayment(
       balanceAfterDzd: balanceAfter,
       referenceType: "order_payment",
       referenceId: row.id,
+      referenceLabel: row.orderReference,
+      paymentMethod: null,
       idempotencyKey: `order-payment:${row.id}`,
       actorClerkUserId,
       memo: `Wallet payment for ${row.orderReference}`,

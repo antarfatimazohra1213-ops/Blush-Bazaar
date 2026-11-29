@@ -44,6 +44,7 @@ function adminError(error: unknown, t: ReturnType<typeof useI18n>["t"]) {
   if (code === "refund_already_exists_for_order") return t.wallet.duplicateRefund;
   if (code === "payment_setup_incomplete") return t.wallet.methodSetupRequired;
   if (code === "sensitive_payment_data") return t.wallet.sensitivePaymentData;
+  if (code === "invalid_credit_amount") return t.wallet.invalidAmount;
   return t.wallet.actionError;
 }
 
@@ -142,16 +143,24 @@ export default function AdminWalletPage() {
     type: "top-ups" | "refunds" | "order-payments",
     id: string,
     action: "approve" | "reject",
+    options?: { adminNote?: string; creditedAmountDzd?: string },
   ) => {
+    const creditedAmountDzd = options?.creditedAmountDzd;
+    if (type === "top-ups" && action === "approve") {
+      if (!creditedAmountDzd || !/^[1-9]\d{0,13}$/.test(creditedAmountDzd) || BigInt(creditedAmountDzd) > 100_000_000n) {
+        setIssue(t.wallet.invalidAmount);
+        return;
+      }
+    }
     const confirmText = action !== "approve" ? "" : type === "top-ups"
-      ? t.wallet.approveTopUpConfirm
+      ? t.wallet.approveTopUpConfirm.replace("{amount}", formatDzd(creditedAmountDzd!, lang))
       : type === "refunds" ? t.wallet.approveRefundConfirm : t.wallet.approvePaymentConfirm;
     if (confirmText && !window.confirm(confirmText)) return;
     setBusy(`${type}:${id}`);
     setIssue("");
     setMessage("");
     try {
-      await moderateWalletRecord(type, id, action, adminNote);
+      await moderateWalletRecord(type, id, action, options?.adminNote ?? adminNote, creditedAmountDzd);
       setAdminNote("");
       await refresh();
       await queryClient.invalidateQueries({ queryKey: ["wallet"] });
@@ -297,15 +306,31 @@ export default function AdminWalletPage() {
             <article key={item.id} className="rounded-2xl border border-border bg-background/75 p-4">
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div>
-                  <p className="font-bold text-[hsl(var(--wine))]"><bdi dir="ltr">{formatDzd(item.amountDzd, lang)}</bdi> · {methodLabel(item.method, t)}</p>
+                  <p className="font-bold text-[hsl(var(--wine))]">{t.wallet.requestedAmount}: <bdi dir="ltr">{formatDzd(item.amountDzd, lang)}</bdi> · {methodLabel(item.method, t)}</p>
                   <p className="mt-1 break-all text-xs text-muted-foreground"><bdi dir="ltr">{item.customerEmail || item.clerkUserId}</bdi></p>
-                  <p className="mt-1 break-words text-xs text-muted-foreground">{t.wallet.paymentReference}: <bdi dir="ltr">{item.paymentReference}</bdi></p>
+                  <p className="mt-1 break-words text-xs text-muted-foreground">{t.wallet.requestReference}: <bdi dir="ltr">{item.requestReference}</bdi></p>
+                  {item.paymentReference && <p className="mt-1 break-words text-xs text-muted-foreground">{t.wallet.paymentReference}: <bdi dir="ltr">{item.paymentReference}</bdi></p>}
+                  {(item.creditedAmountDzd ?? (item.status === "approved" ? item.amountDzd : null)) && (
+                    <p className="mt-1 text-xs font-semibold text-emerald-800">
+                      {t.wallet.creditedAmount}: <bdi dir="ltr">{formatDzd(item.creditedAmountDzd ?? item.amountDzd, lang)}</bdi>
+                    </p>
+                  )}
+                  {item.adminNote && <p className="mt-1 break-words text-xs text-muted-foreground">{t.wallet.adminNote}: {item.adminNote}</p>}
                   <time className="mt-1 block text-xs text-muted-foreground" dateTime={item.createdAt}>{formatDate(item.createdAt, lang)}</time>
+                  {item.reviewedAt && <time className="mt-1 block text-xs text-muted-foreground" dateTime={item.reviewedAt}>{formatDate(item.reviewedAt, lang)}</time>}
                 </div>
-                <a href={`/api/admin/wallet/top-ups/${encodeURIComponent(item.id)}/proof`} target="_blank" rel="noreferrer"
-                  className="btn-outline rounded-full px-3 py-2 text-xs font-bold">{t.wallet.viewProof}</a>
+                <span className={`inline-flex rounded-full px-3 py-1 text-xs font-bold ${item.status === "approved" ? "bg-emerald-50 text-emerald-800" : item.status === "rejected" ? "bg-rose-50 text-rose-800" : "bg-secondary text-[hsl(var(--wine))]"}`}>
+                  {item.status === "awaiting_proof" ? t.wallet.awaitingProof : item.status === "pending" ? t.wallet.pending : item.status === "approved" ? t.wallet.approved : t.wallet.rejected}
+                </span>
               </div>
-              <ModerationButtons id={item.id} type="top-ups" busy={busy} t={t} act={act} />
+              {item.hasProof ? (
+                <a href={`/api/admin/wallet/top-ups/${encodeURIComponent(item.id)}/proof`} target="_blank" rel="noreferrer"
+                  className="btn-outline mt-3 inline-flex rounded-full px-3 py-2 text-xs font-bold">{t.wallet.viewProof}</a>
+              ) : <p className="mt-3 text-xs text-muted-foreground">{t.wallet.noProof}</p>}
+              {(item.status === "pending" || item.status === "awaiting_proof") && (
+                <TopUpModerationControls id={item.id} busy={busy} t={t}
+                  act={(id, action, creditedAmount, note) => act("top-ups", id, action, { creditedAmountDzd: creditedAmount, adminNote: note })} />
+              )}
             </article>
           ))}
         </QueueSection>
@@ -366,7 +391,12 @@ export default function AdminWalletPage() {
                   </div>
                   <bdi dir="ltr" className="font-bold">{item.direction === "credit" ? "+" : "−"}{formatDzd(item.amountDzd, lang)}</bdi>
                 </div>
-                <p className="mt-2 break-words text-xs text-muted-foreground">{item.memo || item.referenceId}</p>
+                <p className="mt-2 break-words text-xs text-muted-foreground">
+                  {t.wallet.transactionReference}: <bdi dir="ltr">{item.referenceLabel || item.referenceId}</bdi>
+                  {item.paymentMethod ? ` · ${methodLabel(item.paymentMethod, t)}` : ""}
+                </p>
+                <p className="mt-1 text-xs font-semibold text-emerald-800">{t.wallet.completed}</p>
+                <p className="mt-1 break-words text-xs text-muted-foreground">{item.memo}</p>
                 <time className="mt-1 block text-xs text-muted-foreground" dateTime={item.createdAt}>{formatDate(item.createdAt, lang)}</time>
               </article>
             ))}
@@ -383,6 +413,43 @@ function QueueSection({ title, empty, count, children }: { title: string; empty:
       <h2 className="text-xl text-[hsl(var(--wine))]">{title} <span className="text-sm text-muted-foreground">({count})</span></h2>
       {count === 0 ? <p className="mt-4 text-sm text-muted-foreground">{empty}</p> : <div className="mt-4 grid gap-3">{children}</div>}
     </section>
+  );
+}
+
+function TopUpModerationControls({
+  id,
+  busy,
+  t,
+  act,
+}: {
+  id: string;
+  busy: string;
+  t: ReturnType<typeof useI18n>["t"];
+  act: (id: string, action: "approve" | "reject", creditedAmountDzd?: string, adminNote?: string) => Promise<void>;
+}) {
+  const [creditedAmountDzd, setCreditedAmountDzd] = useState("");
+  const [adminNote, setAdminNote] = useState("");
+
+  return (
+    <div className="mt-4 grid gap-3 border-t border-border pt-4 sm:grid-cols-2">
+      <label className="grid gap-1.5 text-sm font-semibold text-[hsl(var(--wine))]">
+        {t.wallet.depositCreditAmount}
+        <input required inputMode="numeric" pattern="[0-9]*" maxLength={14} value={creditedAmountDzd}
+          onChange={(event) => setCreditedAmountDzd(event.target.value.replace(/\D/g, ""))}
+          className="form-input" autoComplete="off" />
+      </label>
+      <label className="grid gap-1.5 text-sm font-semibold text-[hsl(var(--wine))]">
+        {t.wallet.adminNote}
+        <textarea rows={2} maxLength={500} value={adminNote} onChange={(event) => setAdminNote(event.target.value)}
+          placeholder={t.wallet.adminNotePlaceholder} className="form-input resize-y" />
+      </label>
+      <div className="flex flex-wrap gap-2 sm:col-span-2">
+        <button type="button" disabled={Boolean(busy)} onClick={() => void act(id, "approve", creditedAmountDzd, adminNote)}
+          className="btn-rose rounded-full px-4 py-2 text-xs font-bold disabled:opacity-60">{t.wallet.approve}</button>
+        <button type="button" disabled={Boolean(busy)} onClick={() => void act(id, "reject", undefined, adminNote)}
+          className="btn-outline rounded-full px-4 py-2 text-xs font-bold disabled:opacity-60">{t.wallet.reject}</button>
+      </div>
+    </div>
   );
 }
 

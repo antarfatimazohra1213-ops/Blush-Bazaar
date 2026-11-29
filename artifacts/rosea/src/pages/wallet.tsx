@@ -99,20 +99,35 @@ export default function WalletPage() {
     event.preventDefault();
     setMessage("");
     setError("");
-    if (!proof || !method) {
+    if (!method) {
       setError(t.wallet.requestError);
       return;
     }
     setBusy("top-up");
     try {
-      const request = await createTopUp({ amountDzd: amount, method, paymentReference });
-      await uploadTopUpProof(request.id, proof);
+      const request = await createTopUp({
+        amountDzd: amount,
+        method,
+        paymentReference: paymentReference.trim() || undefined,
+      });
+      let proofUploadFailed = false;
+      if (proof) {
+        try {
+          await uploadTopUpProof(request.id, proof);
+        } catch {
+          proofUploadFailed = true;
+        }
+      }
       setAmount("");
       setPaymentReference("");
       setProof(null);
       const fileInput = document.querySelector<HTMLInputElement>("#wallet-proof");
       if (fileInput) fileInput.value = "";
-      setMessage(t.wallet.topUpSubmitted);
+      if (proofUploadFailed) {
+        setError(t.wallet.proofUploadError.replace("{reference}", request.requestReference));
+      } else {
+        setMessage(t.wallet.topUpSubmittedWithRef.replace("{reference}", request.requestReference));
+      }
       await refresh();
     } catch (cause) {
       setError(errorText(cause, t));
@@ -122,7 +137,7 @@ export default function WalletPage() {
     }
   };
 
-  const retryProof = async (id: string) => {
+  const retryProof = async (id: string, requestReference: string) => {
     const file = retryFiles[id];
     if (!file) return;
     setBusy(id);
@@ -135,7 +150,7 @@ export default function WalletPage() {
         delete next[id];
         return next;
       });
-      setMessage(t.wallet.topUpSubmitted);
+      setMessage(t.wallet.topUpSubmittedWithRef.replace("{reference}", requestReference));
       await refresh();
     } catch (cause) {
       setError(errorText(cause, t));
@@ -264,12 +279,12 @@ export default function WalletPage() {
               </div>}
               <label className="grid gap-1.5 text-sm font-semibold text-[hsl(var(--wine))]">
                 {t.wallet.paymentReference}
-                <input required minLength={2} maxLength={120} value={paymentReference} onChange={(event) => setPaymentReference(event.target.value)}
+                <input minLength={2} maxLength={120} value={paymentReference} onChange={(event) => setPaymentReference(event.target.value)}
                   className="form-input" autoComplete="off" />
               </label>
               <label className="grid gap-1.5 text-sm font-semibold text-[hsl(var(--wine))]">
                 {t.wallet.proof}
-                <input id="wallet-proof" required type="file" accept="image/jpeg,image/png" onChange={(event) => setProof(event.target.files?.[0] ?? null)}
+                <input id="wallet-proof" type="file" accept="image/jpeg,image/png" onChange={(event) => setProof(event.target.files?.[0] ?? null)}
                   className="form-input file:me-3 file:rounded-full file:border-0 file:bg-secondary file:px-4 file:py-2 file:text-xs file:font-bold" />
                 <span className="text-xs font-normal text-muted-foreground">{t.wallet.proofHelp}</span>
               </label>
@@ -309,22 +324,30 @@ export default function WalletPage() {
               {snapshot.topUps.map((item) => (
                 <article key={item.id} className="rounded-2xl border border-border bg-background/80 p-4">
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <bdi dir="ltr" className="font-bold text-[hsl(var(--wine))]">{formatDzd(item.amountDzd, lang)}</bdi>
+                    <span className="font-bold text-[hsl(var(--wine))]">{t.wallet.requestedAmount}: <bdi dir="ltr">{formatDzd(item.amountDzd, lang)}</bdi></span>
                     {statusBadge(item.status, t)}
                   </div>
                   <p className="mt-2 break-words text-xs text-muted-foreground">
-                    {item.method === "baridimob" ? t.wallet.methodBaridimob : item.method === "ccp" ? t.wallet.methodCcp : t.wallet.methodBinance}
-                    {" · "}<bdi dir="ltr">{item.paymentReference}</bdi>
+                    {t.wallet.requestReference}: <bdi dir="ltr">{item.requestReference}</bdi>
                   </p>
+                  <p className="mt-1 break-words text-xs text-muted-foreground">
+                    {item.method === "baridimob" ? t.wallet.methodBaridimob : item.method === "ccp" ? t.wallet.methodCcp : t.wallet.methodBinance}
+                    {item.paymentReference ? <>{" · "}{t.wallet.paymentReference}: <bdi dir="ltr">{item.paymentReference}</bdi></> : ""}
+                  </p>
+                  {(item.creditedAmountDzd ?? (item.status === "approved" ? item.amountDzd : null)) && (
+                    <p className="mt-1 text-xs font-semibold text-emerald-800">
+                      {t.wallet.creditedAmount}: <bdi dir="ltr">{formatDzd(item.creditedAmountDzd ?? item.amountDzd, lang)}</bdi>
+                    </p>
+                  )}
                   <time className="mt-1 block text-xs text-muted-foreground" dateTime={item.createdAt}>{formatDate(item.createdAt, lang)}</time>
-                  {item.status === "awaiting_proof" && (
+                  {(item.status === "awaiting_proof" || (item.status === "pending" && !item.hasProof)) && (
                     <div className="mt-3 grid gap-2">
                       <p className="text-xs text-muted-foreground">{t.wallet.awaitingUploadHelp}</p>
                       <input type="file" accept="image/jpeg,image/png" onChange={(event) => {
                         const file = event.target.files?.[0];
                         if (file) setRetryFiles((current) => ({ ...current, [item.id]: file }));
                       }} className="form-input text-xs file:me-3 file:rounded-full file:border-0 file:bg-secondary file:px-3 file:py-1.5 file:text-xs file:font-bold" />
-                      <button type="button" disabled={!retryFiles[item.id] || busy === item.id} onClick={() => void retryProof(item.id)}
+                      <button type="button" disabled={!retryFiles[item.id] || busy === item.id} onClick={() => void retryProof(item.id, item.requestReference)}
                         className="btn-outline rounded-full px-4 py-2 text-xs font-bold disabled:opacity-50">
                         {busy === item.id ? t.wallet.uploading : t.wallet.retryUpload}
                       </button>
@@ -382,11 +405,18 @@ export default function WalletPage() {
                   <div className="flex flex-wrap items-start justify-between gap-3">
                     <div>
                       <p className="text-sm font-bold text-[hsl(var(--wine))]">{t.wallet.kind[item.kind]}</p>
+                      <p className="mt-1 break-words text-xs text-muted-foreground">
+                        {t.wallet.transactionReference}: <bdi dir="ltr">{item.referenceLabel || item.referenceId}</bdi>
+                        {item.paymentMethod ? ` · ${item.paymentMethod === "baridimob" ? t.wallet.methodBaridimob : item.paymentMethod === "ccp" ? t.wallet.methodCcp : t.wallet.methodBinance}` : ""}
+                      </p>
                       <time className="mt-1 block text-xs text-muted-foreground" dateTime={item.createdAt}>{formatDate(item.createdAt, lang)}</time>
                     </div>
-                    <bdi dir="ltr" className={`font-bold ${item.direction === "credit" ? "text-emerald-800" : "text-[hsl(var(--wine))]"}`}>
-                      {item.direction === "credit" ? "+" : "−"}{formatDzd(item.amountDzd, lang)}
-                    </bdi>
+                    <div className="text-end">
+                      <bdi dir="ltr" className={`font-bold ${item.direction === "credit" ? "text-emerald-800" : "text-[hsl(var(--wine))]"}`}>
+                        {item.direction === "credit" ? "+" : "−"}{formatDzd(item.amountDzd, lang)}
+                      </bdi>
+                      <span className="mt-1 block text-xs font-semibold text-emerald-800">{t.wallet.completed}</span>
+                    </div>
                   </div>
                   {item.memo && <p className="mt-2 break-words text-xs text-muted-foreground">{item.memo}</p>}
                   <p className="mt-2 text-xs text-muted-foreground">{t.wallet.balanceAfter}: <bdi dir="ltr">{formatDzd(item.balanceAfterDzd, lang)}</bdi></p>

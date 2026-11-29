@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import express, { Router, type IRouter, type NextFunction, type Request, type Response } from "express";
 import { getAuth } from "@clerk/express";
-import { and, desc, eq, gte, ilike, inArray, isNull, sql } from "drizzle-orm";
+import { and, desc, eq, gte, ilike, inArray, isNull, or, sql } from "drizzle-orm";
 import type { AnyPgColumn } from "drizzle-orm/pg-core";
 import { z } from "zod";
 import { db } from "@workspace/db";
@@ -52,6 +52,17 @@ type WalletRouterDependencies = {
 
 const METHOD_NAMES = ["baridimob", "ccp", "binance"] as const;
 const MIN_PAYMENT_INSTRUCTIONS_LENGTH = 8;
+const methodSchema = z.enum(METHOD_NAMES);
+const amountSchema = z.string().regex(/^[1-9]\d{0,13}$/).refine(
+  (value) => BigInt(value) <= MAX_WALLET_AMOUNT_DZD,
+);
+
+export const newTopUpSchema = z.object({
+  amountDzd: amountSchema,
+  method: methodSchema,
+  paymentReference: z.string().trim().max(120).optional().default("")
+    .refine((value) => value.length === 0 || value.length >= 2),
+}).strict();
 
 type PaymentMethodAvailabilityRow = {
   method: (typeof METHOD_NAMES)[number];
@@ -80,11 +91,7 @@ export function createWalletRouter(
 ): IRouter {
 const router: IRouter = Router();
 const PROOF_LIMIT_BYTES = 2 * 1024 * 1024;
-const methodSchema = z.enum(METHOD_NAMES);
 const referenceSchema = z.string().trim().min(2).max(120);
-const amountSchema = z.string().regex(/^[1-9]\d{0,13}$/).refine(
-  (value) => BigInt(value) <= MAX_WALLET_AMOUNT_DZD,
-);
 const savePaymentMethodSettings = dependencies.savePaymentMethodSettings ?? (async (
   req: Request,
   settings: PaymentMethodSettingsInput,
@@ -119,12 +126,6 @@ const savePaymentMethodSettings = dependencies.savePaymentMethodSettings ?? (asy
   return saved;
 });
 
-const newTopUpSchema = z.object({
-  amountDzd: amountSchema,
-  method: methodSchema,
-  paymentReference: referenceSchema,
-}).strict();
-
 const orderPaymentSchema = z.object({
   amountDzd: amountSchema,
   orderReference: referenceSchema,
@@ -139,6 +140,10 @@ const refundSchema = z.object({
 
 const moderationSchema = z.object({
   adminNote: z.string().trim().max(500).optional().default(""),
+}).strict();
+
+const topUpApprovalSchema = moderationSchema.extend({
+  creditedAmountDzd: amountSchema,
 }).strict();
 
 function requireWalletUser(req: Request, res: Response, next: NextFunction): void {
@@ -218,13 +223,16 @@ router.get("/wallet", async (_req, res): Promise<void> => {
       db.select({
         id: walletTopUps.id,
         amountDzd: walletTopUps.amountDzd,
+        creditedAmountDzd: walletTopUps.creditedAmountDzd,
+        requestReference: walletTopUps.requestReference,
         method: walletTopUps.method,
         paymentReference: walletTopUps.paymentReference,
         status: walletTopUps.status,
+        hasProof: sql<boolean>`${walletTopUps.proofMimeType} IS NOT NULL`,
         createdAt: walletTopUps.createdAt,
         submittedAt: walletTopUps.submittedAt,
         reviewedAt: walletTopUps.reviewedAt,
-      }).from(walletTopUps).where(customerWalletOwnerFilter(res, walletTopUps.clerkUserId)).orderBy(desc(walletTopUps.createdAt)).limit(30),
+      }).from(walletTopUps).where(customerWalletOwnerFilter(res, walletTopUps.clerkUserId)).orderBy(desc(walletTopUps.createdAt)),
       db.select({
         id: walletRefunds.id,
         amountDzd: walletRefunds.amountDzd,
@@ -250,6 +258,8 @@ router.get("/wallet", async (_req, res): Promise<void> => {
         balanceAfterDzd: walletTransactions.balanceAfterDzd,
         referenceType: walletTransactions.referenceType,
         referenceId: walletTransactions.referenceId,
+        referenceLabel: walletTransactions.referenceLabel,
+        paymentMethod: walletTransactions.paymentMethod,
         memo: walletTransactions.memo,
         createdAt: walletTransactions.createdAt,
       }).from(walletTransactions).where(customerWalletOwnerFilter(res, walletTransactions.clerkUserId)).orderBy(desc(walletTransactions.createdAt)).limit(100),
@@ -275,7 +285,7 @@ router.get("/wallet", async (_req, res): Promise<void> => {
       topUps,
       refunds,
       orderPayments: payments,
-      transactions,
+      transactions: transactions.map((transaction) => ({ ...transaction, status: "completed" as const })),
       notifications,
       paymentMethods: customerAvailablePaymentMethods(methodRows),
     });
@@ -292,11 +302,8 @@ router.post("/wallet/top-ups", async (req, res): Promise<void> => {
     return;
   }
   const userId = userIdForResponse(res);
-  const paymentReference = normalizePaymentReference(parsed.data.paymentReference);
-  if (paymentReference.length < 2) {
-    res.status(400).json({ error: "invalid_payment_reference" });
-    return;
-  }
+  const normalizedPaymentReference = normalizePaymentReference(parsed.data.paymentReference);
+  const paymentReference = normalizedPaymentReference.length ? normalizedPaymentReference : null;
 
   try {
     const [settings] = await db.select()
@@ -369,7 +376,11 @@ router.put(
       }).where(and(
         eq(walletTopUps.id, parsedId.data),
         customerWalletOwnerFilter(res, walletTopUps.clerkUserId),
-        eq(walletTopUps.status, "awaiting_proof"),
+        or(
+          eq(walletTopUps.status, "awaiting_proof"),
+          eq(walletTopUps.status, "pending"),
+        ),
+        isNull(walletTopUps.proofData),
       )).returning({ id: walletTopUps.id, status: walletTopUps.status });
       if (!updated) {
         res.status(404).json({ error: "top_up_not_waiting_for_proof" });
@@ -486,15 +497,19 @@ router.get("/admin/wallet/overview", async (_req, res): Promise<void> => {
         clerkUserId: walletTopUps.clerkUserId,
         customerEmail: walletAccounts.customerEmail,
         amountDzd: walletTopUps.amountDzd,
+        creditedAmountDzd: walletTopUps.creditedAmountDzd,
+        requestReference: walletTopUps.requestReference,
         method: walletTopUps.method,
         paymentReference: walletTopUps.paymentReference,
         status: walletTopUps.status,
+        hasProof: sql<boolean>`${walletTopUps.proofMimeType} IS NOT NULL`,
         createdAt: walletTopUps.createdAt,
         submittedAt: walletTopUps.submittedAt,
+        reviewedAt: walletTopUps.reviewedAt,
+        adminNote: walletTopUps.adminNote,
       }).from(walletTopUps)
         .innerJoin(walletAccounts, eq(walletTopUps.walletId, walletAccounts.id))
-        .where(eq(walletTopUps.status, "pending"))
-        .orderBy(desc(walletTopUps.createdAt)).limit(100),
+        .orderBy(desc(walletTopUps.createdAt)),
       db.select({
         id: walletRefunds.id,
         clerkUserId: walletRefunds.clerkUserId,
@@ -530,6 +545,8 @@ router.get("/admin/wallet/overview", async (_req, res): Promise<void> => {
         balanceAfterDzd: walletTransactions.balanceAfterDzd,
         referenceType: walletTransactions.referenceType,
         referenceId: walletTransactions.referenceId,
+        referenceLabel: walletTransactions.referenceLabel,
+        paymentMethod: walletTransactions.paymentMethod,
         memo: walletTransactions.memo,
         createdAt: walletTransactions.createdAt,
       }).from(walletTransactions)
@@ -537,7 +554,13 @@ router.get("/admin/wallet/overview", async (_req, res): Promise<void> => {
         .orderBy(desc(walletTransactions.createdAt)).limit(100),
       availableMethodSettings(),
     ]);
-    res.json({ topUps, refunds, orderPayments: payments, transactions, paymentMethods: methods });
+    res.json({
+      topUps,
+      refunds,
+      orderPayments: payments,
+      transactions: transactions.map((transaction) => ({ ...transaction, status: "completed" as const })),
+      paymentMethods: methods,
+    });
   } catch {
     res.status(503).json({ error: "wallet_admin_unavailable" });
   }
@@ -668,9 +691,10 @@ const moderate = async (
   id: string,
   actorClerkUserId: string,
   adminNote: string | null,
+  creditedAmountDzd?: string,
 ) => {
   if (recordType === "top-up") return action === "approve"
-    ? approveTopUp(id, actorClerkUserId, adminNote)
+    ? approveTopUp(id, actorClerkUserId, creditedAmountDzd ?? "", adminNote)
     : rejectTopUp(id, actorClerkUserId, adminNote);
   if (recordType === "refund") return action === "approve"
     ? approveRefund(id, actorClerkUserId, adminNote)
@@ -683,14 +707,23 @@ const moderate = async (
 function addModerationRoute(path: string, type: "top-up" | "refund" | "order-payment", action: "approve" | "reject") {
   router.post(path, async (req, res): Promise<void> => {
     const parsedId = z.string().uuid().safeParse(req.params.id);
-    const parsedBody = moderationSchema.safeParse(req.body ?? {});
+    const bodySchema = type === "top-up" && action === "approve" ? topUpApprovalSchema : moderationSchema;
+    const parsedBody = bodySchema.safeParse(req.body ?? {});
     if (!parsedId.success || !parsedBody.success) {
       res.status(400).json({ error: "invalid_moderation_request" });
       return;
     }
     const actor = getAuth(req).userId ?? "";
+    const body = parsedBody.data as z.infer<typeof moderationSchema> & { creditedAmountDzd?: string };
     try {
-      const result = await moderate(action, type, parsedId.data, actor, parsedBody.data.adminNote || null);
+      const result = await moderate(
+        action,
+        type,
+        parsedId.data,
+        actor,
+        body.adminNote || null,
+        body.creditedAmountDzd,
+      );
       res.json(result);
     } catch (error) {
       if (operationError(res, error)) return;

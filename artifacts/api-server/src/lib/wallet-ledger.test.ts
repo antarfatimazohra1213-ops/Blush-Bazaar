@@ -24,7 +24,9 @@ class FakeWalletDatabase {
     clerkUserId: "customer-1",
     amountDzd: "750",
     method: "ccp",
-    paymentReference: "reference-1",
+    paymentReference: null,
+    requestReference: "CS-TEST-REFERENCE",
+    creditedAmountDzd: null,
     status: "pending",
   };
   readonly orderPayment: Row = {
@@ -86,7 +88,11 @@ class FakeWalletDatabase {
       if (table === walletNotifications) this.notifications.push(values);
       const returning = async () => {
         if (table === walletTopUps) {
-          return [{ id: this.topUp.id, status: this.topUp.status }];
+          return [{
+            id: this.topUp.id,
+            requestReference: this.topUp.requestReference,
+            status: this.topUp.status,
+          }];
         }
         return [];
       };
@@ -129,7 +135,7 @@ class FakeWalletDatabase {
 }
 
 function asDatabase(fake: FakeWalletDatabase) {
-  return fake as unknown as Parameters<typeof approveTopUp>[3];
+  return fake as unknown as Parameters<typeof approveTopUp>[4];
 }
 
 test("creating a top-up request leaves wallet credit unchanged until approval", async () => {
@@ -140,26 +146,30 @@ test("creating a top-up request leaves wallet credit unchanged until approval", 
     clerkUserId: "customer-1",
     amountDzd: "750",
     method: "ccp",
-    paymentReference: "reference-1",
+    paymentReference: null,
   }, database);
 
-  assert.deepEqual(created, { id: "top-up-1", status: "awaiting_proof" });
+  assert.equal(created.id, "top-up-1");
+  assert.equal(created.status, "pending");
+  assert.match(created.requestReference, /^CS-[0-9A-F]{32}$/);
   assert.equal(fake.account.balanceDzd, "0");
   assert.equal(fake.transactions.length, 0);
 
-  fake.topUp.status = "pending";
-  assert.equal(fake.account.balanceDzd, "0");
-  const approval = await approveTopUp("top-up-1", "admin-1", null, database);
+  const approval = await approveTopUp("top-up-1", "admin-1", "500", null, database);
   assert.equal(approval.changed, true);
-  assert.equal(fake.account.balanceDzd, "750");
+  assert.equal(fake.account.balanceDzd, "500");
+  assert.equal(fake.topUp.creditedAmountDzd, "500");
+  assert.equal(fake.transactions[0]?.amountDzd, "500");
+  assert.equal(fake.transactions[0]?.referenceLabel, fake.topUp.requestReference);
+  assert.equal(fake.transactions[0]?.paymentMethod, "ccp");
 });
 
 test("approving the same top-up twice credits it only once", async () => {
   const fake = new FakeWalletDatabase();
   const database = asDatabase(fake);
 
-  const first = await approveTopUp("top-up-1", "admin-1", null, database);
-  const second = await approveTopUp("top-up-1", "admin-1", null, database);
+  const first = await approveTopUp("top-up-1", "admin-1", "750", null, database);
+  const second = await approveTopUp("top-up-1", "admin-1", "999", null, database);
 
   assert.deepEqual(first, { status: "approved", changed: true });
   assert.deepEqual(second, { status: "approved", changed: false });
@@ -167,13 +177,42 @@ test("approving the same top-up twice credits it only once", async () => {
   assert.equal(fake.transactions.length, 1);
 });
 
+test("legacy requests waiting on proof remain manually reviewable", async () => {
+  const fake = new FakeWalletDatabase();
+  fake.topUp.status = "awaiting_proof";
+
+  const result = await approveTopUp("top-up-1", "admin-1", "600", "Transfer independently confirmed", asDatabase(fake));
+
+  assert.deepEqual(result, { status: "approved", changed: true });
+  assert.equal(fake.account.balanceDzd, "600");
+  assert.equal(fake.topUp.creditedAmountDzd, "600");
+});
+
+test("top-up approval rejects a missing or invalid administrator credit amount", async () => {
+  const fake = new FakeWalletDatabase();
+  const database = asDatabase(fake);
+
+  for (const amount of ["", "0", "-1", "100000001", "1.25"]) {
+    await assert.rejects(
+      approveTopUp("top-up-1", "admin-1", amount, null, database),
+      (error: unknown) => error instanceof WalletOperationError &&
+        error.statusCode === 400 &&
+        error.code === "invalid_credit_amount",
+    );
+  }
+
+  assert.equal(fake.account.balanceDzd, "0");
+  assert.equal(fake.topUp.status, "pending");
+  assert.equal(fake.transactions.length, 0);
+});
+
 test("concurrent approvals of the same top-up credit it only once", async () => {
   const fake = new FakeWalletDatabase();
   const database = asDatabase(fake);
 
   const approvals = await Promise.all([
-    approveTopUp("top-up-1", "admin-1", null, database),
-    approveTopUp("top-up-1", "admin-2", null, database),
+    approveTopUp("top-up-1", "admin-1", "750", null, database),
+    approveTopUp("top-up-1", "admin-2", "999", null, database),
   ]);
 
   assert.equal(approvals.filter((approval) => approval.changed).length, 1);
@@ -206,7 +245,7 @@ test("approving a top-up above the maximum balance changes nothing", async () =>
   const balanceBefore = fake.account.balanceDzd;
 
   await assert.rejects(
-    approveTopUp("top-up-1", "admin-1", null, asDatabase(fake)),
+    approveTopUp("top-up-1", "admin-1", "750", null, asDatabase(fake)),
     (error: unknown) => error instanceof WalletOperationError &&
       error.statusCode === 409 &&
       error.code === "balance_limit",
