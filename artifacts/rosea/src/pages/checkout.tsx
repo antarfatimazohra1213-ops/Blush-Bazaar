@@ -10,6 +10,14 @@ import { PageHead } from "@/components/shop/page-head";
 import { TotalsList } from "@/components/shop/totals";
 import { EmptyState } from "./cart";
 import { img, waLink } from "@/config";
+import {
+  getPlayerIdRule,
+  getTextServerRule,
+  isPlayerIdValid,
+  isServerValueValid,
+  normalizePlayerId,
+  normalizeServerValue,
+} from "@/lib/player-id-validation";
 
 type Fields = { name: string; phone: string; note: string };
 type Acct = { id: string; server: string };
@@ -24,9 +32,18 @@ function validate(f: Fields, lines: ResolvedLine[], acct: Record<string, Acct>, 
   if (!normalizeDzPhone(f.phone)) e.phone = t.checkout.errPhone;
   lines.forEach((l, i) => {
     const a = acct[l.key] ?? { id: "", server: "" };
-    if (a.id.trim().length < 2) e[`id-${i}`] = t.checkout.errId(l.game.accountLabel[lang]);
+    if (!a.id.trim()) e[`id-${i}`] = t.checkout.errId(l.game.accountLabel[lang]);
     else if (SECRET.test(a.id)) e[`id-${i}`] = t.checkout.errSecret;
+    else if (!isPlayerIdValid(l.game.slug, a.id)) {
+      const rule = getPlayerIdRule(l.game.slug);
+      e[`id-${i}`] = t.checkout.errIdFormat(rule.format[lang]);
+    }
     if (l.game.server && !a.server.trim()) e[`server-${i}`] = t.checkout.errServer(l.game.server.label[lang]);
+    else if (l.game.server && !isServerValueValid(l.game.slug, l.game.server, a.server)) {
+      e[`server-${i}`] = l.game.server.kind === "select"
+        ? t.checkout.errServer(l.game.server.label[lang])
+        : t.checkout.errServerFormat(getTextServerRule(l.game.slug).format[lang]);
+    }
   });
   if (SECRET.test(f.note)) e.note = t.checkout.errNote;
   return e;
@@ -35,7 +52,7 @@ function validate(f: Fields, lines: ResolvedLine[], acct: Record<string, Acct>, 
 function serverDisplay(l: ResolvedLine, value: string, lang: Lang) {
   const s = l.game.server;
   if (s?.kind === "select") return s.options.find((o) => o.value === value)?.label[lang] ?? value;
-  return value.trim();
+  return normalizeServerValue(l.game.slug, s, value);
 }
 
 function buildMessage(lines: ResolvedLine[], f: Fields, acct: Record<string, Acct>, totals: { known: number; unpriced: number; total: number | null }, t: Dict, lang: Lang) {
@@ -45,7 +62,7 @@ function buildMessage(lines: ResolvedLine[], f: Fields, acct: Record<string, Acc
     const a = acct[l.key];
     out.push(`${i + 1}. ${l.game.name} — ${amountLabel(l.game, l.pkg, lang)}`);
     out.push(`   ${m.qty}: ${l.qty} | ${m.unit}: ${priceLabel(l.unit, lang)} | ${m.line}: ${l.lineTotal === null ? t.price.onRequest : formatDZD(l.lineTotal, lang)}`);
-    out.push(`   ${l.game.accountLabel[lang]}: ${a.id.trim()}`);
+    out.push(`   ${l.game.accountLabel[lang]}: ${normalizePlayerId(l.game.slug, a.id)}`);
     if (l.game.server) out.push(`   ${l.game.server.label[lang]}: ${serverDisplay(l, a.server, lang)}`);
     out.push("");
   });
@@ -66,6 +83,7 @@ export default function Checkout() {
   const [f, setF] = useState<Fields>({ name: "", phone: "", note: "" });
   const [acct, setAcct] = useState<Record<string, Acct>>({});
   const [errors, setErrors] = useState<Errors>({});
+  const [touched, setTouched] = useState<Record<string, boolean>>({});
   const [message, setMessage] = useState<string | null>(null);
   const [copy, setCopy] = useState<"idle" | "ok" | "err">("idle");
 
@@ -76,12 +94,14 @@ export default function Checkout() {
     if (sig === firstSig.current) return;
     firstSig.current = sig;
     setMessage(null); setCopy("idle");
+    setTouched({});
     // Re-localize visible errors without wiping user input.
     setErrors((prev) => (Object.values(prev).some(Boolean) ? validate(f, lines, acct, t, lang) : prev));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [sig]);
 
   const touch = (k: string) => { if (errors[k]) setErrors((p) => ({ ...p, [k]: undefined })); setMessage(null); setCopy("idle"); };
+  const blur = (k: string) => setTouched((p) => ({ ...p, [k]: true }));
   const set = (k: keyof Fields) => (e: { target: { value: string } }) => { setF((p) => ({ ...p, [k]: e.target.value })); touch(k); };
   const setA = (key: string, i: number, k: keyof Acct) => (e: { target: { value: string } }) => {
     setAcct((p) => ({ ...p, [key]: { ...(p[key] ?? { id: "", server: "" }), [k]: e.target.value } }));
@@ -133,28 +153,101 @@ export default function Checkout() {
               {lines.map((l, i) => {
                 const a = acct[l.key] ?? { id: "", server: "" };
                 const s = l.game.server;
+                const idKey = `id-${i}`;
+                const idRule = getPlayerIdRule(l.game.slug);
+                const idHasValue = !!a.id.trim();
+                const idValid = isPlayerIdValid(l.game.slug, a.id);
+                const idTouched = !!touched[idKey];
+                const idErrorVisible = !!errors[idKey] || (idTouched && (!idHasValue || !idValid || SECRET.test(a.id)));
+                const idFeedback = errors[idKey]
+                  ?? (SECRET.test(a.id) ? t.checkout.errSecret
+                    : !idHasValue ? (idTouched ? t.checkout.errId(l.game.accountLabel[lang]) : t.checkout.idFormatHint(idRule.format[lang]))
+                      : idValid ? t.checkout.idFormatValid
+                        : idTouched ? t.checkout.errIdFormat(idRule.format[lang]) : t.checkout.idFormatHint(idRule.format[lang]));
+                const serverKey = `server-${i}`;
+                const serverRule = s?.kind === "text" ? getTextServerRule(l.game.slug) : null;
+                const serverHasValue = !!a.server.trim();
+                const serverValid = s ? isServerValueValid(l.game.slug, s, a.server) : false;
+                const serverTouched = !!touched[serverKey];
+                const serverErrorVisible = !!errors[serverKey] || (!!s && serverTouched && (!serverHasValue || !serverValid));
+                const serverFormat = serverRule?.format[lang] ?? "";
+                const serverHint = s?.kind === "select"
+                  ? t.checkout.serverSelectHint
+                  : t.checkout.serverFormatHint(serverFormat);
+                const serverFeedback = s
+                  ? errors[serverKey]
+                    ?? (!serverHasValue ? (serverTouched ? t.checkout.errServer(s.label[lang]) : serverHint)
+                      : serverValid ? t.checkout.serverFormatValid
+                        : serverTouched
+                          ? s.kind === "select" ? t.checkout.errServer(s.label[lang]) : t.checkout.errServerFormat(serverFormat)
+                          : serverHint)
+                  : "";
                 return (
                   <fieldset key={l.key} className="rounded-[1.4rem] border border-border bg-background/60 p-4" data-testid={`fieldset-account-${l.pkg.id}`}>
                     <legend className="px-2 font-bold text-[hsl(var(--wine))]"><bdi>{l.game.name}</bdi> <span className="text-xs font-semibold text-muted-foreground">{amountLabel(l.game, l.pkg, lang)} × <bdi>{l.qty}</bdi></span></legend>
                     <div className="grid gap-4 sm:grid-cols-2">
                       <div>
                         <label htmlFor={`co-id-${i}`} className="text-sm font-bold">{l.game.accountLabel[lang]}</label>
-                        <input {...ctl(`id-${i}`)} dir="ltr" autoComplete="off" placeholder={l.game.accountPlaceholder[lang]} value={a.id} onChange={setA(l.key, i, "id")} style={{ textAlign: lang === "ar" ? "right" : "left" }} />
-                        <p className="mt-1 text-xs text-muted-foreground">{l.game.accountHint[lang]}</p>{err(`id-${i}`)}
+                        <input
+                          {...ctl(idKey, idErrorVisible ? "border-destructive" : "")}
+                          required
+                          dir="ltr"
+                          inputMode={idRule.inputMode}
+                          autoComplete="off"
+                          autoCapitalize="none"
+                          placeholder={l.game.accountPlaceholder[lang]}
+                          value={a.id}
+                          onChange={setA(l.key, i, "id")}
+                          onBlur={() => blur(idKey)}
+                          aria-invalid={idErrorVisible}
+                          aria-describedby={`co-${idKey}-status`}
+                          style={{ textAlign: lang === "ar" ? "right" : "left" }}
+                        />
+                        <p className="mt-1 text-xs text-muted-foreground">{l.game.accountHint[lang]}</p>
+                        <p id={`co-${idKey}-status`} role={idErrorVisible ? "alert" : "status"} aria-live="polite"
+                          className={`mt-1.5 text-xs font-semibold ${idErrorVisible ? "text-destructive" : idHasValue && idValid ? "text-[hsl(var(--wine))]" : "text-muted-foreground"}`}
+                          data-testid={`status-id-format-${l.game.slug}-${i}`}>
+                          {idFeedback}
+                        </p>
                       </div>
                       {s && (
                         <div>
                           <label htmlFor={`co-server-${i}`} className="text-sm font-bold">{s.label[lang]}</label>
                           {s.kind === "select" ? (
-                            <select {...ctl(`server-${i}`)} value={a.server} onChange={setA(l.key, i, "server")}>
+                            <select
+                              {...ctl(serverKey, serverErrorVisible ? "border-destructive" : "")}
+                              required
+                              value={a.server}
+                              onChange={setA(l.key, i, "server")}
+                              onBlur={() => blur(serverKey)}
+                              aria-invalid={serverErrorVisible}
+                              aria-describedby={`co-${serverKey}-status`}
+                            >
                               <option value="">{t.checkout.choose(s.label[lang])}</option>
                               {s.options.map((o) => <option key={o.value} value={o.value}>{o.label[lang]}</option>)}
                             </select>
                           ) : (
-                            <><input {...ctl(`server-${i}`)} autoComplete="off" placeholder={s.placeholder[lang]} value={a.server} onChange={setA(l.key, i, "server")} />
-                              {s.hint && <p className="mt-1 text-xs text-muted-foreground">{s.hint[lang]}</p>}</>
+                            <>
+                              <input
+                                {...ctl(serverKey, serverErrorVisible ? "border-destructive" : "")}
+                                required
+                                inputMode={serverRule?.inputMode}
+                                autoComplete="off"
+                                placeholder={s.placeholder[lang]}
+                                value={a.server}
+                                onChange={setA(l.key, i, "server")}
+                                onBlur={() => blur(serverKey)}
+                                aria-invalid={serverErrorVisible}
+                                aria-describedby={`co-${serverKey}-status`}
+                              />
+                              {s.hint && <p className="mt-1 text-xs text-muted-foreground">{s.hint[lang]}</p>}
+                            </>
                           )}
-                          {err(`server-${i}`)}
+                          <p id={`co-${serverKey}-status`} role={serverErrorVisible ? "alert" : "status"} aria-live="polite"
+                            className={`mt-1.5 text-xs font-semibold ${serverErrorVisible ? "text-destructive" : serverHasValue && serverValid ? "text-[hsl(var(--wine))]" : "text-muted-foreground"}`}
+                            data-testid={`status-server-format-${l.game.slug}-${i}`}>
+                            {serverFeedback}
+                          </p>
                         </div>
                       )}
                     </div>
