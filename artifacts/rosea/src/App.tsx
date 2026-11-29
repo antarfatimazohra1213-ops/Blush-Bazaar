@@ -2,7 +2,7 @@ import { useEffect, useRef, type ReactNode } from "react";
 import { QueryClient, QueryClientProvider, useQueryClient } from "@tanstack/react-query";
 import { MotionConfig } from "framer-motion";
 import { Redirect, Route, Switch, useLocation, useSearch, Router as WouterRouter } from "wouter";
-import { ClerkProvider, SignIn, SignUp, useClerk } from "@clerk/react";
+import { ClerkProvider, SignIn, SignUp, useClerk, useUser } from "@clerk/react";
 import { publishableKeyFromHost } from "@clerk/react/internal";
 import { shadcn } from "@clerk/themes";
 import { arSA } from "@clerk/localizations";
@@ -93,6 +93,30 @@ function ClerkQueryClientCacheInvalidator() {
   return null;
 }
 
+function AdminSessionGuard() {
+  const { isLoaded, user } = useUser();
+  const { signOut } = useClerk();
+
+  useEffect(() => {
+    if (!isLoaded || !user) return;
+    let active = true;
+
+    void fetch("/api/admin/access", { credentials: "same-origin", cache: "no-store" })
+      .then((response) => {
+        if (active && (response.status === 401 || response.status === 403)) {
+          void signOut({ redirectUrl: `${basePath}/` });
+        }
+      })
+      .catch(() => {
+        // A temporary network failure must not sign out the administrator.
+      });
+
+    return () => { active = false; };
+  }, [isLoaded, user?.id, signOut]);
+
+  return null;
+}
+
 function ClerkProviderWithRoutes({ children }: { children: ReactNode }) {
   const [, setLocation] = useLocation();
   const { lang, t } = useI18n();
@@ -116,6 +140,7 @@ function ClerkProviderWithRoutes({ children }: { children: ReactNode }) {
       }}
     >
       <ClerkQueryClientCacheInvalidator />
+      <AdminSessionGuard />
       {children}
     </ClerkProvider>
   );
@@ -125,7 +150,7 @@ function authRedirectTarget(search: string) {
   const next = new URLSearchParams(search).get("next");
   return next === "/admin/reviews"
     ? `${basePath}${next}`
-    : `${basePath}/account`;
+    : `${basePath}/admin/reviews`;
 }
 
 function authRedirectQuery(search: string) {

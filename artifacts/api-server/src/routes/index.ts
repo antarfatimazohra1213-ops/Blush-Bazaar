@@ -8,6 +8,9 @@ export function createApiRouter(adminGuard: RequestHandler = requireStoreAdmin):
 
   router.use(healthRouter);
   router.use("/admin", adminGuard);
+  router.get("/admin/access", (_req, res) => {
+    res.json({ authorized: true });
+  });
   router.use(reviewsRouter);
 
   return router;

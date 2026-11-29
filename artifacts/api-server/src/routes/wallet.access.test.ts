@@ -17,8 +17,8 @@ const reviewEndpoints = [
   "/admin/wallet/order-payments/not-a-uuid/reject",
 ];
 
-function createTestAdminGuard() {
-  let boundAdminUserId: string | null = null;
+function createTestAdminGuard(initialBoundAdminUserId: string | null = null) {
+  let boundAdminUserId = initialBoundAdminUserId;
   let claimAttempts = 0;
   const adminGuard = createRequireStoreAdmin({
     getUserId: (req) => req.get("x-test-user"),
@@ -62,6 +62,10 @@ function createTestAdminGuard() {
       if (!boundAdminUserId) boundAdminUserId = userId;
       return boundAdminUserId;
     },
+    replaceBoundAdminUserId: async (previousUserId, nextUserId) => {
+      if (boundAdminUserId === previousUserId) boundAdminUserId = nextUserId;
+      return boundAdminUserId;
+    },
   });
 
   return {
@@ -101,6 +105,64 @@ test("the API admin prefix rejects unauthenticated and customer requests before 
     },
   });
   assert.equal(authorizedAdmin.status, 404, "a verified bound admin passes the shared gate before route lookup");
+});
+
+test("the admin access probe only confirms the first verified, bound administrator", async (t) => {
+  const admin = createTestAdminGuard();
+  const app = express();
+  app.use(createApiRouter(admin.adminGuard));
+  const server = app.listen(0);
+  await once(server, "listening");
+  t.after(() => server.close());
+
+  const address = server.address();
+  assert.ok(address && typeof address !== "string");
+  const url = `http://127.0.0.1:${address.port}/admin/access`;
+
+  const unauthenticated = await fetch(url, { headers: { connection: "close" } });
+  assert.equal(unauthenticated.status, 401);
+
+  const customer = await fetch(`${url}?role=admin`, {
+    headers: { "x-test-user": "customer-1", connection: "close" },
+  });
+  assert.equal(customer.status, 403);
+
+  const authorized = await fetch(url, {
+    headers: { "x-test-user": "admin-1", connection: "close" },
+  });
+  assert.equal(authorized.status, 200);
+  assert.deepEqual(await authorized.json(), { authorized: true });
+
+  const secondMatchingAccount = await fetch(url, {
+    headers: { "x-test-user": "other-matching", connection: "close" },
+  });
+  assert.equal(secondMatchingAccount.status, 403);
+  assert.equal(admin.getBoundAdminUserId(), "admin-1");
+});
+
+test("a verified administrator can reclaim a binding when the old account lost the authorized email", async (t) => {
+  const admin = createTestAdminGuard("previous-admin");
+  const app = express();
+  app.use(createApiRouter(admin.adminGuard));
+  const server = app.listen(0);
+  await once(server, "listening");
+  t.after(() => server.close());
+
+  const address = server.address();
+  assert.ok(address && typeof address !== "string");
+  const url = `http://127.0.0.1:${address.port}/admin/access`;
+
+  const currentAuthorizedAccount = await fetch(url, {
+    headers: { "x-test-user": "admin-1", connection: "close" },
+  });
+  assert.equal(currentAuthorizedAccount.status, 200);
+  assert.deepEqual(await currentAuthorizedAccount.json(), { authorized: true });
+  assert.equal(admin.getBoundAdminUserId(), "admin-1");
+
+  const formerAccount = await fetch(url, {
+    headers: { "x-test-user": "previous-admin", connection: "close" },
+  });
+  assert.equal(formerAccount.status, 403);
 });
 
 test("wallet review endpoints reject unauthenticated and customer requests", async (t) => {

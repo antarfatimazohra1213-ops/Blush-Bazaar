@@ -409,4 +409,15 @@ body::after { content:''; position:fixed; inset:0; pointer-events:none; z-index:
 .drift { animation: drift 8s ease-in-out infinite; }
 @keyframes twinkle { 0%,100% { opacity:.35; transform: scale(.85);} 50% { opacity:1; transform: scale(1);} }
 .twinkle { animation: twinkle 4s ease-in-out infinite; }
+.route-transition-star {
+  opacity: 0;
+  filter: drop-shadow(0 0 5px rgb(232 137 168 / 55%));
+  animation: celestia-route-sparkle 680ms cubic-bezier(.2,.7,.2,1) both;
+}
+@keyframes celestia-route-sparkle {
+  0% { opacity: 0; transform: scale(.35) rotate(-22deg); }
+  30% { opacity: .88; transform: scale(1.12) rotate(8deg); }
+  62% { opacity: .72; transform: scale(.92) rotate(0); }
+  100% { opacity: 0; transform: scale(.55) rotate(18deg); }
+}
 @media (prefers-reduced-motion: reduce) { *,*::before,*::after { animation-duration:.01ms !important; animation-iteration-count:1 !important; transition-duration:.01ms !important; scroll-behavior:auto !important; } }

@@ -1,6 +1,6 @@
 import { getAuth } from "@clerk/express";
 import { createClerkClient } from "@clerk/backend";
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import type { NextFunction, Request, RequestHandler, Response } from "express";
 import { db } from "@workspace/db";
 import { storeAdminBindings } from "@workspace/db/schema";
@@ -46,6 +46,7 @@ type StoreAdminDependencies = {
   getClient?: () => StoreAdminClient | null;
   getBoundAdminUserId?: () => Promise<string | null>;
   claimFirstAdminUserId?: (userId: string) => Promise<string | null>;
+  replaceBoundAdminUserId?: (previousUserId: string, nextUserId: string) => Promise<string | null>;
 };
 
 async function getBoundAdminUserId(): Promise<string | null> {
@@ -64,12 +65,32 @@ async function claimFirstAdminUserId(userId: string): Promise<string | null> {
   return getBoundAdminUserId();
 }
 
+async function replaceBoundAdminUserId(previousUserId: string, nextUserId: string): Promise<string | null> {
+  const [replacement] = await db.update(storeAdminBindings)
+    .set({ clerkUserId: nextUserId })
+    .where(and(
+      eq(storeAdminBindings.singletonId, 1),
+      eq(storeAdminBindings.clerkUserId, previousUserId),
+    ))
+    .returning({ clerkUserId: storeAdminBindings.clerkUserId });
+  return replacement?.clerkUserId ?? getBoundAdminUserId();
+}
+
+function hasVerifiedPrimaryEmail(user: StoreAdminUser, expectedEmail: string): boolean {
+  const primaryEmail = user.emailAddresses.find(
+    (address) => address.id === user.primaryEmailAddressId,
+  );
+  return primaryEmail?.emailAddress.trim().toLowerCase() === expectedEmail
+    && primaryEmail.verification?.status === "verified";
+}
+
 export function createRequireStoreAdmin(dependencies: StoreAdminDependencies = {}): RequestHandler {
   const getUserId = dependencies.getUserId ?? ((req: Request) => getAuth(req).userId);
   const getAdminEmail = dependencies.getAdminEmail ?? (() => process.env.REVIEW_ADMIN_EMAIL);
   const getClient = dependencies.getClient ?? (() => getStoreClerkClient() as StoreAdminClient | null);
   const getBoundAdmin = dependencies.getBoundAdminUserId ?? getBoundAdminUserId;
   const claimFirstAdmin = dependencies.claimFirstAdminUserId ?? claimFirstAdminUserId;
+  const replaceBoundAdmin = dependencies.replaceBoundAdminUserId ?? replaceBoundAdminUserId;
 
   return async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     if (res.locals.storeAdminUserId) {
@@ -97,17 +118,20 @@ export function createRequireStoreAdmin(dependencies: StoreAdminDependencies = {
 
     try {
       const user = await client.users.getUser(userId);
-      const primaryEmail = user.emailAddresses.find(
-        (address) => address.id === user.primaryEmailAddressId,
-      );
-      const hasVerifiedAdminEmail = primaryEmail?.emailAddress.trim().toLowerCase() === adminEmail
-        && primaryEmail.verification?.status === "verified";
-      if (!hasVerifiedAdminEmail) {
+      if (!hasVerifiedPrimaryEmail(user, adminEmail)) {
         res.status(403).json({ error: "forbidden" });
         return;
       }
 
-      const boundAdminUserId = await getBoundAdmin() ?? await claimFirstAdmin(userId);
+      let boundAdminUserId = await getBoundAdmin();
+      if (!boundAdminUserId) {
+        boundAdminUserId = await claimFirstAdmin(userId);
+      } else if (boundAdminUserId !== userId) {
+        const previouslyBoundUser = await client.users.getUser(boundAdminUserId);
+        if (!hasVerifiedPrimaryEmail(previouslyBoundUser, adminEmail)) {
+          boundAdminUserId = await replaceBoundAdmin(boundAdminUserId, userId);
+        }
+      }
       if (boundAdminUserId !== userId) {
         res.status(403).json({ error: "forbidden" });
         return;

@@ -54,14 +54,10 @@ function AccountNavigation({ mobile = false, onDone, className = "" }: { mobile?
 
   if (!user) {
     return (
-      <nav aria-label={t.auth.accountMenuLabel} className={`${mobile ? "mt-4 grid grid-cols-2 gap-2" : "items-center gap-2"} ${mobile ? "flex" : "hidden lg:flex"} ${className}`}>
-        <Link href="/sign-in" onClick={onDone} data-testid={`link-${mobile ? "mobile-" : ""}login`}
-          className={`${mobile ? "justify-center rounded-2xl py-3.5" : "rounded-full px-3 py-2"} btn-outline inline-flex items-center text-sm font-bold`}>
-          {t.auth.login}
-        </Link>
-        <Link href="/sign-up" onClick={onDone} data-testid={`link-${mobile ? "mobile-" : ""}register`}
-          className={`${mobile ? "justify-center rounded-2xl py-3.5" : "rounded-full px-3 py-2"} btn-rose inline-flex items-center text-sm font-bold`}>
-          {t.auth.register}
+      <nav aria-label={t.auth.accountMenuLabel} className={`${mobile ? "mt-4 flex" : "items-center gap-2"} ${mobile ? "flex" : "hidden lg:flex"} ${className}`}>
+        <Link href="/sign-in?next=%2Fadmin%2Freviews" onClick={onDone} data-testid={`link-${mobile ? "mobile-" : ""}login`}
+          className={`${mobile ? "w-full justify-center rounded-2xl py-3.5" : "rounded-full px-3 py-2"} btn-outline inline-flex items-center text-sm font-bold`}>
+          {t.auth.adminLogin}
         </Link>
       </nav>
     );
@@ -156,10 +152,7 @@ function Drawer({ open, onClose }: { open: boolean; onClose: () => void }) {
                   </Link>
                 </motion.div>
               ))}
-              {[
-                { href: "/reviews", label: t.reviews.nav, id: "reviews" },
-                { href: "/admin/reviews", label: t.reviews.manageNav, id: "admin-reviews" },
-              ].map((n, i) => (
+              {[{ href: "/reviews", label: t.reviews.nav, id: "reviews" }].map((n, i) => (
                 <motion.div key={n.id} initial={{ opacity: 0, x: dir === "rtl" ? -16 : 16 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: 0.04 * (nav.length + i) + 0.08 }}>
                   <Link href={n.href} onClick={onClose} data-testid={`link-mobile-${n.id}`} aria-current={isActive(n.href) ? "page" : undefined}
                     className={`flex items-center justify-between rounded-2xl px-4 py-3.5 text-lg font-semibold transition ${isActive(n.href) ? "bg-primary text-[hsl(var(--primary-foreground))]" : "text-[hsl(var(--wine))] hover:bg-secondary"}`}>
@@ -303,10 +296,50 @@ function Footer() {
 export function Layout({ children }: { children: ReactNode }) {
   const { t } = useI18n();
   const [location] = useLocation();
+  const search = useSearch();
+  const routeKey = `${location}?${search}`;
+  const previousRoute = useRef(routeKey);
+  const [sparkleRoute, setSparkleRoute] = useState<string | null>(null);
+
   useEffect(() => { window.scrollTo(0, 0); }, [location]);
+  useEffect(() => {
+    if (previousRoute.current === routeKey) return;
+    previousRoute.current = routeKey;
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      setSparkleRoute(null);
+      return;
+    }
+    setSparkleRoute(routeKey);
+    const timeout = window.setTimeout(() => setSparkleRoute(null), 760);
+    return () => window.clearTimeout(timeout);
+  }, [routeKey]);
+
   return (
     <div className="flex min-h-[100dvh] flex-col overflow-x-clip">
       <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:start-4 focus:top-4 focus:z-50 focus:rounded-full focus:bg-primary focus:px-4 focus:py-2">{t.header.skip}</a>
+      {sparkleRoute && (
+        <div key={sparkleRoute} aria-hidden="true" className="route-transition-sparkles pointer-events-none fixed inset-0 z-[60] overflow-hidden">
+          {[
+            { left: "8%", top: "24%", size: 15, delay: 0, color: "#f3a7bf" },
+            { left: "86%", top: "18%", size: 12, delay: 70, color: "#ffd8e4" },
+            { left: "92%", top: "44%", size: 17, delay: 130, color: "#e889a8" },
+            { left: "6%", top: "58%", size: 11, delay: 190, color: "#f7bfd0" },
+            { left: "83%", top: "76%", size: 14, delay: 250, color: "#f3a7bf" },
+            { left: "21%", top: "84%", size: 10, delay: 110, color: "#ffd8e4" },
+          ].map((star, index) => (
+            <svg key={index} className="route-transition-star absolute" style={{
+              left: star.left,
+              top: star.top,
+              width: `${star.size}px`,
+              height: `${star.size}px`,
+              color: star.color,
+              animationDelay: `${star.delay}ms`,
+            }} viewBox="0 0 24 24" fill="currentColor">
+              <path d="M12 1.8 14.7 9.3 22.2 12 14.7 14.7 12 22.2 9.3 14.7 1.8 12 9.3 9.3Z" />
+            </svg>
+          ))}
+        </div>
+      )}
       <Header />
       <main id="main" className="flex-1">
         <motion.div key={location} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.4, ease: [0.2, 0.7, 0.2, 1] }}>

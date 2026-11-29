@@ -21,8 +21,7 @@ export default function AccountPage() {
           <h1 className="mt-2 text-3xl text-[hsl(var(--wine))] sm:text-4xl">{t.auth.guestTitle}</h1>
           <p className="mx-auto mt-3 max-w-lg text-sm text-muted-foreground">{t.auth.guestBody}</p>
           <div className="mt-6 flex flex-wrap justify-center gap-3">
-            <Link href="/sign-in" className="btn-outline rounded-full px-6 py-3 text-sm font-bold" data-testid="link-account-login">{t.auth.login}</Link>
-            <Link href="/sign-up" className="btn-rose rounded-full px-6 py-3 text-sm font-bold" data-testid="link-account-register">{t.auth.register}</Link>
+            <Link href="/sign-in?next=%2Fadmin%2Freviews" className="btn-outline rounded-full px-6 py-3 text-sm font-bold" data-testid="link-account-login">{t.auth.adminLogin}</Link>
           </div>
         </section>
       </div>
