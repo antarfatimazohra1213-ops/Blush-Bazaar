@@ -30,7 +30,7 @@ export function Wordmark({ className = "text-[1.7rem]", showLogoImage = false }:
         ? <img src="/images/celestia-logo.png" alt="" className="h-[1.3em] w-[1.3em] shrink-0 object-contain" />
         : <Mark className="h-[1.3em] w-[1.3em] shrink-0" />}
       <span className="font-[Fraunces,serif] italic tracking-[-0.02em] text-[hsl(var(--wine))]">
-        Celest<span className="relative">i<Sparkle className="absolute -top-[0.28em] left-1/2 h-[0.32em] w-[0.32em] -translate-x-1/2 text-[hsl(var(--primary))]" /></span>a
+        Celest<span className="relative">i<Sparkle className="absolute -top-[0.28em] left-1/2 h-[0.32em] w-[0.32em] -translate-x-1/2 text-[hsl(var(--primary))]" /></span>a <span className="text-[0.62em] not-italic tracking-normal">Store</span>
       </span>
     </span>
   );
@@ -40,7 +40,7 @@ export function Logo() {
   const { t } = useI18n();
   return (
     <Link href="/" className="group flex items-center rounded-full" aria-label={t.header.home} data-testid="link-logo">
-      <span className="transition-transform duration-500 group-hover:-translate-y-0.5"><Wordmark showLogoImage /></span>
+      <span className="transition-transform duration-500 group-hover:-translate-y-0.5"><Wordmark className="text-[1.4rem] sm:text-[1.7rem]" showLogoImage /></span>
     </Link>
   );
 }

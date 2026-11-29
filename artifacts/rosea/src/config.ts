@@ -4,7 +4,7 @@
  * Leave null to show a localized "Link coming soon" button instead.
  */
 export const STORE = {
-  name: "Celestia",
+  name: "Celestia Store",
   whatsappNumber: "213652069902",
   whatsappDisplay: "0652 06 99 02",
   currency: "DZD",
