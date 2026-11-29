@@ -39,7 +39,21 @@ export function customerWalletOwnerFilter(res: Response, column: AnyPgColumn) {
   return eq(column, userIdForResponse(res));
 }
 
-export function createWalletRouter(adminGuard: typeof requireStoreAdmin = requireStoreAdmin): IRouter {
+type PaymentMethodSettingsInput = {
+  method: "baridimob" | "ccp" | "binance";
+  enabled: boolean;
+  instructions: string;
+  complianceConfirmed: boolean;
+};
+
+type WalletRouterDependencies = {
+  savePaymentMethodSettings?: (req: Request, settings: PaymentMethodSettingsInput) => Promise<unknown>;
+};
+
+export function createWalletRouter(
+  adminGuard: typeof requireStoreAdmin = requireStoreAdmin,
+  dependencies: WalletRouterDependencies = {},
+): IRouter {
 const router: IRouter = Router();
 const PROOF_LIMIT_BYTES = 2 * 1024 * 1024;
 const METHOD_NAMES = ["baridimob", "ccp", "binance"] as const;
@@ -48,6 +62,39 @@ const referenceSchema = z.string().trim().min(2).max(120);
 const amountSchema = z.string().regex(/^[1-9]\d{0,13}$/).refine(
   (value) => BigInt(value) <= MAX_WALLET_AMOUNT_DZD,
 );
+const savePaymentMethodSettings = dependencies.savePaymentMethodSettings ?? (async (
+  req: Request,
+  settings: PaymentMethodSettingsInput,
+) => {
+  const actor = getAuth(req).userId ?? "";
+  const now = new Date();
+  const [saved] = await db.insert(walletPaymentMethodSettings).values({
+    method: settings.method,
+    enabled: settings.enabled,
+    instructions: settings.instructions,
+    complianceConfirmedAt: settings.enabled ? now : null,
+    complianceConfirmedBy: settings.enabled ? actor : null,
+    updatedBy: actor,
+    updatedAt: now,
+  }).onConflictDoUpdate({
+    target: walletPaymentMethodSettings.method,
+    set: {
+      enabled: settings.enabled,
+      instructions: settings.instructions,
+      complianceConfirmedAt: settings.enabled ? now : null,
+      complianceConfirmedBy: settings.enabled ? actor : null,
+      updatedBy: actor,
+      updatedAt: now,
+    },
+  }).returning({
+    method: walletPaymentMethodSettings.method,
+    enabled: walletPaymentMethodSettings.enabled,
+    instructions: walletPaymentMethodSettings.instructions,
+    complianceConfirmedAt: walletPaymentMethodSettings.complianceConfirmedAt,
+    updatedAt: walletPaymentMethodSettings.updatedAt,
+  });
+  return saved;
+});
 
 const newTopUpSchema = z.object({
   amountDzd: amountSchema,
@@ -530,32 +577,11 @@ router.put("/admin/wallet/payment-methods/:method", async (req, res): Promise<vo
     return;
   }
   try {
-    const actor = getAuth(req).userId ?? "";
-    const now = new Date();
-    const [saved] = await db.insert(walletPaymentMethodSettings).values({
+    const saved = await savePaymentMethodSettings(req, {
       method: parsedMethod.data,
       enabled: parsed.data.enabled,
       instructions: parsed.data.instructions,
-      complianceConfirmedAt: parsed.data.enabled ? now : null,
-      complianceConfirmedBy: parsed.data.enabled ? actor : null,
-      updatedBy: actor,
-      updatedAt: now,
-    }).onConflictDoUpdate({
-      target: walletPaymentMethodSettings.method,
-      set: {
-        enabled: parsed.data.enabled,
-        instructions: parsed.data.instructions,
-        complianceConfirmedAt: parsed.data.enabled ? now : null,
-        complianceConfirmedBy: parsed.data.enabled ? actor : null,
-        updatedBy: actor,
-        updatedAt: now,
-      },
-    }).returning({
-      method: walletPaymentMethodSettings.method,
-      enabled: walletPaymentMethodSettings.enabled,
-      instructions: walletPaymentMethodSettings.instructions,
-      complianceConfirmedAt: walletPaymentMethodSettings.complianceConfirmedAt,
-      updatedAt: walletPaymentMethodSettings.updatedAt,
+      complianceConfirmed: parsed.data.complianceConfirmed,
     });
     res.json(saved);
   } catch {
