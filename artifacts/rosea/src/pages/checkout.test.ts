@@ -349,6 +349,52 @@ test("changing quantity clears stale checkout feedback and prepares the latest t
   assert.match(preparedMessage, /Total: 750 DZD/);
 });
 
+test("changing checkout language clears the prepared request and prepares it in the new language", () => {
+  let currentLang: Lang = "en";
+  let currentDictionary = en;
+  let preparedMessage: string | null = submitCheckout(
+    account,
+    lines,
+    checkoutAcct(),
+    totals,
+    currentDictionary,
+    currentLang,
+    () => {},
+  ).message ?? null;
+  let copyState: "idle" | "ok" | "err" = "ok";
+  const oldSignature = checkoutCartSignature(lines, currentLang);
+  assert.ok(preparedMessage?.includes(en.checkout.msg.hello));
+
+  currentLang = "ar";
+  currentDictionary = ar;
+  const nextSignature = checkoutCartSignature(lines, currentLang);
+  assert.notEqual(oldSignature, nextSignature);
+  assert.equal(invalidateCheckoutForCartChange(oldSignature, nextSignature, () => {
+    preparedMessage = null;
+    copyState = "idle";
+  }), true);
+  assert.equal(preparedMessage, null);
+  assert.equal(copyState, "idle");
+
+  const openedUrls: string[] = [];
+  const result = submitCheckout(
+    account,
+    lines,
+    checkoutAcct(),
+    totals,
+    currentDictionary,
+    currentLang,
+    (url) => openedUrls.push(url),
+  );
+  preparedMessage = result.message ?? null;
+
+  assert.deepEqual(result.errors, {});
+  assert.ok(preparedMessage?.includes(ar.checkout.msg.hello));
+  assert.ok(preparedMessage?.includes(ar.checkout.msg.customer));
+  assert.doesNotMatch(preparedMessage ?? "", /Hello Celestia/);
+  assert.equal(new URL(openedUrls[0]!).searchParams.get("text"), preparedMessage);
+});
+
 test("changing package clears stale checkout feedback and prepares the selected package", () => {
   const nextPackage = game.packages[1];
   assert.ok(nextPackage, "Genshin Impact must have a second package");
