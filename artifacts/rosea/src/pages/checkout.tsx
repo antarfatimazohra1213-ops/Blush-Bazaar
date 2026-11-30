@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Link } from "wouter";
 import { Copy, RotateCcw, ShieldCheck } from "lucide-react";
 import { SiWhatsapp } from "react-icons/si";
@@ -31,6 +31,23 @@ export function createCheckoutEditHandler<T>(
     update(value);
     invalidate();
   };
+}
+
+export function checkoutCartSignature(lines: ResolvedLine[], lang: Lang): string {
+  return JSON.stringify([
+    lang,
+    lines.map((line) => [line.key, line.pkg.id, line.qty, line.unit, line.lineTotal]),
+  ]);
+}
+
+export function invalidateCheckoutForCartChange(
+  previousSignature: string,
+  nextSignature: string,
+  invalidate: () => void,
+): boolean {
+  if (previousSignature === nextSignature) return false;
+  invalidate();
+  return true;
 }
 
 const inputCls = "mt-1.5 h-12 w-full rounded-2xl border bg-card px-4 text-base outline-none transition focus:border-[hsl(var(--rose))] md:text-sm";
@@ -118,12 +135,15 @@ export default function Checkout() {
   const [copy, setCopy] = useState<"idle" | "ok" | "err">("idle");
 
   // Invalidate a prepared message whenever the cart or language changes (inputs handled in setters).
-  const sig = useMemo(() => `${lang}|` + lines.map((l) => `${l.key}:${l.qty}:${l.unit}`).join("|"), [lines, lang]);
+  const sig = checkoutCartSignature(lines, lang);
   const firstSig = useRef(sig);
   useEffect(() => {
-    if (sig === firstSig.current) return;
+    const changed = invalidateCheckoutForCartChange(firstSig.current, sig, () => {
+      setMessage(null);
+      setCopy("idle");
+    });
+    if (!changed) return;
     firstSig.current = sig;
-    setMessage(null); setCopy("idle");
     setTouched({});
     // Re-localize visible errors without wiping user input.
     setErrors((prev) => (Object.values(prev).some(Boolean) ? validate(f, lines, acct, t, lang) : prev));

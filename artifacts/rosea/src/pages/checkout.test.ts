@@ -6,7 +6,13 @@ import { normalizeDzPhone } from "@/lib/format";
 import { isPlayerIdValid } from "@/lib/player-id-validation";
 import type { Lang } from "@/lib/i18n";
 import type { ResolvedLine } from "@/lib/cart";
-import { buildMessage, createCheckoutEditHandler, submitCheckout } from "./checkout";
+import {
+  buildMessage,
+  checkoutCartSignature,
+  createCheckoutEditHandler,
+  invalidateCheckoutForCartChange,
+  submitCheckout,
+} from "./checkout";
 
 const game = GAMES.find((candidate) => candidate.slug === "genshin-impact");
 assert.ok(game, "Genshin Impact must exist in the catalog");
@@ -207,4 +213,98 @@ test("editing game-account details clears the prepared request and rebuilds it w
     preparedMessage = buildMessage(accountLines, customer, acct, accountTotals, en, "en");
     assert.ok(preparedMessage.includes(expected), `${field} edit appears in the next request`);
   }
+});
+
+test("changing quantity clears stale checkout feedback and prepares the latest totals", () => {
+  const pricedLine: ResolvedLine = {
+    ...lines[0]!,
+    qty: 1,
+    unit: 250,
+    lineTotal: 250,
+  };
+  const updatedLine = { ...pricedLine, qty: 3, lineTotal: 750 };
+  const oldSignature = checkoutCartSignature([pricedLine], "en");
+  const updatedSignature = checkoutCartSignature([updatedLine], "en");
+  let preparedMessage: string | null = buildMessage(
+    [pricedLine],
+    account,
+    checkoutAcct(),
+    { known: 250, unpriced: 0, total: 250 },
+    en,
+    "en",
+  );
+  let copyState: "idle" | "ok" = "ok";
+
+  const changed = invalidateCheckoutForCartChange(oldSignature, updatedSignature, () => {
+    preparedMessage = null;
+    copyState = "idle";
+  });
+
+  assert.equal(changed, true);
+  assert.equal(preparedMessage, null);
+  assert.equal(copyState, "idle");
+
+  preparedMessage = buildMessage(
+    [updatedLine],
+    account,
+    checkoutAcct(),
+    { known: 750, unpriced: 0, total: 750 },
+    en,
+    "en",
+  );
+  assert.match(preparedMessage, /Genesis Crystals/);
+  assert.match(preparedMessage, /Qty: 3/);
+  assert.match(preparedMessage, /Line: 750 DZD/);
+  assert.match(preparedMessage, /Total: 750 DZD/);
+});
+
+test("changing package clears stale checkout feedback and prepares the selected package", () => {
+  const nextPackage = game.packages[1];
+  assert.ok(nextPackage, "Genshin Impact must have a second package");
+  const nextLine: ResolvedLine = {
+    key: `${game.slug}::${nextPackage.id}`,
+    game,
+    pkg: nextPackage,
+    qty: 2,
+    unit: 400,
+    lineTotal: 800,
+  };
+  const previousLine: ResolvedLine = {
+    ...lines[0]!,
+    unit: 250,
+    lineTotal: 250,
+  };
+  const oldSignature = checkoutCartSignature([previousLine], "en");
+  const nextSignature = checkoutCartSignature([nextLine], "en");
+  let preparedMessage: string | null = buildMessage(
+    [previousLine],
+    account,
+    { [previousLine.key]: { id: "712345678", server: "Europe", platform: "" } },
+    { known: 250, unpriced: 0, total: 250 },
+    en,
+    "en",
+  );
+  let copyState: "idle" | "err" = "err";
+
+  assert.notEqual(oldSignature, nextSignature);
+  assert.equal(invalidateCheckoutForCartChange(oldSignature, nextSignature, () => {
+    preparedMessage = null;
+    copyState = "idle";
+  }), true);
+  assert.equal(preparedMessage, null);
+  assert.equal(copyState, "idle");
+
+  preparedMessage = buildMessage(
+    [nextLine],
+    account,
+    { [nextLine.key]: { id: "712345678", server: "Europe", platform: "" } },
+    { known: 800, unpriced: 0, total: 800 },
+    en,
+    "en",
+  );
+  assert.match(preparedMessage, /Genesis Crystals/);
+  assert.match(preparedMessage, /1\. Genshin Impact — 330 Genesis Crystals/);
+  assert.match(preparedMessage, /Qty: 2/);
+  assert.match(preparedMessage, /Line: 800 DZD/);
+  assert.match(preparedMessage, /Total: 800 DZD/);
 });
