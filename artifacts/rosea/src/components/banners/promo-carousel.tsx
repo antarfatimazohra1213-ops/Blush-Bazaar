@@ -1,44 +1,21 @@
 import { useCallback, useEffect, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from "react";
 import { Link } from "wouter";
-import { AnimatePresence, motion, useIsPresent, useReducedMotion } from "framer-motion";
-import { ChevronLeft, ChevronRight, Pause, Play } from "lucide-react";
+import { motion, useReducedMotion } from "framer-motion";
 import { getGetPromotionalBannersQueryKey, useGetPromotionalBanners, type PromotionalBanner } from "@workspace/api-client-react";
 import { useI18n } from "@/lib/i18n";
 import { BANNER_TEXT, bannerAssetUrl, bannerTarget } from "./banner-utils";
 
 const INTERVAL = 4500;
+const STEP = 70; // % of slide width between neighbours; side slides sit behind the center
+const mod = (a: number, n: number) => ((a % n) + n) % n;
 
-function SlideLink({ banner, children, suppress }: { banner: PromotionalBanner; children: ReactNode; suppress: () => boolean }) {
+function SlideLink({ banner, children, suppress, active }: { banner: PromotionalBanner; children: ReactNode; suppress: () => boolean; active: boolean }) {
   const target = bannerTarget(banner.destination);
   const onClickCapture = (e: React.MouseEvent) => { if (suppress()) { e.preventDefault(); e.stopPropagation(); } };
   const cls = "promo-slide-link block h-full w-full";
-  if (target?.kind === "internal") return <Link href={target.href} className={cls} onClickCapture={onClickCapture} draggable={false} data-testid={`link-banner-${banner.id}`}>{children}</Link>;
-  if (target?.kind === "external") return <a href={target.href} target="_blank" rel="noopener noreferrer" className={cls} onClickCapture={onClickCapture} draggable={false} data-testid={`link-banner-${banner.id}`}>{children}</a>;
-  return <div className="h-full w-full">{children}</div>;
-}
-
-function Slide({ banner, dirSign, reduced, suppress }: { banner: PromotionalBanner; dirSign: number; reduced: boolean; suppress: () => boolean }) {
-  const { lang } = useI18n();
-  const present = useIsPresent();
-  const title = lang === "ar" ? banner.titleAr : banner.titleEn;
-  const src = bannerAssetUrl(banner.imageUrl);
-  const offset = reduced ? 0 : 36 * dirSign;
-  return (
-    <motion.div
-      className="promo-slide absolute inset-0"
-      initial={{ opacity: 0, x: offset }}
-      animate={{ opacity: 1, x: 0 }}
-      exit={{ opacity: 0, x: -offset }}
-      transition={{ duration: reduced ? 0 : 0.6, ease: [0.2, 0.7, 0.2, 1] }}
-      inert={!present}
-      aria-hidden={!present}
-    >
-      <SlideLink banner={banner} suppress={suppress}>
-        <img src={src} alt={title} width={banner.width} height={banner.height}
-          className="h-full w-full object-contain" draggable={false} fetchPriority="high" />
-      </SlideLink>
-    </motion.div>
-  );
+  if (!active || !target) return <div className="h-full w-full">{children}</div>;
+  if (target.kind === "internal") return <Link href={target.href} className={cls} onClickCapture={onClickCapture} draggable={false} data-testid={`link-banner-${banner.id}`}>{children}</Link>;
+  return <a href={target.href} target="_blank" rel="noopener noreferrer" className={cls} onClickCapture={onClickCapture} draggable={false} data-testid={`link-banner-${banner.id}`}>{children}</a>;
 }
 
 export function PromoCarousel() {
@@ -51,22 +28,13 @@ export function PromoCarousel() {
   const banners = (query.data ?? []).filter((b) => b.active);
   const n = banners.length;
 
-  const [index, setIndex] = useState(0);
-  const [step, setStep] = useState(1);
+  // pos is an unbounded virtual position; slides are keyed by absolute position so wrap never rewinds the track.
+  const [pos, setPos] = useState(0);
+  const index = n ? mod(pos, n) : 0;
   const [userPaused, setUserPaused] = useState(false);
   const [hover, setHover] = useState(false);
   const [focusWithin, setFocusWithin] = useState(false);
   const [docHidden, setDocHidden] = useState(() => typeof document !== "undefined" && document.hidden);
-  const nextImage = banners[(index + 1) % n]?.imageUrl;
-  const preloaded = useRef<HTMLImageElement | null>(null);
-
-  useEffect(() => {
-    if (!nextImage) return;
-    const image = new Image();
-    image.src = bannerAssetUrl(nextImage);
-    preloaded.current = image;
-    return () => { preloaded.current = null; };
-  }, [nextImage]);
 
   useEffect(() => {
     const onVis = () => setDocHidden(document.hidden);
@@ -74,23 +42,21 @@ export function PromoCarousel() {
     return () => document.removeEventListener("visibilitychange", onVis);
   }, []);
 
-  useEffect(() => { if (n && index >= n) setIndex(0); }, [n, index]);
-
-  const go = useCallback((delta: number) => {
-    if (n < 2) return;
-    setStep(delta >= 0 ? 1 : -1);
-    setIndex((i) => (i + delta + n) % n);
-  }, [n]);
-  const goTo = (i: number) => { setStep(i >= index ? 1 : -1); setIndex(i); };
+  const go = useCallback((delta: number) => { if (n >= 2) setPos((p) => p + delta); }, [n]);
+  const goTo = (i: number) => {
+    if (!n) return;
+    let d = mod(i - index, n);
+    if (d > n / 2) d -= n;
+    setPos((p) => p + d);
+  };
 
   const autoplay = n > 1 && !reduced && !userPaused && !hover && !focusWithin && !docHidden;
   useEffect(() => {
     if (!autoplay) return;
     const id = window.setTimeout(() => go(1), INTERVAL);
     return () => window.clearTimeout(id);
-  }, [autoplay, index, go]);
+  }, [autoplay, pos, go]);
 
-  // Native pointer swipe, horizontal only; vertical scroll left to the browser via touch-action: pan-y.
   const start = useRef<{ x: number; y: number; id: number } | null>(null);
   const swiped = useRef(false);
   const rtl = dir === "rtl";
@@ -106,8 +72,7 @@ export function PromoCarousel() {
     if (Math.abs(dx) > 42 && Math.abs(dx) > Math.abs(dy) * 1.3) {
       swiped.current = true;
       window.setTimeout(() => { swiped.current = false; }, 400);
-      const forward = rtl ? dx > 0 : dx < 0;
-      go(forward ? 1 : -1);
+      go((rtl ? dx > 0 : dx < 0) ? 1 : -1);
     }
   };
   const suppress = () => swiped.current;
@@ -120,16 +85,15 @@ export function PromoCarousel() {
   };
 
   if (query.isLoading) {
-    return (
-      <section className="w-full min-w-0" aria-hidden="true">
-        <div className="promo-stage promo-skeleton" />
-      </section>
-    );
+    return <section className="promo-carousel w-full min-w-0" aria-hidden="true"><div className="promo-stage promo-skeleton" /></section>;
   }
   if (query.isError || n === 0) return null;
 
-  const current = banners[Math.min(index, n - 1)];
-  const dirSign = (rtl ? -1 : 1) * step;
+  // Keep every possible dot destination mounted before it moves into the centre.
+  // Otherwise a jump across three or more banners would mount at its final position and snap.
+  const radius = Math.max(2, Math.ceil(n / 2));
+  const range = n > 1 ? Array.from({ length: radius * 2 + 1 }, (_, i) => i - radius) : [0];
+  const sign = rtl ? -1 : 1;
 
   return (
     <section
@@ -140,50 +104,49 @@ export function PromoCarousel() {
       data-testid="section-promo-carousel"
       onFocus={() => setFocusWithin(true)}
       onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setFocusWithin(false); }}
+      onKeyDown={onKeyDown}
     >
       <div
-        className="promo-stage group"
+        className="promo-stage"
+        dir="ltr"
         onMouseEnter={() => setHover(true)}
         onMouseLeave={() => setHover(false)}
-        onKeyDown={onKeyDown}
+        onPointerDown={onPointerDown}
+        onPointerUp={onPointerUp}
+        onPointerCancel={() => { start.current = null; }}
+        aria-live={autoplay ? "off" : "polite"}
       >
-        <div
-          className="promo-viewport"
-          onPointerDown={onPointerDown}
-          onPointerUp={onPointerUp}
-          onPointerCancel={() => { start.current = null; }}
-          aria-live={autoplay ? "off" : "polite"}
-        >
-          <div role="group" aria-roledescription="slide" aria-label={tx.slide(index + 1, n)} className="absolute inset-0">
-            <AnimatePresence initial={false} custom={dirSign}>
-              <Slide key={current.id} banner={current} dirSign={dirSign} reduced={reduced} suppress={suppress} />
-            </AnimatePresence>
-          </div>
-        </div>
-
-        {n > 1 && (
-          <>
-            <button type="button" onClick={() => go(-1)} aria-label={tx.prev} className="promo-arrow start-3" data-testid="button-banner-prev">
-              <ChevronLeft className="h-5 w-5 rtl:-scale-x-100" />
-            </button>
-            <button type="button" onClick={() => go(1)} aria-label={tx.next} className="promo-arrow end-3" data-testid="button-banner-next">
-              <ChevronRight className="h-5 w-5 rtl:-scale-x-100" />
-            </button>
-          </>
-        )}
+        {range.map((off) => {
+          const k = pos + off;
+          const b = banners[mod(k, n)];
+          const active = off === 0;
+          const far = Math.abs(off) > 1;
+          return (
+            <motion.div
+              key={k}
+              className={active ? "promo-slide" : "promo-slide promo-slide--side"}
+              style={{ zIndex: 3 - Math.abs(off) }}
+              initial={false}
+              animate={{ x: `${sign * off * STEP}%`, scale: active ? 1 : 0.86, opacity: far ? 0 : 1 }}
+              transition={{ duration: reduced ? 0 : 0.6, ease: [0.2, 0.7, 0.2, 1] }}
+              role="group"
+              aria-roledescription="slide"
+              aria-label={tx.slide(mod(k, n) + 1, n)}
+              aria-hidden={!active}
+              inert={!active}
+            >
+              <SlideLink banner={b} suppress={suppress} active={active}>
+                <img src={bannerAssetUrl(b.imageUrl)} alt={lang === "ar" ? b.titleAr : b.titleEn}
+                  width={b.width} height={b.height} draggable={false} fetchPriority={active ? "high" : "low"} />
+              </SlideLink>
+            </motion.div>
+          );
+        })}
       </div>
 
       {n > 1 && (
-        <div className="mt-3 flex items-center justify-center gap-3">
-          {!reduced && (
-            <button type="button" onClick={() => setUserPaused((p) => !p)} aria-pressed={userPaused}
-              aria-label={userPaused ? tx.play : tx.pause}
-              className="grid h-8 w-8 place-items-center rounded-full border border-border bg-card text-[hsl(var(--wine))] transition hover:bg-secondary"
-              data-testid="button-banner-playpause">
-              {userPaused ? <Play className="h-3.5 w-3.5" /> : <Pause className="h-3.5 w-3.5" />}
-            </button>
-          )}
-          <div className="flex items-center gap-1">
+        <>
+          <div className="promo-dots">
             {banners.map((b, i) => (
               <button key={b.id} type="button" onClick={() => goTo(i)} aria-label={tx.goTo(i + 1)} aria-current={i === index ? "true" : undefined}
                 className="promo-dot-hit" data-testid={`button-banner-dot-${i}`}>
@@ -191,7 +154,14 @@ export function PromoCarousel() {
               </button>
             ))}
           </div>
-        </div>
+          {!reduced && (
+            <button type="button" onClick={() => setUserPaused((p) => !p)} aria-pressed={userPaused}
+              className="sr-only rounded-full border border-border bg-card px-3 py-1 text-xs font-bold text-[hsl(var(--wine))] focus:not-sr-only focus:mx-auto focus:mt-1 focus:block"
+              data-testid="button-banner-playpause">
+              {userPaused ? tx.play : tx.pause}
+            </button>
+          )}
+        </>
       )}
     </section>
   );
