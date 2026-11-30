@@ -261,9 +261,13 @@ test("a slower earlier copy result cannot replace feedback from the latest attem
 
 test("an earlier success timer cannot clear feedback from a newer copy attempt", async () => {
   const feedback: Array<"idle" | "ok" | "err"> = [];
+  let currentCopy: "idle" | "ok" | "err" = "idle";
   const scheduledResets: Array<() => void> = [];
   const controller = createCheckoutCopyFeedback(
-    (result) => feedback.push(result),
+    (result) => {
+      feedback.push(result);
+      currentCopy = result;
+    },
     (callback) => { scheduledResets.push(callback); },
   );
   const pendingWrites: Array<{ resolve: () => void; reject: () => void }> = [];
@@ -280,6 +284,8 @@ test("an earlier success timer cannot clear feedback from a newer copy attempt",
 
   scheduledResets[0]!();
   assert.deepEqual(feedback, ["ok", "err"]);
+  assert.equal(currentCopy, "err");
+  assert.equal(currentCopy === "err" ? en.checkout.copyFail : "", en.checkout.copyFail);
 });
 
 test("editing customer details clears the prepared request and rebuilds it with current values", () => {
