@@ -43,7 +43,7 @@ export const en = {
     title: "Your favorite games, a little closer to you.",
     body: "Discover a dreamy world of gaming top-ups, carefully selected for your favorite adventures. A little magic, a little sparkle, and more moments in the games you love.",
     shop: "Shop now", browse: "Browse games",
-    chip1: "Confirmed on WhatsApp", chip2: "No passwords, ever",
+    chip1: "Confirmed on WhatsApp", chip2: "No passwords,",
   },
   home: {
     featuredTitle: "Featured games", featuredSub: "Worlds we love, ready for your next top-up request.",
