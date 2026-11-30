@@ -13,6 +13,28 @@ import { FaqList } from "@/components/shop/faq-list";
 import { SocialCards } from "@/components/shop/social";
 
 const CAT_IMG: Record<string, string> = { moba: "mlbb.jpg", rpg: "genshin.jpg", "battle-royale": "pubg.jpg", romance: "lads.jpg", sandbox: "roblox.jpg" };
+const HERO_BACKGROUND_STARS = [
+  { x: 54, y: 82, scale: 0.45, opacity: 0.34, twinkle: false, delay: 0, duration: 5.8 },
+  { x: 148, y: 74, scale: 0.62, opacity: 0.38, twinkle: true, delay: 0, duration: 5.4 },
+  { x: 233, y: 107, scale: 0.36, opacity: 0.3, twinkle: false, delay: 0, duration: 5.8 },
+  { x: 355, y: 65, scale: 0.48, opacity: 0.34, twinkle: true, delay: 1.3, duration: 6.4 },
+  { x: 486, y: 108, scale: 0.55, opacity: 0.36, twinkle: false, delay: 0, duration: 5.8 },
+  { x: 112, y: 180, scale: 0.34, opacity: 0.32, twinkle: true, delay: 2.1, duration: 5.8 },
+  { x: 207, y: 200, scale: 0.43, opacity: 0.34, twinkle: false, delay: 0, duration: 5.8 },
+  { x: 305, y: 164, scale: 0.35, opacity: 0.3, twinkle: true, delay: 0.6, duration: 7 },
+  { x: 415, y: 198, scale: 0.52, opacity: 0.36, twinkle: false, delay: 0, duration: 5.8 },
+  { x: 525, y: 235, scale: 0.36, opacity: 0.32, twinkle: true, delay: 3.4, duration: 6.2 },
+  { x: 67, y: 303, scale: 0.5, opacity: 0.35, twinkle: false, delay: 0, duration: 5.8 },
+  { x: 160, y: 332, scale: 0.37, opacity: 0.31, twinkle: true, delay: 1.8, duration: 5.5 },
+  { x: 278, y: 292, scale: 0.44, opacity: 0.34, twinkle: false, delay: 0, duration: 5.8 },
+  { x: 365, y: 350, scale: 0.52, opacity: 0.36, twinkle: true, delay: 2.8, duration: 7.2 },
+  { x: 466, y: 322, scale: 0.36, opacity: 0.31, twinkle: false, delay: 0, duration: 5.8 },
+  { x: 552, y: 401, scale: 0.46, opacity: 0.34, twinkle: true, delay: 0.9, duration: 6.3 },
+  { x: 108, y: 475, scale: 0.32, opacity: 0.3, twinkle: false, delay: 0, duration: 5.8 },
+  { x: 224, y: 510, scale: 0.42, opacity: 0.34, twinkle: true, delay: 4.1, duration: 5.7 },
+  { x: 342, y: 466, scale: 0.34, opacity: 0.31, twinkle: false, delay: 0, duration: 5.8 },
+  { x: 450, y: 520, scale: 0.48, opacity: 0.35, twinkle: true, delay: 2.5, duration: 6.8 },
+] as const;
 
 function ViewAll({ href, label, id }: { href: string; label: string; id: string }) {
   return (
@@ -31,16 +53,24 @@ function Hero() {
   ];
   return (
     <section className="hero-wash relative overflow-hidden">
-      {/* original decoration: crescent orbit + sparkles */}
-      <svg aria-hidden="true" viewBox="0 0 600 600" className="pointer-events-none absolute -end-40 -top-32 h-[560px] w-[560px] text-[hsl(346_70%_86%)]">
-        <circle cx="300" cy="300" r="230" fill="none" stroke="currentColor" strokeWidth="26" />
-        <circle cx="300" cy="300" r="150" fill="none" stroke="currentColor" strokeWidth="10" strokeDasharray="2 22" strokeLinecap="round" />
+      <svg aria-hidden="true" viewBox="0 0 600 600" className="pointer-events-none absolute -end-40 -top-32 z-0 h-[560px] w-[560px] text-[hsl(346_70%_86%)]">
+        {HERO_BACKGROUND_STARS.map((star) => (
+          <path
+            key={`${star.x}-${star.y}`}
+            d="M0-8 1.9-1.9 8 0 1.9 1.9 0 8-1.9 1.9-8 0-1.9-1.9Z"
+            transform={`translate(${star.x} ${star.y}) scale(${star.scale})`}
+            className={star.twinkle ? "home-background-star home-background-star--twinkle" : "home-background-star"}
+            style={star.twinkle
+              ? { animationDelay: `${star.delay}s`, animationDuration: `${star.duration}s` }
+              : { opacity: star.opacity }}
+          />
+        ))}
       </svg>
       <Sparkle className="twinkle absolute start-[8%] top-10 h-5 w-5 text-[hsl(var(--primary))]" />
       <Sparkle className="twinkle absolute bottom-16 start-[44%] h-3 w-3 text-[hsl(var(--rose))]" />
       <Sparkle className="twinkle absolute end-[6%] top-[60%] h-6 w-6 text-[hsl(346_70%_82%)]" />
 
-      <div className="relative mx-auto grid max-w-6xl items-center gap-10 px-5 pb-16 pt-10 md:grid-cols-[1.05fr_1fr] md:pb-24 md:pt-16">
+      <div className="relative z-10 mx-auto grid max-w-6xl items-center gap-10 px-5 pb-16 pt-10 md:grid-cols-[1.05fr_1fr] md:pb-24 md:pt-16">
         <div>
           <p className="rise inline-flex items-center gap-1.5 rounded-full bg-card px-3 py-1.5 text-xs font-bold text-[hsl(var(--wine))] shadow-sm">
             <Sparkle className="h-3 w-3 text-[hsl(var(--primary))]" />{t.hero.badge}

@@ -450,6 +450,12 @@ body::after { content:''; position:fixed; inset:0; pointer-events:none; z-index:
 .drift { animation: drift 8s ease-in-out infinite; }
 @keyframes twinkle { 0%,100% { opacity:.35; transform: scale(.85);} 50% { opacity:1; transform: scale(1);} }
 .twinkle { animation: twinkle 4s ease-in-out infinite; }
+.home-background-star { fill: currentColor; }
+.home-background-star--twinkle { animation: home-background-star-twinkle 5.8s ease-in-out infinite; }
+@keyframes home-background-star-twinkle {
+  0%,100% { opacity: .2; }
+  50% { opacity: .62; }
+}
 .loading-sparkle { animation: celestia-loading-sparkle 1.8s ease-in-out infinite; }
 @keyframes celestia-loading-sparkle {
   0%,100% { opacity: .4; transform: scale(.88) rotate(-8deg); }
@@ -469,5 +475,6 @@ body::after { content:''; position:fixed; inset:0; pointer-events:none; z-index:
 @media (prefers-reduced-motion: reduce) {
   *,*::before,*::after { animation-duration:.01ms !important; animation-iteration-count:1 !important; transition-duration:.01ms !important; scroll-behavior:auto !important; }
   .loading-sparkle { animation: none; opacity: .75; }
+  .home-background-star--twinkle { animation: none; opacity: .38; }
   [data-scroll-reveal="pending"] { opacity: 1; translate: 0 0; transition: none; }
 }
