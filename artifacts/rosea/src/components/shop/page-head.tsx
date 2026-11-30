@@ -19,7 +19,7 @@ export function PageHead({ eyebrow, title, children }: { eyebrow: string; title:
 
 export function SectionHead({ title, sub, action }: { title: string; sub?: string; action?: ReactNode }) {
   return (
-    <div className="mb-6 flex flex-wrap items-end justify-between gap-3" data-scroll-reveal="pending">
+    <div className="mb-6 flex flex-wrap items-end justify-between gap-3">
       <div>
         <h2 className="text-3xl md:text-4xl">{title}</h2>
         {sub && <p className="mt-1.5 text-sm text-muted-foreground">{sub}</p>}

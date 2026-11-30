@@ -387,43 +387,6 @@ export function Layout({ children }: { children: ReactNode }) {
     const timeout = window.setTimeout(() => setSparkleRoute(null), 760);
     return () => window.clearTimeout(timeout);
   }, [routeKey]);
-  useEffect(() => {
-    const root = document.getElementById("main");
-    if (!root) return;
-
-    const revealPending = () => {
-      root.querySelectorAll<HTMLElement>('[data-scroll-reveal="pending"]')
-        .forEach((element) => { element.dataset.scrollReveal = "visible"; });
-    };
-    const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    if (reducedMotion || !("IntersectionObserver" in window)) {
-      revealPending();
-      const changes = new MutationObserver(revealPending);
-      changes.observe(root, { childList: true, subtree: true });
-      return () => changes.disconnect();
-    }
-
-    const observer = new IntersectionObserver((entries) => {
-      entries.forEach((entry) => {
-        if (!entry.isIntersecting) return;
-        const element = entry.target as HTMLElement;
-        element.dataset.scrollReveal = "visible";
-        observer.unobserve(element);
-      });
-    }, { threshold: 0.08, rootMargin: "0px 0px -36px 0px" });
-    const observePending = () => {
-      root.querySelectorAll<HTMLElement>('[data-scroll-reveal="pending"]')
-        .forEach((element) => observer.observe(element));
-    };
-    observePending();
-    const changes = new MutationObserver(observePending);
-    changes.observe(root, { childList: true, subtree: true });
-    return () => {
-      changes.disconnect();
-      observer.disconnect();
-    };
-  }, [routeKey]);
-
   return (
     <MotionConfig reducedMotion="user">
     <div className="flex min-h-[100dvh] flex-col overflow-x-clip">

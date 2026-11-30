@@ -7,7 +7,7 @@ import { useI18n } from "@/lib/i18n";
 export function GameCard({ game, badge }: { game: Game; badge?: string }) {
   const { t, l } = useI18n();
   return (
-    <Link href={`/game/${game.slug}`} data-testid={`card-game-${game.slug}`} data-scroll-reveal="pending"
+    <Link href={`/game/${game.slug}`} data-testid={`card-game-${game.slug}`}
       className="game-card-surface soft-card group flex flex-col overflow-hidden rounded-[1.6rem] p-2">
       <div className="relative aspect-[4/5] overflow-hidden rounded-[1.25rem] bg-secondary">
         <img src={img(game.image)} alt="" loading="lazy" className="game-card-image h-full w-full object-cover transition-transform duration-500" />
