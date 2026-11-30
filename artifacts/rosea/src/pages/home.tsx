@@ -11,7 +11,6 @@ import { Sparkle } from "@/components/shop/logo";
 import { ReviewsCarousel } from "@/components/shop/reviews";
 import { FaqList } from "@/components/shop/faq-list";
 import { SocialCards } from "@/components/shop/social";
-import { PromoCarousel } from "@/components/banners/promo-carousel";
 
 const CAT_IMG: Record<string, string> = { moba: "mlbb.jpg", rpg: "genshin.jpg", "battle-royale": "pubg.jpg", romance: "lads.jpg", sandbox: "roblox.jpg" };
 const HERO_BACKGROUND_STARS = [
@@ -131,7 +130,6 @@ export default function Home() {
   return (
     <>
       <Hero />
-      <PromoCarousel />
 
       <section className="mx-auto max-w-6xl px-5 pt-14" aria-labelledby="h-featured">
         <SectionHead title={t.home.featuredTitle} sub={t.home.featuredSub} action={<ViewAll href="/games" label={t.home.viewAll} id="featured" />} />

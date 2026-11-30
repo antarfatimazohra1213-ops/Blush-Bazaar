@@ -5,4 +5,3 @@
 - [Supplier item labels](celestia-supplier-item-labels.md) — Use exact supplier product names, including bonus currencies, and keep prices or uncertain items unconfirmed.
 - [Node runtime for code generation](node-codegen-runtime.md) — Run OpenAPI code generation on Node 24; the Zod generator uses `Map.groupBy`, unavailable in Node 20.
 - [Storefront test execution](rosea-test-execution.md) — Run aliased storefront Node tests from the artifact directory so `tsx` uses its Vite/TypeScript path configuration.
-- [Promotional banner ownership](celestia-promotions.md) — Starter slides use existing catalog art; admin-deleted or hidden promotions must not reappear after a restart.
