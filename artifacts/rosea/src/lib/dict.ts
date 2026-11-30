@@ -176,7 +176,7 @@ export const en = {
     preparing: "Preparing your request…",
     requestSaved: "Your request is recorded as Pending.",
     readyWhatsApp: "WhatsApp should have opened with the prepared message. Review it and press Send; nothing is sent automatically.",
-    readyFacebook: "Messenger should open with your message ready. Review and send it yourself; if the text is missing, copy it below and paste it into the chat. Nothing is sent automatically.",
+    readyFacebook: "Messenger opens with the order message when supported. Review and send it yourself; if the text is missing, copy it below and paste it into the chat. Nothing is sent automatically.",
     readyInstagram: (copied: boolean): string => copied
       ? "Your Instagram profile opened and the message was copied. Open the chat, paste it, and press Send; nothing is sent automatically."
       : "Your Instagram profile opened. Copy the message below, open the chat, paste it, and press Send.",
@@ -201,7 +201,7 @@ export const en = {
       hello: "Hello Celestia, I would like to request this top-up order:",
       qty: "Quantity", unit: "Unit price", line: "Line total", known: "Known subtotal", unpriced: (n: number) => `Price on request: ${n} package(s)`,
       total: "Total", tbc: "To be confirmed", status: "Status: Pending — awaiting confirmation.",
-      orderId: "Order ID", reference: "Order ID", customerInfo: "Customer Information", name: "Name", nameFallback: "Customer",
+      orderId: "Order ID", reference: "Order ID", uid: "UID", customerInfo: "Customer Information", name: "Name", nameFallback: "Customer",
       contact: "Contact details", phone: "Phone", notes: "Notes",
       outro: "Please confirm my order. Thank you!",
     },
@@ -415,7 +415,7 @@ export const ar: Dict = {
     preparing: "جارٍ تجهيز الطلب…",
     requestSaved: "تم تسجيل طلبك قيد الانتظار.",
     readyWhatsApp: "يفترض أن واتساب فتح الرسالة المجهزة. راجعها واضغط إرسال؛ لم تُرسل تلقائيًا.",
-    readyFacebook: "يفترض أن يفتح ماسنجر والرسالة جاهزة. راجعها وأرسلها بنفسك؛ إذا لم يظهر النص فانسخه من أدناه وألصقه في المحادثة. لم تُرسل تلقائيًا.",
+    readyFacebook: "يفتح ماسنجر مع رسالة الطلب إذا كانت هذه الميزة مدعومة. راجع الرسالة وأرسلها بنفسك؛ إذا لم يظهر النص فانسخه من أدناه وألصقه في المحادثة. لم تُرسل تلقائيًا.",
     readyInstagram: (copied: boolean): string => copied
       ? "تم فتح حسابك على إنستغرام ونسخ الرسالة. افتح المحادثة وألصقها ثم اضغط إرسال؛ لم تُرسل تلقائيًا."
       : "تم فتح حسابك على إنستغرام. انسخ الرسالة أدناه وافتح المحادثة وألصقها ثم اضغط إرسال.",
@@ -440,7 +440,7 @@ export const ar: Dict = {
       hello: "مرحبًا Celestia، أود تقديم طلب الشحن التالي:",
       qty: "الكمية", unit: "سعر الوحدة", line: "مجموع السطر", known: "المجموع المعروف", unpriced: (n: number) => `السعر عند الطلب: ${n} باقة/باقات`,
       total: "المجموع", tbc: "سيُؤكَّد لاحقًا", status: "حالة الطلب: بانتظار التأكيد.",
-      orderId: "رقم الطلب", reference: "رقم الطلب", customerInfo: "بيانات العميل", name: "الاسم", nameFallback: "العميل",
+      orderId: "رقم الطلب", reference: "رقم الطلب", uid: "UID", customerInfo: "بيانات العميل", name: "الاسم", nameFallback: "العميل",
       contact: "بيانات التواصل", phone: "رقم الهاتف", notes: "ملاحظات",
       outro: "يرجى تأكيد طلبي، شكرًا!",
     },

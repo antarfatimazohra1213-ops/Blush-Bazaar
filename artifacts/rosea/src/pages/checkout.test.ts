@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { GAMES } from "@/data/catalog";
 import { ar, en } from "@/lib/dict";
-import { normalizeDzPhone } from "@/lib/format";
+import { amountLabel, normalizeDzPhone } from "@/lib/format";
 import { isPlayerIdValid } from "@/lib/player-id-validation";
 import { buildCustomerOrderInput } from "@/lib/order-request";
 import type { Lang } from "@/lib/i18n";
@@ -151,7 +151,7 @@ test("phone number is optional, but invalid entered phone numbers are rejected",
   );
   assert.deepEqual(noPhone.errors, {});
   assert.doesNotMatch(noPhone.message ?? "", /Phone:/);
-  assert.doesNotMatch(noPhone.message ?? "", /Name:/);
+  assert.match(noPhone.message ?? "", /Name: Customer/);
 
   const invalidPhone = prepareCheckout(
     { phone: "123", note: "" },
@@ -162,6 +162,47 @@ test("phone number is optional, but invalid entered phone numbers are rejected",
     "en",
   );
   assert.equal(invalidPhone.errors.phone, en.checkout.errPhone);
+});
+
+test("order message includes the Order ID, complete line pricing, status, and customer details", () => {
+  const message = buildMessage(
+    lines,
+    account,
+    checkoutAcct(),
+    totals,
+    en,
+    "en",
+    "CEL-0123456789ABCDEF1234",
+  );
+
+  assert.match(message, /^Hello Celestia, I would like to request this top-up order:\n\nOrder ID: CEL-0123456789ABCDEF1234/m);
+  assert.match(message, /1\. Genshin Impact —/);
+  assert.match(message, /Quantity: 1 \| Unit price: Price on request \| Line total: Price on request/);
+  assert.match(message, /UID: 712345678/);
+  assert.match(message, /Server: Europe/);
+  assert.match(message, /Total: To be confirmed/);
+  assert.match(message, /Status: Pending — awaiting confirmation\./);
+  assert.match(message, /Customer Information:\nName: Customer\nPhone: 0551234567/);
+  assert.doesNotMatch(message, /trackingToken|X-Order-Access-Token/);
+});
+
+test("Arabic order message localizes the order ID, game, status, and generic customer name", () => {
+  const message = buildMessage(
+    lines,
+    account,
+    checkoutAcct(),
+    totals,
+    ar,
+    "ar",
+    "CEL-0123456789ABCDEF1234",
+  );
+
+  assert.match(message, /رقم الطلب: CEL-0123456789ABCDEF1234/);
+  assert.ok(message.includes(`${game.nameAr ?? game.name} —`));
+  assert.match(message, /UID: 712345678/);
+  assert.match(message, /حالة الطلب: بانتظار التأكيد\./);
+  assert.match(message, /بيانات العميل:\nالاسم: العميل\nرقم الهاتف: 0551234567/);
+  assert.match(message, /المجموع: سيُؤكَّد لاحقًا/);
 });
 
 test("game Player ID and required server stay required when phone is empty", () => {
@@ -189,6 +230,9 @@ test("order API payload omits the customer's name and permits an empty phone", (
   assert.equal(payload.customerPhone, "");
   assert.equal(payload.items[0]?.playerId, "712345678");
   assert.equal(payload.items[0]?.server, "Europe");
+  assert.equal(payload.items[0]?.gameName, game.name);
+  assert.equal(payload.items[0]?.gameNameAr, game.nameAr ?? game.name);
+  assert.equal(payload.items[0]?.itemLabelAr, amountLabel(game, pkg, "ar"));
 });
 
 test("each order channel uses its configured destination", () => {
@@ -202,7 +246,9 @@ test("each order channel uses its configured destination", () => {
   assert.equal(new URL(SOCIAL.facebook).protocol, "https:");
   assert.equal(new URL(SOCIAL.instagram).hostname, "www.instagram.com");
   assert.equal(new URL(SOCIAL.instagram).protocol, "https:");
-  assert.equal(getOrderChannelUrl("facebook", message), SOCIAL.facebook);
+  const facebookUrl = new URL(getOrderChannelUrl("facebook", message)!);
+  assert.equal(facebookUrl.hostname, "m.me");
+  assert.equal(facebookUrl.searchParams.get("text"), message);
   assert.equal(getOrderChannelUrl("instagram", message), SOCIAL.instagram);
 });
 
@@ -335,7 +381,7 @@ test("editing game-account details clears the prepared request and rebuilds it w
   let copyState: "idle" | "ok" = "ok";
   const invalidate = () => { preparedMessage = null; copyState = "idle"; };
   const edits: Array<{ field: "id" | "server" | "platform"; value: string; expected: string }> = [
-    { field: "id", value: "987654321", expected: "Player UID: 987654321" },
+    { field: "id", value: "987654321", expected: "UID: 987654321" },
     { field: "server", value: "11001", expected: "Server: 11001" },
     { field: "platform", value: "PlayStation", expected: "Platform: PlayStation" },
   ];
@@ -397,22 +443,21 @@ test("changing quantity clears stale checkout feedback and prepares the latest t
     "en",
   );
   assert.match(preparedMessage, /Genesis Crystals/);
-  assert.match(preparedMessage, /Qty: 3/);
-  assert.match(preparedMessage, /Line: 750 DZD/);
+  assert.match(preparedMessage, /Quantity: 3/);
+  assert.match(preparedMessage, /Line total: 750 DZD/);
   assert.match(preparedMessage, /Total: 750 DZD/);
 });
 
 test("changing checkout language clears the prepared request and prepares it in the new language", () => {
   let currentLang: Lang = "en";
   let currentDictionary = en;
-  let preparedMessage: string | null = submitCheckout(
+  let preparedMessage: string | null = prepareCheckout(
     account,
     lines,
     checkoutAcct(),
     totals,
     currentDictionary,
     currentLang,
-    () => {},
   ).message ?? null;
   let copyState: "idle" | "ok" | "err" = "ok";
   const oldSignature = checkoutCartSignature(lines, currentLang);
@@ -429,23 +474,21 @@ test("changing checkout language clears the prepared request and prepares it in 
   assert.equal(preparedMessage, null);
   assert.equal(copyState, "idle");
 
-  const openedUrls: string[] = [];
-  const result = submitCheckout(
+  const result = prepareCheckout(
     account,
     lines,
     checkoutAcct(),
     totals,
     currentDictionary,
     currentLang,
-    (url) => openedUrls.push(url),
   );
   preparedMessage = result.message ?? null;
 
   assert.deepEqual(result.errors, {});
   assert.ok(preparedMessage?.includes(ar.checkout.msg.hello));
-  assert.ok(preparedMessage?.includes(ar.checkout.msg.customer));
+  assert.ok(preparedMessage?.includes(ar.checkout.msg.customerInfo));
   assert.doesNotMatch(preparedMessage ?? "", /Hello Celestia/);
-  assert.equal(new URL(openedUrls[0]!).searchParams.get("text"), preparedMessage);
+  assert.equal(new URL(getOrderChannelUrl("whatsapp", preparedMessage!)!).searchParams.get("text"), preparedMessage);
 });
 
 test("changing package clears stale checkout feedback and prepares the selected package", () => {
@@ -494,8 +537,8 @@ test("changing package clears stale checkout feedback and prepares the selected 
   );
   assert.match(preparedMessage, /Genesis Crystals/);
   assert.match(preparedMessage, /1\. Genshin Impact — 330 Genesis Crystals/);
-  assert.match(preparedMessage, /Qty: 2/);
-  assert.match(preparedMessage, /Line: 800 DZD/);
+  assert.match(preparedMessage, /Quantity: 2/);
+  assert.match(preparedMessage, /Line total: 800 DZD/);
   assert.match(preparedMessage, /Total: 800 DZD/);
 });
 
@@ -538,9 +581,9 @@ test("removing a cart line clears stale checkout feedback and prepares only the 
 
   preparedMessage = buildMessage(nextLines, account, accountDetails, nextTotals, en, "en");
   assert.match(preparedMessage, /1\. Genshin Impact — 330 Genesis Crystals/);
-  assert.match(preparedMessage, /Qty: 2/);
-  assert.match(preparedMessage, /Line: 800 DZD/);
+  assert.match(preparedMessage, /Quantity: 2/);
+  assert.match(preparedMessage, /Line total: 800 DZD/);
   assert.match(preparedMessage, /Total: 800 DZD/);
   assert.doesNotMatch(preparedMessage, /60 Genesis Crystals/);
-  assert.doesNotMatch(preparedMessage, /Line: 250 DZD/);
+  assert.doesNotMatch(preparedMessage, /Line total: 250 DZD/);
 });

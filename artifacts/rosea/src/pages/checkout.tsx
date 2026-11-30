@@ -11,7 +11,8 @@ import { PageHead } from "@/components/shop/page-head";
 import { TotalsList } from "@/components/shop/totals";
 import { EmptyState } from "./cart";
 import { img, SOCIAL, waLink } from "@/config";
-import { buildCustomerOrderInput, buildOrderTrackingPath } from "@/lib/order-request";
+import { buildCustomerOrderInput, buildFacebookMessengerUrl, buildOrderTrackingPath } from "@/lib/order-request";
+import { saveOrderTrackingLink } from "@/lib/order-tracking";
 import {
   getPlayerIdRule,
   getTextServerRule,
@@ -97,12 +98,14 @@ export function buildMessage(
   reference?: string,
 ) {
   const m = t.checkout.msg;
-  const out = [m.hello, ""];
+  const out = [m.hello];
+  if (reference) out.push("", `${m.orderId}: ${reference}`);
+  out.push("");
   lines.forEach((l, i) => {
     const a = acct[l.key] ?? { id: "", server: "", platform: "" };
-    out.push(`${i + 1}. ${l.game.name} — ${amountLabel(l.game, l.pkg, lang)}`);
+    out.push(`${i + 1}. ${lang === "ar" ? l.game.nameAr ?? l.game.name : l.game.name} — ${amountLabel(l.game, l.pkg, lang)}`);
     out.push(`   ${m.qty}: ${l.qty} | ${m.unit}: ${priceLabel(l.unit, lang)} | ${m.line}: ${l.lineTotal === null ? t.price.onRequest : formatDZD(l.lineTotal, lang)}`);
-    out.push(`   ${l.game.accountLabel[lang]}: ${normalizePlayerId(l.game.slug, a.id)}`);
+    out.push(`   ${m.uid}: ${normalizePlayerId(l.game.slug, a.id)}`);
     if (l.game.server) out.push(`   ${l.game.server.label[lang]}: ${fieldDisplay(l.game.slug, l.game.server, a.server, lang)}`);
     if (l.game.platform) out.push(`   ${l.game.platform.label[lang]}: ${fieldDisplay(l.game.slug, l.game.platform, a.platform, lang)}`);
     out.push("");
@@ -111,9 +114,7 @@ export function buildMessage(
     if (totals.known > 0) out.push(`${m.known}: ${formatDZD(totals.known, lang)}`);
     out.push(m.unpriced(totals.unpriced), `${m.total}: ${m.tbc}`);
   } else if (totals.total !== null) out.push(`${m.total}: ${formatDZD(totals.total, lang)}`);
-  out.push(m.status);
-  if (reference) out.push(`${m.reference}: ${reference}`);
-  out.push("", m.contact);
+  out.push(m.status, "", `${m.customerInfo}:`, `${m.name}: ${m.nameFallback}`);
   const phone = normalizeDzPhone(f.phone);
   if (phone) out.push(`${m.phone}: ${phone}`);
   if (f.note.trim()) out.push(`${m.notes}: ${f.note.trim()}`);
@@ -136,6 +137,9 @@ export function prepareCheckout(
 
 export function getOrderChannelUrl(channel: OrderChannel, message: string): string | null {
   if (channel === "whatsapp") return waLink(message);
+  if (channel === "facebook") {
+    return buildFacebookMessengerUrl(message, SOCIAL.facebookMessenger) ?? SOCIAL.facebook;
+  }
   return SOCIAL[channel];
 }
 
@@ -287,6 +291,7 @@ export default function Checkout() {
       ));
       const trackingPath = buildOrderTrackingPath(created.reference, created.trackingToken);
       setTracking({ reference: created.reference, trackingPath });
+      saveOrderTrackingLink(created.reference, created.trackingToken);
 
       if (requestVersion !== requestRevision.current || requestSignature !== firstSig.current) {
         if (popup && !popup.closed) popup.close();
@@ -553,7 +558,9 @@ export default function Checkout() {
               <p className="mt-1 text-sm text-muted-foreground">
                 {preparedChannel === "whatsapp"
                   ? t.checkout.readyWhatsApp
-                  : t.checkout.readySocial(t.contact[preparedChannel ?? "facebook"], copy === "ok")}
+                  : preparedChannel === "facebook"
+                    ? t.checkout.readyFacebook
+                    : t.checkout.readyInstagram(copy === "ok")}
               </p>
               <div className="mt-4 flex flex-wrap gap-2">
                 {preparedChannel && getOrderChannelUrl(preparedChannel, message) && (

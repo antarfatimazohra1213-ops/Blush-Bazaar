@@ -31,8 +31,10 @@ export function buildCustomerOrderInput(
 
       return {
         gameSlug: line.game.slug,
-        gameName: lang === "ar" ? line.game.nameAr ?? line.game.name : line.game.name,
-        itemLabel: amountLabel(line.game, line.pkg, lang),
+        gameName: line.game.name,
+        gameNameAr: line.game.nameAr ?? line.game.name,
+        itemLabel: amountLabel(line.game, line.pkg, "en"),
+        itemLabelAr: amountLabel(line.game, line.pkg, "ar"),
         quantity: line.qty,
         playerId: normalizePlayerId(line.game.slug, account.id),
         server: server || null,

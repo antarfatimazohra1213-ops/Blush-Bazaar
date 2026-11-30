@@ -213,7 +213,7 @@ export default function AdminOrdersPage() {
                 <div className="mt-3 grid gap-3">
                   {order.items.map((item, index) => (
                     <div key={`${item.gameSlug}-${index}`} className="rounded-2xl bg-background/70 p-4 text-sm">
-                      <p className="font-bold">{item.gameName} · {item.itemLabel} × {item.quantity}</p>
+                      <p className="font-bold">{lang === "ar" ? item.gameNameAr ?? item.gameName : item.gameName} · {lang === "ar" ? item.itemLabelAr ?? item.itemLabel : item.itemLabel} × {item.quantity}</p>
                       <div className="mt-2 flex flex-wrap gap-x-5 gap-y-1 text-xs text-muted-foreground">
                         <span>{t.orders.playerId}: <bdi dir="ltr">{item.playerId}</bdi></span>
                         {item.server && <span>{t.orders.server}: {item.server}</span>}

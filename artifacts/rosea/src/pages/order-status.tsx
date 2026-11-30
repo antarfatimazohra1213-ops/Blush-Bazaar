@@ -98,7 +98,7 @@ export default function OrderStatusPage({ reference }: { reference: string }) {
               <div className="mt-3 grid gap-3">
                 {query.data.items.map((item, index) => (
                   <article key={`${item.gameSlug}-${index}`} className="rounded-2xl bg-background/70 p-4 text-sm">
-                    <p className="font-bold">{item.gameName} · {item.itemLabel} × <bdi>{item.quantity}</bdi></p>
+                    <p className="font-bold">{lang === "ar" ? item.gameNameAr ?? item.gameName : item.gameName} · {lang === "ar" ? item.itemLabelAr ?? item.itemLabel : item.itemLabel} × <bdi>{item.quantity}</bdi></p>
                     <dl className="mt-3 grid gap-2 text-xs sm:grid-cols-2">
                       <div><dt className="text-muted-foreground">{t.orders.playerId}</dt><dd className="font-semibold" dir="ltr">{item.playerId}</dd></div>
                       {item.server && <div><dt className="text-muted-foreground">{t.orders.server}</dt><dd className="font-semibold">{item.server}</dd></div>}

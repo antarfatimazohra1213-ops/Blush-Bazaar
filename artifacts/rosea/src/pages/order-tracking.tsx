@@ -36,7 +36,7 @@ function SavedOrderCard({
   const query = useGetCustomerOrderStatus(entry.reference, {
     query: {
       enabled: entry.token.length >= 40,
-      refetchInterval: 5_000,
+      refetchInterval: 30_000,
       refetchOnWindowFocus: true,
       retry: 1,
     },
@@ -54,10 +54,16 @@ function SavedOrderCard({
       ) : query.error || !data ? (
         <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <p role="alert" className="text-sm text-[hsl(var(--wine))]">{t.orders.trackingLoadError}</p>
-          <button type="button" onClick={() => onRemove(entry.reference)}
-            className="btn-outline rounded-full px-4 py-2 text-xs font-bold">
-            {t.orders.removeSavedOrder}
-          </button>
+          <div className="flex flex-wrap gap-2">
+            <button type="button" onClick={() => void query.refetch()}
+              className="btn-rose rounded-full px-4 py-2 text-xs font-bold">
+              {t.error.retry}
+            </button>
+            <button type="button" onClick={() => onRemove(entry.reference)}
+              className="btn-outline rounded-full px-4 py-2 text-xs font-bold">
+              {t.orders.removeSavedOrder}
+            </button>
+          </div>
         </div>
       ) : (
         <>
@@ -76,7 +82,7 @@ function SavedOrderCard({
           <div className="mt-5 grid gap-3">
             {data.items.map((item, index) => (
               <section key={`${item.gameSlug}-${index}`} className="rounded-2xl bg-background/70 p-4 text-sm">
-                <p className="font-bold">{item.gameName} · {item.itemLabel} × <bdi>{item.quantity}</bdi></p>
+                <p className="font-bold">{lang === "ar" ? item.gameNameAr ?? item.gameName : item.gameName} · {lang === "ar" ? item.itemLabelAr ?? item.itemLabel : item.itemLabel} × <bdi>{item.quantity}</bdi></p>
                 <div className="mt-2 flex flex-wrap gap-x-5 gap-y-1 text-xs text-muted-foreground">
                   <span>{t.orders.playerId}: <bdi dir="ltr">{item.playerId}</bdi></span>
                   {item.server && <span>{t.orders.server}: {item.server}</span>}
@@ -87,6 +93,18 @@ function SavedOrderCard({
               </section>
             ))}
           </div>
+
+          <section className="mt-4 border-t border-border pt-4">
+            <h2 className="text-xs font-bold text-[hsl(var(--wine))]">{t.orders.statusHistory}</h2>
+            <ol className="mt-2 flex flex-wrap gap-x-3 gap-y-2">
+              {data.statusHistory.map((event, index) => (
+                <li key={`${event.status}-${event.changedAt}-${index}`} className="flex items-center gap-2 text-xs">
+                  <span className={`rounded-full px-3 py-1 font-bold ${STATUS_STYLES[event.status]}`}>{t.orders[event.status]}</span>
+                  <time dateTime={event.changedAt} className="text-muted-foreground">{formatDate(event.changedAt, lang)}</time>
+                </li>
+              ))}
+            </ol>
+          </section>
 
           {data.unpricedCount > 0 && (
             <p className="mt-4 text-xs text-muted-foreground">
