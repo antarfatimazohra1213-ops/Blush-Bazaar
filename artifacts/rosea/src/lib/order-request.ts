@@ -1,4 +1,5 @@
 import type { CustomerOrderInput } from "@workspace/api-client-react";
+import type { OrderPaymentMethodValue } from "@workspace/api-client-react";
 import type { ResolvedLine } from "@/lib/cart";
 import type { Lang } from "@/lib/i18n";
 import { amountLabel, normalizeDzPhone } from "@/lib/format";
@@ -7,6 +8,8 @@ import { normalizePlayerId, normalizeServerValue } from "@/lib/player-id-validat
 type CheckoutFields = { phone: string; note: string };
 type AccountFields = { id: string; server: string; platform: string };
 type AccountMap = Record<string, AccountFields>;
+export type OrderPaymentMethod = OrderPaymentMethodValue;
+export const ORDER_PAYMENT_METHODS: OrderPaymentMethod[] = ["baridimob", "ccp", "binance"];
 
 export function buildCustomerOrderInput(
   fields: CheckoutFields,
@@ -14,6 +17,7 @@ export function buildCustomerOrderInput(
   accounts: AccountMap,
   totals: { known: number; unpriced: number; total: number | null },
   lang: Lang,
+  paymentMethod: OrderPaymentMethod,
 ): CustomerOrderInput {
   const customerPhone = normalizeDzPhone(fields.phone) ?? "";
 
@@ -46,6 +50,7 @@ export function buildCustomerOrderInput(
     knownSubtotalDzd: totals.known,
     requestedTotalDzd: totals.total,
     unpricedCount: totals.unpriced,
+    paymentMethod,
     note: fields.note.trim(),
     website: "",
   };

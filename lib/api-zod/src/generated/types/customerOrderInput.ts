@@ -6,6 +6,7 @@
  * OpenAPI spec version: 0.1.0
  */
 import type { CustomerOrderLine } from './customerOrderLine';
+import type { OrderPaymentMethodValue } from './orderPaymentMethodValue';
 
 export interface CustomerOrderInput {
   /**
@@ -39,6 +40,7 @@ export interface CustomerOrderInput {
      * @maximum 50
      */
   unpricedCount: number;
+  paymentMethod: OrderPaymentMethodValue;
   /** @maxLength 500 */
   note: string;
   /** @maxLength 0 */

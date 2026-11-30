@@ -64,6 +64,7 @@ function responseOrder(
     knownSubtotalDzd: order.knownSubtotalDzd,
     requestedTotalDzd: order.requestedTotalDzd,
     unpricedCount: order.unpricedCount,
+    paymentMethod: order.paymentMethod,
     note: order.note,
     status: order.status,
     createdAt: order.createdAt,
@@ -193,6 +194,7 @@ export function createOrdersRouter(adminGuard: RequestHandler = requireStoreAdmi
             knownSubtotalDzd: parsed.data.knownSubtotalDzd,
             requestedTotalDzd: parsed.data.requestedTotalDzd,
             unpricedCount: parsed.data.unpricedCount,
+            paymentMethod: parsed.data.paymentMethod,
             note: note || null,
             trackingTokenHash,
             clientHash,
@@ -260,6 +262,7 @@ export function createOrdersRouter(adminGuard: RequestHandler = requireStoreAdmi
           knownSubtotalDzd: customerOrders.knownSubtotalDzd,
           requestedTotalDzd: customerOrders.requestedTotalDzd,
           unpricedCount: customerOrders.unpricedCount,
+          paymentMethod: customerOrders.paymentMethod,
           status: customerOrders.status,
           updatedAt: customerOrders.updatedAt,
         })

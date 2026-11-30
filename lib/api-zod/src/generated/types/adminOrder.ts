@@ -7,6 +7,7 @@
  */
 import type { CustomerOrderLine } from './customerOrderLine';
 import type { CustomerOrderStatusValue } from './customerOrderStatusValue';
+import type { OrderPaymentMethodValue } from './orderPaymentMethodValue';
 import type { OrderStatusEvent } from './orderStatusEvent';
 
 export interface AdminOrder {
@@ -19,6 +20,7 @@ export interface AdminOrder {
   /** @nullable */
   requestedTotalDzd: number | null;
   unpricedCount: number;
+  paymentMethod: OrderPaymentMethodValue | null;
   /** @nullable */
   note: string | null;
   status: CustomerOrderStatusValue;

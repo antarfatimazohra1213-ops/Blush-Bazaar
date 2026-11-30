@@ -73,6 +73,9 @@ function SavedOrderCard({
                 {t.orders.orderReference}: <bdi dir="ltr">{data.reference}</bdi>
               </p>
               <p className="mt-1 text-xs text-muted-foreground">{t.orders.submitted}: {formatDate(data.createdAt, lang)}</p>
+              <p className="mt-1 text-xs text-muted-foreground">
+                {t.orders.paymentMethod}: {data.paymentMethod ? t.checkout.paymentOptions[data.paymentMethod] : t.orders.paymentMethodNotRecorded}
+              </p>
             </div>
             <span className={`w-fit rounded-full px-4 py-1.5 text-xs font-bold ${STATUS_STYLES[data.status]}`}>
               {t.orders[data.status]}

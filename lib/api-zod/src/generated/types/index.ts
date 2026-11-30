@@ -18,4 +18,5 @@ export * from './customerOrderStatusUpdate';
 export * from './customerOrderStatusValue';
 export * from './getAdminOrdersParams';
 export * from './healthStatus';
+export * from './orderPaymentMethodValue';
 export * from './orderStatusEvent';

@@ -7,6 +7,7 @@
  */
 import type { CustomerOrderLine } from './customerOrderLine';
 import type { CustomerOrderStatusValue } from './customerOrderStatusValue';
+import type { OrderPaymentMethodValue } from './orderPaymentMethodValue';
 import type { OrderStatusEvent } from './orderStatusEvent';
 
 export interface CustomerOrderStatus {
@@ -22,6 +23,7 @@ export interface CustomerOrderStatus {
   requestedTotalDzd: number | null;
   /** @minimum 0 */
   unpricedCount: number;
+  paymentMethod: OrderPaymentMethodValue | null;
   status: CustomerOrderStatusValue;
   updatedAt: Date;
   statusHistory: OrderStatusEvent[];

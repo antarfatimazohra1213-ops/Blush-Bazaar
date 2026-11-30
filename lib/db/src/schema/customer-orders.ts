@@ -21,6 +21,12 @@ export const customerOrderStatus = pgEnum("customer_order_status", [
   "completed",
 ]);
 
+export const customerOrderPaymentMethod = pgEnum("customer_order_payment_method", [
+  "baridimob",
+  "ccp",
+  "binance",
+]);
+
 export type CustomerOrderLine = {
   gameSlug: string;
   gameName: string;
@@ -48,6 +54,7 @@ export const customerOrders = pgTable(
     unpricedCount: integer("unpriced_count").notNull().default(0),
     note: text("note"),
     status: customerOrderStatus("status").notNull().default("pending"),
+    paymentMethod: customerOrderPaymentMethod("payment_method"),
     trackingTokenHash: varchar("tracking_token_hash", { length: 64 }).notNull(),
     clientHash: varchar("client_hash", { length: 64 }).notNull(),
     createdAt: timestamp("created_at", { withTimezone: true, mode: "date" })

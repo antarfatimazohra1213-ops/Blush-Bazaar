@@ -146,6 +146,7 @@ test("customer order creation rejects cross-origin requests and inconsistent tot
       knownSubtotalDzd: 1000,
       requestedTotalDzd: 900,
       unpricedCount: 0,
+      paymentMethod: "ccp",
       note: "",
       website: "",
     }),
@@ -171,8 +172,31 @@ test("customer order contract accepts an empty optional phone number", () => {
     knownSubtotalDzd: 1000,
     requestedTotalDzd: 1000,
     unpricedCount: 0,
+    paymentMethod: "baridimob",
     note: "",
     website: "",
   });
   assert.equal(parsed.success, true);
+
+  const missingPaymentMethod = CreateCustomerOrderBody.safeParse({
+    customerName: "Customer",
+    customerPhone: "",
+    items: [{
+      gameSlug: "genshin-impact",
+      gameName: "Genshin Impact",
+      itemLabel: "Blessing",
+      quantity: 1,
+      playerId: "712345678",
+      server: "Europe",
+      platform: null,
+      unitDzd: 1000,
+      lineTotalDzd: 1000,
+    }],
+    knownSubtotalDzd: 1000,
+    requestedTotalDzd: 1000,
+    unpricedCount: 0,
+    note: "",
+    website: "",
+  });
+  assert.equal(missingPaymentMethod.success, false);
 });

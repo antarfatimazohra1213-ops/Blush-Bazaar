@@ -56,6 +56,7 @@ test("saved customer orders expose private details and the full admin workflow",
       knownSubtotalDzd: 2000,
       requestedTotalDzd: 2000,
       unpricedCount: 0,
+      paymentMethod: "binance",
       note: "",
       website: "",
     }),
@@ -81,6 +82,7 @@ test("saved customer orders expose private details and the full admin workflow",
     status: string;
     createdAt: string;
     items: Array<{ playerId: string; quantity: number; unitDzd: number | null }>;
+    paymentMethod: string | null;
     requestedTotalDzd: number | null;
     statusHistory: Array<{ status: string; changedAt: string }>;
   };
@@ -89,6 +91,7 @@ test("saved customer orders expose private details and the full admin workflow",
   assert.equal(pending.items[0]?.quantity, 2);
   assert.equal(pending.items[0]?.unitDzd, 1000);
   assert.equal(pending.requestedTotalDzd, 2000);
+  assert.equal(pending.paymentMethod, "binance");
   assert.deepEqual(pending.statusHistory.map((event) => event.status), ["pending"]);
 
   const wrongToken = await fetch(statusUrl, {
@@ -130,8 +133,16 @@ test("saved customer orders expose private details and the full admin workflow",
     headers: { connection: "close" },
   });
   assert.equal(adminSearch.status, 200);
-  const searchResults = await adminSearch.json() as { orders: Array<{ reference: string; status: string }> };
+  const searchResults = await adminSearch.json() as { orders: Array<{ reference: string; status: string; paymentMethod: string | null }> };
   assert.equal(searchResults.orders.length, 1);
   assert.equal(searchResults.orders[0]?.reference, created.reference);
   assert.equal(searchResults.orders[0]?.status, "completed");
+  assert.equal(searchResults.orders[0]?.paymentMethod, "binance");
+
+  const adminList = await fetch(`${baseUrl}/admin/orders?page=1`, {
+    headers: { connection: "close" },
+  });
+  assert.equal(adminList.status, 200, "the full admin response remains valid for legacy orders without a payment method");
+  const allOrders = await adminList.json() as { orders: Array<{ reference: string; paymentMethod: string | null }> };
+  assert.ok(allOrders.orders.some((order) => order.reference === created.reference && order.paymentMethod === "binance"));
 });

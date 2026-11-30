@@ -20,6 +20,15 @@ export const CustomerOrderStatusValue = {
   completed: 'completed',
 } as const;
 
+export type OrderPaymentMethodValue = typeof OrderPaymentMethodValue[keyof typeof OrderPaymentMethodValue];
+
+
+export const OrderPaymentMethodValue = {
+  baridimob: 'baridimob',
+  ccp: 'ccp',
+  binance: 'binance',
+} as const;
+
 export interface OrderStatusEvent {
   status: CustomerOrderStatusValue;
   changedAt: string;
@@ -117,6 +126,7 @@ export interface CustomerOrderInput {
      * @maximum 50
      */
   unpricedCount: number;
+  paymentMethod: OrderPaymentMethodValue;
   /** @maxLength 500 */
   note: string;
   /** @maxLength 0 */
@@ -151,6 +161,7 @@ export interface CustomerOrderStatus {
   requestedTotalDzd: number | null;
   /** @minimum 0 */
   unpricedCount: number;
+  paymentMethod: OrderPaymentMethodValue | null;
   status: CustomerOrderStatusValue;
   updatedAt: string;
   statusHistory: OrderStatusEvent[];
@@ -170,6 +181,7 @@ export interface AdminOrder {
   /** @nullable */
   requestedTotalDzd: number | null;
   unpricedCount: number;
+  paymentMethod: OrderPaymentMethodValue | null;
   /** @nullable */
   note: string | null;
   status: CustomerOrderStatusValue;

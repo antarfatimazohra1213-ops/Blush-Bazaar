@@ -87,6 +87,7 @@ export const CreateCustomerOrderBody = zod.object({
   "knownSubtotalDzd": zod.int().min(createCustomerOrderBodyKnownSubtotalDzdMin).max(createCustomerOrderBodyKnownSubtotalDzdMax),
   "requestedTotalDzd": zod.int().min(createCustomerOrderBodyRequestedTotalDzdMin).max(createCustomerOrderBodyRequestedTotalDzdMax).nullable(),
   "unpricedCount": zod.int().min(createCustomerOrderBodyUnpricedCountMin).max(createCustomerOrderBodyUnpricedCountMax),
+  "paymentMethod": zod.enum(['baridimob', 'ccp', 'binance']),
   "note": zod.string().max(createCustomerOrderBodyNoteMax),
   "website": zod.string().max(createCustomerOrderBodyWebsiteMax)
 })
@@ -180,6 +181,7 @@ export const GetCustomerOrderStatusResponse = zod.object({
   "knownSubtotalDzd": zod.int().min(getCustomerOrderStatusResponseKnownSubtotalDzdMin),
   "requestedTotalDzd": zod.int().min(getCustomerOrderStatusResponseRequestedTotalDzdMin).nullable(),
   "unpricedCount": zod.int().min(getCustomerOrderStatusResponseUnpricedCountMin),
+  "paymentMethod": zod.union([zod.enum(['baridimob', 'ccp', 'binance']),zod.null()]),
   "status": zod.enum(['pending', 'accepted', 'rejected', 'processing', 'completed']),
   "updatedAt": zod.coerce.date(),
   "statusHistory": zod.array(zod.object({
@@ -262,6 +264,7 @@ export const GetAdminOrdersResponse = zod.object({
   "knownSubtotalDzd": zod.int(),
   "requestedTotalDzd": zod.int().nullable(),
   "unpricedCount": zod.int(),
+  "paymentMethod": zod.union([zod.enum(['baridimob', 'ccp', 'binance']),zod.null()]),
   "note": zod.string().nullable(),
   "status": zod.enum(['pending', 'accepted', 'rejected', 'processing', 'completed']),
   "createdAt": zod.coerce.date(),
@@ -347,6 +350,7 @@ export const UpdateAdminOrderStatusResponse = zod.object({
   "knownSubtotalDzd": zod.int(),
   "requestedTotalDzd": zod.int().nullable(),
   "unpricedCount": zod.int(),
+  "paymentMethod": zod.union([zod.enum(['baridimob', 'ccp', 'binance']),zod.null()]),
   "note": zod.string().nullable(),
   "status": zod.enum(['pending', 'accepted', 'rejected', 'processing', 'completed']),
   "createdAt": zod.coerce.date(),

@@ -84,6 +84,7 @@ for (const { name, input } of phoneDigitCases) {
         totals,
         dictionary,
         lang,
+        "baridimob",
       );
 
       assert.deepEqual(result.errors, {});
@@ -118,6 +119,7 @@ for (const { field, input, language, dictionary } of secretCases) {
       totals,
       dictionary,
       language satisfies Lang,
+      "binance",
     );
 
     assert.ok(result.errors[field === "id" ? "id-0" : "note"]);
@@ -133,6 +135,7 @@ test("WhatsApp destination includes the prepared order message", () => {
     totals,
     en,
     "en",
+    "ccp",
   );
 
   assert.deepEqual(result.errors, {});
@@ -148,6 +151,7 @@ test("phone number is optional, but invalid entered phone numbers are rejected",
     totals,
     en,
     "en",
+    "baridimob",
   );
   assert.deepEqual(noPhone.errors, {});
   assert.doesNotMatch(noPhone.message ?? "", /Phone:/);
@@ -160,6 +164,7 @@ test("phone number is optional, but invalid entered phone numbers are rejected",
     totals,
     en,
     "en",
+    "baridimob",
   );
   assert.equal(invalidPhone.errors.phone, en.checkout.errPhone);
 });
@@ -173,6 +178,7 @@ test("order message includes the Order ID, complete line pricing, status, and cu
     en,
     "en",
     "CEL-0123456789ABCDEF1234",
+    "binance",
   );
 
   assert.match(message, /^Hello Celestia, I would like to request this top-up order:\n\nOrder ID: CEL-0123456789ABCDEF1234/m);
@@ -180,6 +186,7 @@ test("order message includes the Order ID, complete line pricing, status, and cu
   assert.match(message, /Quantity: 1 \| Unit price: Price on request \| Line total: Price on request/);
   assert.match(message, /UID: 712345678/);
   assert.match(message, /Server: Europe/);
+  assert.match(message, /Payment Method: Binance/);
   assert.match(message, /Total: To be confirmed/);
   assert.match(message, /Status: Pending — awaiting confirmation\./);
   assert.match(message, /Customer Information:\nName: Customer\nPhone: 0551234567/);
@@ -195,14 +202,44 @@ test("Arabic order message localizes the order ID, game, status, and generic cus
     ar,
     "ar",
     "CEL-0123456789ABCDEF1234",
+    "ccp",
   );
 
   assert.match(message, /رقم الطلب: CEL-0123456789ABCDEF1234/);
   assert.ok(message.includes(`${game.nameAr ?? game.name} —`));
   assert.match(message, /UID: 712345678/);
+  assert.match(message, /طريقة الدفع: CCP/);
   assert.match(message, /حالة الطلب: بانتظار التأكيد\./);
   assert.match(message, /بيانات العميل:\nالاسم: العميل\nرقم الهاتف: 0551234567/);
   assert.match(message, /المجموع: سيُؤكَّد لاحقًا/);
+});
+
+test("copy action preserves the entire payment-aware message in English and Arabic", async () => {
+  for (const { lang, dictionary, method } of [
+    { lang: "en" as const, dictionary: en, method: "baridimob" as const },
+    { lang: "ar" as const, dictionary: ar, method: "binance" as const },
+  ]) {
+    const message = buildMessage(
+      lines,
+      account,
+      checkoutAcct(),
+      totals,
+      dictionary,
+      lang,
+      "CEL-0123456789ABCDEF1234",
+      method,
+    );
+    let clipboard = "";
+    const result = await copyCheckoutMessage(message, async (value) => { clipboard = value; });
+
+    assert.equal(result, "ok");
+    assert.equal(clipboard, message);
+    assert.ok(clipboard.includes(dictionary.checkout.paymentOptions[method]));
+    assert.equal(
+      dictionary.checkout.copySuccess,
+      lang === "ar" ? "تم نسخ رسالة الطلب بنجاح!" : "Order message copied successfully!",
+    );
+  }
 });
 
 test("game Player ID and required server stay required when phone is empty", () => {
@@ -213,9 +250,21 @@ test("game Player ID and required server stay required when phone is empty", () 
     totals,
     en,
     "en",
+    "baridimob",
   );
   assert.ok(result.errors["id-0"]);
   assert.ok(result.errors["server-0"]);
+});
+
+test("payment method is required before an order can be prepared", () => {
+  const missing = prepareCheckout(account, lines, checkoutAcct(), totals, en, "en");
+  assert.equal(missing.errors.paymentMethod, en.checkout.errPaymentMethod);
+  assert.equal(missing.message, undefined);
+  for (const method of ["baridimob", "ccp", "binance"] as const) {
+    const selected = prepareCheckout(account, lines, checkoutAcct(), totals, en, "en", method);
+    assert.deepEqual(selected.errors, {});
+    assert.ok(selected.message?.includes(`Payment Method: ${en.checkout.paymentOptions[method]}`));
+  }
 });
 
 test("order API payload omits the customer's name and permits an empty phone", () => {
@@ -225,9 +274,11 @@ test("order API payload omits the customer's name and permits an empty phone", (
     checkoutAcct(),
     totals,
     "en",
+    "binance",
   );
   assert.equal(payload.customerName, "Customer");
   assert.equal(payload.customerPhone, "");
+  assert.equal(payload.paymentMethod, "binance");
   assert.equal(payload.items[0]?.playerId, "712345678");
   assert.equal(payload.items[0]?.server, "Europe");
   assert.equal(payload.items[0]?.gameName, game.name);
@@ -458,6 +509,7 @@ test("changing checkout language clears the prepared request and prepares it in 
     totals,
     currentDictionary,
     currentLang,
+    "binance",
   ).message ?? null;
   let copyState: "idle" | "ok" | "err" = "ok";
   const oldSignature = checkoutCartSignature(lines, currentLang);
@@ -481,6 +533,7 @@ test("changing checkout language clears the prepared request and prepares it in 
     totals,
     currentDictionary,
     currentLang,
+    "binance",
   );
   preparedMessage = result.message ?? null;
 

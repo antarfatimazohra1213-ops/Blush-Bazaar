@@ -185,6 +185,9 @@ components:
     CustomerOrderStatusValue:
       type: string
       enum: [pending, accepted, rejected, processing, completed]
+    OrderPaymentMethodValue:
+      type: string
+      enum: [baridimob, ccp, binance]
     OrderStatusEvent:
       type: object
       properties:
@@ -278,6 +281,8 @@ components:
           type: integer
           minimum: 0
           maximum: 50
+        paymentMethod:
+          $ref: "#/components/schemas/OrderPaymentMethodValue"
         note:
           type: string
           maxLength: 500
@@ -291,6 +296,7 @@ components:
         - knownSubtotalDzd
         - requestedTotalDzd
         - unpricedCount
+        - paymentMethod
         - note
         - website
     CustomerOrderCreated:
@@ -331,6 +337,10 @@ components:
         unpricedCount:
           type: integer
           minimum: 0
+        paymentMethod:
+          anyOf:
+            - $ref: "#/components/schemas/OrderPaymentMethodValue"
+            - type: "null"
         status:
           $ref: "#/components/schemas/CustomerOrderStatusValue"
         updatedAt:
@@ -340,7 +350,7 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/OrderStatusEvent"
-      required: [reference, createdAt, items, knownSubtotalDzd, requestedTotalDzd, unpricedCount, status, updatedAt, statusHistory]
+      required: [reference, createdAt, items, knownSubtotalDzd, requestedTotalDzd, unpricedCount, paymentMethod, status, updatedAt, statusHistory]
     CustomerOrderStatusUpdate:
       type: object
       properties:
@@ -369,6 +379,10 @@ components:
           type: [integer, "null"]
         unpricedCount:
           type: integer
+        paymentMethod:
+          anyOf:
+            - $ref: "#/components/schemas/OrderPaymentMethodValue"
+            - type: "null"
         note:
           type: [string, "null"]
         status:
@@ -392,6 +406,7 @@ components:
         - knownSubtotalDzd
         - requestedTotalDzd
         - unpricedCount
+        - paymentMethod
         - note
         - status
         - createdAt

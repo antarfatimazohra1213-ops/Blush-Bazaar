@@ -11,7 +11,13 @@ import { PageHead } from "@/components/shop/page-head";
 import { TotalsList } from "@/components/shop/totals";
 import { EmptyState } from "./cart";
 import { img, SOCIAL, waLink } from "@/config";
-import { buildCustomerOrderInput, buildFacebookMessengerUrl, buildOrderTrackingPath } from "@/lib/order-request";
+import {
+  buildCustomerOrderInput,
+  buildFacebookMessengerUrl,
+  buildOrderTrackingPath,
+  ORDER_PAYMENT_METHODS,
+  type OrderPaymentMethod,
+} from "@/lib/order-request";
 import { saveOrderTrackingLink } from "@/lib/order-tracking";
 import {
   getPlayerIdRule,
@@ -58,8 +64,16 @@ export function invalidateCheckoutForCartChange(
 const inputCls = "mt-1.5 h-12 w-full rounded-2xl border bg-card px-4 text-base outline-none transition focus:border-[hsl(var(--rose))] md:text-sm";
 const SECRET = /password|passcode|mot de passe|otp|token|كلمة (?:ال)?(?:مرور|سر)|رمز التحقق/i;
 
-function validate(f: Fields, lines: ResolvedLine[], acct: Record<string, Acct>, t: Dict, lang: Lang): Errors {
+function validate(
+  f: Fields,
+  lines: ResolvedLine[],
+  acct: Record<string, Acct>,
+  t: Dict,
+  lang: Lang,
+  paymentMethod: OrderPaymentMethod | "",
+): Errors {
   const e: Errors = {};
+  if (!paymentMethod) e.paymentMethod = t.checkout.errPaymentMethod;
   if (f.phone.trim() && !normalizeDzPhone(f.phone)) e.phone = t.checkout.errPhone;
   lines.forEach((l, i) => {
     const a = acct[l.key] ?? { id: "", server: "", platform: "" };
@@ -96,6 +110,7 @@ export function buildMessage(
   t: Dict,
   lang: Lang,
   reference?: string,
+  paymentMethod?: OrderPaymentMethod,
 ) {
   const m = t.checkout.msg;
   const out = [m.hello];
@@ -110,6 +125,7 @@ export function buildMessage(
     if (l.game.platform) out.push(`   ${l.game.platform.label[lang]}: ${fieldDisplay(l.game.slug, l.game.platform, a.platform, lang)}`);
     out.push("");
   });
+  if (paymentMethod) out.push(`${m.paymentMethod}: ${t.checkout.paymentOptions[paymentMethod]}`, "");
   if (totals.unpriced > 0) {
     if (totals.known > 0) out.push(`${m.known}: ${formatDZD(totals.known, lang)}`);
     out.push(m.unpriced(totals.unpriced), `${m.total}: ${m.tbc}`);
@@ -129,10 +145,11 @@ export function prepareCheckout(
   totals: { known: number; unpriced: number; total: number | null },
   t: Dict,
   lang: Lang,
+  paymentMethod: OrderPaymentMethod | "" = "",
 ): { errors: Errors; message?: string } {
-  const errors = validate(f, lines, acct, t, lang);
+  const errors = validate(f, lines, acct, t, lang, paymentMethod);
   if (Object.values(errors).some(Boolean)) return { errors };
-  return { errors, message: buildMessage(lines, f, acct, totals, t, lang) };
+  return { errors, message: buildMessage(lines, f, acct, totals, t, lang, undefined, paymentMethod || undefined) };
 }
 
 export function getOrderChannelUrl(channel: OrderChannel, message: string): string | null {
@@ -199,6 +216,7 @@ export default function Checkout() {
   usePageMeta(t.meta.checkoutTitle, t.meta.checkoutDesc, t.meta.suffix);
   const { lines, knownSubtotal, unpricedCount, total } = useCart();
   const [f, setF] = useState<Fields>({ phone: "", note: "" });
+  const [paymentMethod, setPaymentMethod] = useState<OrderPaymentMethod | "">("");
   const [acct, setAcct] = useState<Record<string, Acct>>({});
   const [errors, setErrors] = useState<Errors>({});
   const [touched, setTouched] = useState<Record<string, boolean>>({});
@@ -227,7 +245,7 @@ export default function Checkout() {
     firstSig.current = sig;
     setTouched({});
     // Re-localize visible errors without wiping user input.
-    setErrors((prev) => (Object.values(prev).some(Boolean) ? validate(f, lines, acct, t, lang) : prev));
+    setErrors((prev) => (Object.values(prev).some(Boolean) ? validate(f, lines, acct, t, lang, paymentMethod) : prev));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [sig]);
 
@@ -241,6 +259,11 @@ export default function Checkout() {
   };
   const touch = (k: string) => { if (errors[k]) setErrors((p) => ({ ...p, [k]: undefined })); invalidate(); };
   const blur = (k: string) => setTouched((p) => ({ ...p, [k]: true }));
+  const choosePaymentMethod = (method: OrderPaymentMethod) => {
+    setPaymentMethod(method);
+    setErrors((previous) => ({ ...previous, paymentMethod: undefined }));
+    invalidate();
+  };
   const set = (k: keyof Fields) => {
     const edit = createCheckoutEditHandler((value: string) => setF((p) => ({ ...p, [k]: value })), () => touch(k));
     return (e: { target: { value: string } }) => edit(e.target.value);
@@ -261,10 +284,12 @@ export default function Checkout() {
       { known: knownSubtotal, unpriced: unpricedCount, total },
       t,
       lang,
+      paymentMethod,
     );
     setErrors(result.errors);
     const first = Object.keys(result.errors).find((k) => result.errors[k]);
     if (first) { document.getElementById(`co-${first}`)?.focus(); return; }
+    if (!paymentMethod) return;
     if (channel !== "whatsapp" && !SOCIAL[channel]) {
       setSubmissionError(t.checkout.channelUnavailable);
       return;
@@ -288,6 +313,7 @@ export default function Checkout() {
         acct,
         { known: knownSubtotal, unpriced: unpricedCount, total },
         lang,
+        paymentMethod,
       ));
       const trackingPath = buildOrderTrackingPath(created.reference, created.trackingToken);
       setTracking({ reference: created.reference, trackingPath });
@@ -307,6 +333,7 @@ export default function Checkout() {
         t,
         lang,
         created.reference,
+        paymentMethod,
       );
       setMessage(readyMessage);
       setPreparedChannel(channel);
@@ -365,6 +392,42 @@ export default function Checkout() {
               </div>
             </div>
           </section>
+
+          <fieldset className="soft-card rounded-[1.8rem] p-5 md:p-6" aria-describedby={errors.paymentMethod ? "co-paymentMethod-err" : undefined}>
+            <legend tabIndex={-1} className="px-1 text-2xl font-serif text-[hsl(var(--wine))]">
+              {t.checkout.paymentMethod} <span aria-hidden="true" className="text-destructive">*</span>
+            </legend>
+            <div className="mt-4 grid gap-3 sm:grid-cols-3">
+              {ORDER_PAYMENT_METHODS.map((method) => (
+                <label key={method} className={`flex min-h-12 cursor-pointer items-center gap-3 rounded-2xl border px-4 py-3 text-sm font-bold transition ${
+                  paymentMethod === method
+                    ? "border-[hsl(var(--rose))] bg-secondary text-[hsl(var(--wine))]"
+                    : errors.paymentMethod ? "border-destructive bg-card" : "border-input bg-card hover:border-[hsl(var(--rose))]"
+                }`}>
+                  <input
+                    type="radio"
+                    name="paymentMethod"
+                    value={method}
+                    checked={paymentMethod === method}
+                    required
+                    disabled={Boolean(submittingChannel)}
+                    aria-invalid={Boolean(errors.paymentMethod)}
+                    aria-describedby={errors.paymentMethod ? "co-paymentMethod-err" : undefined}
+                    id={method === ORDER_PAYMENT_METHODS[0] ? "co-paymentMethod" : `co-paymentMethod-${method}`}
+                    onChange={() => choosePaymentMethod(method)}
+                    className="h-4 w-4 accent-[hsl(var(--rose))]"
+                  />
+                  <span>{t.checkout.paymentOptions[method]}</span>
+                </label>
+              ))}
+            </div>
+            <p className="mt-3 text-xs text-muted-foreground">{t.checkout.paymentMethodNote}</p>
+            {errors.paymentMethod && (
+              <p id="co-paymentMethod-err" role="alert" className="mt-2 text-xs font-semibold text-destructive">
+                {errors.paymentMethod}
+              </p>
+            )}
+          </fieldset>
 
           <section className="soft-card rounded-[1.8rem] p-5 md:p-6">
             <h2 className="text-2xl">{t.checkout.accounts}</h2>
@@ -572,6 +635,11 @@ export default function Checkout() {
                 )}
                 <button type="button" onClick={doCopy} data-testid="button-copy-order" className="btn-outline inline-flex items-center gap-2 rounded-full px-5 py-2.5 text-sm font-bold"><Copy className="h-4 w-4" /> {copy === "ok" ? t.checkout.copied : t.checkout.copy}</button>
               </div>
+              {copy === "ok" && (
+                <p aria-live="polite" role="status" className="mt-3 text-sm font-semibold text-emerald-700" data-testid="status-copy-order-success">
+                  {t.checkout.copySuccess}
+                </p>
+              )}
               <p aria-live="polite" className="mt-2 text-xs font-semibold text-destructive">{copy === "err" ? t.checkout.copyFail : ""}</p>
               <pre dir={lang === "ar" ? "rtl" : "ltr"} className="mt-2 max-h-72 overflow-auto whitespace-pre-wrap rounded-2xl bg-card p-4 font-sans text-xs" data-testid="text-order-message">{message}</pre>
             </div>
