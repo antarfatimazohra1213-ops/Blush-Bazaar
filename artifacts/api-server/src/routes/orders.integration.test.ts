@@ -42,31 +42,39 @@ test("saved customer orders expose private details and the full admin workflow",
     });
   });
 
+  const orderPayload = {
+    customerName: "  Moonlight  ",
+    customerPhone: "",
+    items: [{
+      gameSlug: "genshin-impact",
+      gameName: "Genshin Impact",
+      itemLabel: "Blessing",
+      quantity: 2,
+      playerId: "712345678",
+      server: "Europe",
+      platform: null,
+      unitDzd: 1000,
+      lineTotalDzd: 2000,
+    }],
+    knownSubtotalDzd: 2000,
+    requestedTotalDzd: 2000,
+    unpricedCount: 0,
+    paymentMethod: "binance",
+    paymentTime: "12:34",
+    note: "",
+    website: "",
+  };
+  const blankNameResponse = await fetch(`${baseUrl}/orders`, {
+    method: "POST",
+    headers: { "content-type": "application/json", connection: "close" },
+    body: JSON.stringify({ ...orderPayload, customerName: "   " }),
+  });
+  assert.equal(blankNameResponse.status, 400, "the backend rejects whitespace-only account names");
+
   const createResponse = await fetch(`${baseUrl}/orders`, {
     method: "POST",
     headers: { "content-type": "application/json", connection: "close" },
-    body: JSON.stringify({
-      customerName: "Customer",
-      customerPhone: "",
-      items: [{
-        gameSlug: "genshin-impact",
-        gameName: "Genshin Impact",
-        itemLabel: "Blessing",
-        quantity: 2,
-        playerId: "712345678",
-        server: "Europe",
-        platform: null,
-        unitDzd: 1000,
-        lineTotalDzd: 2000,
-      }],
-      knownSubtotalDzd: 2000,
-      requestedTotalDzd: 2000,
-      unpricedCount: 0,
-      paymentMethod: "binance",
-      paymentTime: "12:34",
-      note: "",
-      website: "",
-    }),
+    body: JSON.stringify(orderPayload),
   });
   assert.equal(createResponse.status, 201);
   const created = await createResponse.json() as {
@@ -227,10 +235,11 @@ test("saved customer orders expose private details and the full admin workflow",
     headers: { connection: "close" },
   });
   assert.equal(adminSearch.status, 200);
-  const searchResults = await adminSearch.json() as { orders: Array<{ reference: string; status: string; paymentMethod: string | null; hasPaymentProof: boolean; paymentProofFileName: string | null }> };
+  const searchResults = await adminSearch.json() as { orders: Array<{ reference: string; status: string; customerName: string; paymentMethod: string | null; hasPaymentProof: boolean; paymentProofFileName: string | null }> };
   assert.equal(searchResults.orders.length, 1);
   assert.equal(searchResults.orders[0]?.reference, created.reference);
   assert.equal(searchResults.orders[0]?.status, "completed");
+  assert.equal(searchResults.orders[0]?.customerName, "Moonlight");
   assert.equal(searchResults.orders[0]?.paymentMethod, "binance");
   assert.equal(searchResults.orders[0]?.hasPaymentProof, true);
   assert.equal(searchResults.orders[0]?.paymentProofFileName, "receipt.pdf");

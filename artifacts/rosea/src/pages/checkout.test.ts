@@ -32,7 +32,7 @@ const lines: ResolvedLine[] = [{
   unit: null,
   lineTotal: null,
 }];
-const account = { phone: "0551 23 45 67", note: "", paymentTime: "12:34" };
+const account = { name: "Moonlight", phone: "0551 23 45 67", note: "", paymentTime: "12:34" };
 const totals = { known: 0, unpriced: 1, total: null };
 const checkoutAcct = (id = "712345678") => ({
   [lines[0]!.key]: { id, server: "Europe", platform: "" },
@@ -147,7 +147,7 @@ test("website-only order message includes the selected payment method and paymen
 
 test("phone number is optional, but invalid entered phone numbers are rejected", () => {
   const noPhone = prepareCheckout(
-    { phone: "", note: "", paymentTime: "12:34" },
+    { ...account, phone: "" },
     lines,
     checkoutAcct(),
     totals,
@@ -157,10 +157,10 @@ test("phone number is optional, but invalid entered phone numbers are rejected",
   );
   assert.deepEqual(noPhone.errors, {});
   assert.doesNotMatch(noPhone.message ?? "", /Phone:/);
-  assert.match(noPhone.message ?? "", /Name: Customer/);
+  assert.match(noPhone.message ?? "", /Name: Moonlight/);
 
   const invalidPhone = prepareCheckout(
-    { phone: "123", note: "", paymentTime: "12:34" },
+    { ...account, phone: "123" },
     lines,
     checkoutAcct(),
     totals,
@@ -192,14 +192,14 @@ test("order message includes the Order ID, complete line pricing, status, and cu
   assert.match(message, /Payment time: 12:34/);
   assert.match(message, /Total: To be confirmed/);
   assert.match(message, /Status: Pending — awaiting confirmation\./);
-  assert.match(message, /Customer Information:\nName: Customer\nPhone: 0551234567/);
+  assert.match(message, /Customer Information:\nName: Moonlight\nPhone: 0551234567/);
   assert.doesNotMatch(message, /trackingToken|X-Order-Access-Token/);
 });
 
-test("Arabic order message localizes the order ID, game, status, and generic customer name", () => {
+test("Arabic order message localizes the order ID, game, status, and entered account name", () => {
   const message = buildMessage(
     lines,
-    account,
+    { ...account, name: "قمر" },
     checkoutAcct(),
     totals,
     ar,
@@ -215,7 +215,7 @@ test("Arabic order message localizes the order ID, game, status, and generic cus
   assert.match(message, /وقت الدفع: 12:34/);
   assert.match(message, /قناة الإرسال: موقع سيليستيا/);
   assert.match(message, /حالة الطلب: بانتظار التأكيد\./);
-  assert.match(message, /بيانات العميل:\nالاسم: العميل\nرقم الهاتف: 0551234567/);
+  assert.match(message, /بيانات العميل:\nالاسم: قمر\nرقم الهاتف: 0551234567/);
   assert.match(message, /المجموع: سيُؤكَّد لاحقًا/);
 });
 
@@ -250,7 +250,7 @@ test("copy action preserves the entire payment-aware message in English and Arab
 
 test("game Player ID and required server stay required when phone is empty", () => {
   const result = prepareCheckout(
-    { phone: "", note: "", paymentTime: "12:34" },
+    { name: "Moonlight", phone: "", note: "", paymentTime: "12:34" },
     lines,
     {},
     totals,
@@ -273,16 +273,16 @@ test("payment method is required before an order can be prepared", () => {
   }
 });
 
-test("order API payload omits the customer's name and permits an empty phone", () => {
+test("order API payload saves the entered account name and permits an empty phone", () => {
   const payload = buildCustomerOrderInput(
-    { phone: "", note: "", paymentTime: "12:34" },
+    { name: "  Moonlight  ", phone: "", note: "", paymentTime: "12:34" },
     lines,
     checkoutAcct(),
     totals,
     "en",
     "binance",
   );
-  assert.equal(payload.customerName, "Customer");
+  assert.equal(payload.customerName, "Moonlight");
   assert.equal(payload.customerPhone, "");
   assert.equal(payload.paymentMethod, "binance");
   assert.equal(payload.paymentTime, "12:34");
@@ -300,6 +300,43 @@ test("payment time is required and validated in local 24-hour format", () => {
   assert.equal(malformed.errors.paymentTime, en.checkout.errPaymentTime);
   const valid = prepareCheckout(account, lines, checkoutAcct(), totals, en, "en", "ccp");
   assert.equal(valid.errors.paymentTime, undefined);
+});
+
+test("the in-game account name is required and included in the order message", () => {
+  const missing = prepareCheckout(
+    { ...account, name: "  " },
+    lines,
+    checkoutAcct(),
+    totals,
+    en,
+    "en",
+    "ccp",
+  );
+  assert.equal(missing.errors.name, en.checkout.errName);
+  assert.equal(missing.message, undefined);
+
+  const secret = prepareCheckout(
+    { ...account, name: "password: hunter2" },
+    lines,
+    checkoutAcct(),
+    totals,
+    en,
+    "en",
+    "ccp",
+  );
+  assert.equal(secret.errors.name, en.checkout.errNameSecret);
+
+  const valid = prepareCheckout(
+    { ...account, name: "  Moonlight  " },
+    lines,
+    checkoutAcct(),
+    totals,
+    en,
+    "en",
+    "ccp",
+  );
+  assert.equal(valid.errors.name, undefined);
+  assert.match(valid.message ?? "", /Name: Moonlight/);
 });
 
 test("temporary references and receipt validation work before order submission", () => {
@@ -398,6 +435,7 @@ test("editing customer details clears the prepared request and rebuilds it with 
   let copyState: "idle" | "ok" = "ok";
   const invalidate = () => { preparedMessage = null; copyState = "idle"; };
   const edits: Array<{ field: keyof typeof fields; value: string; expected: string }> = [
+    { field: "name", value: "Lunar", expected: "Name: Lunar" },
     { field: "phone", value: "0551 23 45 68", expected: "Phone: 0551234568" },
     { field: "note", value: "Please confirm the updated request", expected: "Notes: Please confirm the updated request" },
   ];

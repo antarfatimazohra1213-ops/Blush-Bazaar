@@ -31,7 +31,7 @@ import {
   normalizeServerValue,
 } from "@/lib/player-id-validation";
 
-type Fields = { phone: string; note: string; paymentTime: string };
+type Fields = { name: string; phone: string; note: string; paymentTime: string };
 type Acct = { id: string; server: string; platform: string };
 type Errors = Record<string, string | undefined>;
 type CreatedRequest = { reference: string; trackingPath: string; trackingToken: string; proofUploaded: boolean };
@@ -94,6 +94,9 @@ function validate(
   paymentMethod: OrderPaymentMethod | "",
 ): Errors {
   const e: Errors = {};
+  const customerName = f.name.trim();
+  if (SECRET.test(customerName)) e.name = t.checkout.errNameSecret;
+  else if (customerName.length < 2 || customerName.length > 80) e.name = t.checkout.errName;
   if (!paymentMethod) e.paymentMethod = t.checkout.errPaymentMethod;
   if (!/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(f.paymentTime)) e.paymentTime = t.checkout.errPaymentTime;
   if (f.phone.trim() && !normalizeDzPhone(f.phone)) e.phone = t.checkout.errPhone;
@@ -157,7 +160,7 @@ export function buildMessage(
     if (totals.known > 0) out.push(`${m.known}: ${formatDZD(totals.known, lang)}`);
     out.push(m.unpriced(totals.unpriced), `${m.total}: ${m.tbc}`);
   } else if (totals.total !== null) out.push(`${m.total}: ${formatDZD(totals.total, lang)}`);
-  out.push(m.status, "", `${m.customerInfo}:`, `${m.name}: ${m.nameFallback}`);
+  out.push(m.status, "", `${m.customerInfo}:`, `${m.name}: ${f.name.trim()}`);
   const phone = normalizeDzPhone(f.phone);
   if (phone) out.push(`${m.phone}: ${phone}`);
   if (f.note.trim()) out.push(`${m.notes}: ${f.note.trim()}`);
@@ -237,7 +240,7 @@ export default function Checkout() {
   const [, setLocation] = useLocation();
   usePageMeta(t.meta.checkoutTitle, t.meta.checkoutDesc, t.meta.suffix);
   const { lines, knownSubtotal, unpricedCount, total } = useCart();
-  const [f, setF] = useState<Fields>({ phone: "", note: "", paymentTime: "" });
+  const [f, setF] = useState<Fields>({ name: "", phone: "", note: "", paymentTime: "" });
   const [paymentMethod, setPaymentMethod] = useState<OrderPaymentMethod | "">("");
   const [acct, setAcct] = useState<Record<string, Acct>>({});
   const [receipt, setReceipt] = useState<File | null>(null);
@@ -495,11 +498,31 @@ export default function Checkout() {
           <section className="soft-card rounded-[1.8rem] p-5 md:p-6">
             <h2 className="text-2xl">{t.checkout.details}</h2>
             <div className="mt-4 grid gap-5 sm:grid-cols-2">
-              <div className="sm:col-span-2">
+              <div>
+                <label htmlFor="co-name" className="text-sm font-bold">
+                  {t.checkout.name} <span aria-hidden="true" className="text-destructive">*</span>
+                </label>
+                <input
+                  {...ctl("name")}
+                  type="text"
+                  autoComplete="nickname"
+                  maxLength={80}
+                  required
+                  placeholder={t.checkout.namePh}
+                  aria-describedby={`co-name-hint${errors.name ? " co-name-err" : ""}`}
+                  value={f.name}
+                  onChange={set("name")}
+                  onBlur={() => blur("name")}
+                />
+                <p id="co-name-hint" className="mt-1 text-xs text-muted-foreground">{t.checkout.nameHint}</p>
+                {err("name")}
+              </div>
+              <div>
                 <label htmlFor="co-phone" className="text-sm font-bold">
                   {t.checkout.phone} <span className="font-normal text-muted-foreground">{t.checkout.optional}</span>
                 </label>
                 <input {...ctl("phone")} dir="ltr" type="tel" inputMode="tel" autoComplete="tel" placeholder={t.checkout.phonePh} value={f.phone} onChange={set("phone")} style={{ textAlign: lang === "ar" ? "right" : "left" }} />
+                <p className="mt-1 text-xs text-muted-foreground">{t.checkout.phonePrivacyNote}</p>
                 {err("phone")}
               </div>
             </div>

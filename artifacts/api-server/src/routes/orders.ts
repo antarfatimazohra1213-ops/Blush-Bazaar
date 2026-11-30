@@ -247,10 +247,11 @@ export function createOrdersRouter(adminGuard: RequestHandler = requireStoreAdmi
       return;
     }
 
-    const customerName = "Customer";
+    const customerName = parsed.data.customerName.trim();
     const customerPhone = parsed.data.customerPhone.trim();
     const phoneDigits = customerPhone.replace(/\D/g, "");
     const note = parsed.data.note.trim();
+    const invalidName = customerName.length < 2 || customerName.length > 80 || SECRET_LIKE_INPUT.test(customerName);
     const invalidPhone = customerPhone.length > 0
       && (
         phoneDigits.length < 8
@@ -258,7 +259,8 @@ export function createOrdersRouter(adminGuard: RequestHandler = requireStoreAdmi
         || !/^\+?[0-9 ()-]{8,24}$/.test(customerPhone)
       );
     if (
-      invalidPhone
+      invalidName
+      || invalidPhone
       || SECRET_LIKE_INPUT.test(note)
       || !inputHasConsistentEstimate(parsed.data)
     ) {

@@ -6,7 +6,6 @@ import { formatDZD, usePageMeta } from "@/lib/format";
 import { buildOrderTrackingPath } from "@/lib/order-request";
 import {
   readSavedOrderTrackingLinks,
-  removeSavedOrderTrackingLink,
   type SavedOrderTrackingLink,
 } from "@/lib/order-tracking";
 
@@ -27,10 +26,8 @@ function formatDate(value: string, lang: string): string {
 
 function SavedOrderCard({
   entry,
-  onRemove,
 }: {
   entry: SavedOrderTrackingLink;
-  onRemove: (reference: string) => void;
 }) {
   const { t, lang } = useI18n();
   const query = useGetCustomerOrderStatus(entry.reference, {
@@ -58,10 +55,6 @@ function SavedOrderCard({
             <button type="button" onClick={() => void query.refetch()}
               className="btn-rose rounded-full px-4 py-2 text-xs font-bold">
               {t.error.retry}
-            </button>
-            <button type="button" onClick={() => onRemove(entry.reference)}
-              className="btn-outline rounded-full px-4 py-2 text-xs font-bold">
-              {t.orders.removeSavedOrder}
             </button>
           </div>
         </div>
@@ -126,10 +119,6 @@ function SavedOrderCard({
                 className="btn-rose inline-flex items-center justify-center rounded-full px-5 py-2.5 text-sm font-bold">
                 {t.orders.openOrder}
               </Link>
-              <button type="button" onClick={() => onRemove(entry.reference)}
-                className="btn-outline rounded-full px-4 py-2.5 text-xs font-bold">
-                {t.orders.removeSavedOrder}
-              </button>
             </div>
           </div>
         </>
@@ -149,10 +138,6 @@ export default function OrderTrackingPage() {
     return () => window.removeEventListener("storage", refresh);
   }, []);
 
-  const remove = (reference: string) => {
-    setSavedLinks(removeSavedOrderTrackingLink(reference));
-  };
-
   return (
     <div className="mx-auto max-w-5xl px-5 py-10 sm:py-14">
       <header className="text-center">
@@ -170,9 +155,7 @@ export default function OrderTrackingPage() {
         </section>
       ) : (
         <div className="mt-8 grid gap-4">
-          {savedLinks.map((entry) => (
-            <SavedOrderCard key={entry.reference} entry={entry} onRemove={remove} />
-          ))}
+          {savedLinks.map((entry) => <SavedOrderCard key={entry.reference} entry={entry} />)}
         </div>
       )}
     </div>

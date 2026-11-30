@@ -171,7 +171,7 @@ test("customer order creation rejects cross-origin requests and inconsistent tot
   assert.equal(inconsistent.status, 400);
 });
 
-test("customer order contract accepts an empty optional phone number", () => {
+test("customer order contract requires an account name and accepts an empty optional phone number", () => {
   const parsed = CreateCustomerOrderBody.safeParse({
     customerName: "Customer",
     customerPhone: "",
@@ -195,6 +195,29 @@ test("customer order contract accepts an empty optional phone number", () => {
     website: "",
   });
   assert.equal(parsed.success, true);
+
+  const missingName = CreateCustomerOrderBody.safeParse({
+    customerPhone: "",
+    items: [{
+      gameSlug: "genshin-impact",
+      gameName: "Genshin Impact",
+      itemLabel: "Blessing",
+      quantity: 1,
+      playerId: "712345678",
+      server: "Europe",
+      platform: null,
+      unitDzd: 1000,
+      lineTotalDzd: 1000,
+    }],
+    knownSubtotalDzd: 1000,
+    requestedTotalDzd: 1000,
+    unpricedCount: 0,
+    paymentMethod: "baridimob",
+    paymentTime: "12:34",
+    note: "",
+    website: "",
+  });
+  assert.equal(missingName.success, false);
 
   const missingPaymentMethod = CreateCustomerOrderBody.safeParse({
     customerName: "Customer",
