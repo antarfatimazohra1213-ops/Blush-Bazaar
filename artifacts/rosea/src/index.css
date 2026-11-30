@@ -390,7 +390,7 @@ html[lang="ar"] { --app-font-sans: 'Tajawal', 'Nunito Sans', system-ui, sans-ser
   html[lang="ar"] body { line-height: 1.75; }
   ::selection { background: hsl(var(--primary) / .45); }
   :focus-visible { outline: 2px solid hsl(var(--ring)); outline-offset: 3px; border-radius: 10px; }
-  html { color-scheme: light; overflow-x: hidden; }
+  html { color-scheme: light; overflow-x: hidden; scroll-behavior: smooth; }
   body { overflow-x: hidden; background: hsl(var(--background)); }
 }
 body::after { content:''; position:fixed; inset:0; pointer-events:none; z-index:100; opacity:.035; mix-blend-mode: multiply;
