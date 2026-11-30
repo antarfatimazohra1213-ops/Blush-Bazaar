@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { Link, useLocation, useSearch } from "wouter";
-import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
+import { AnimatePresence, MotionConfig, motion, useReducedMotion } from "framer-motion";
 import { ArrowUp, Languages, Menu, Search, ShoppingBag, X } from "lucide-react";
 import { useClerk, useUser } from "@clerk/react";
 import { SiWhatsapp } from "react-icons/si";
@@ -361,16 +361,10 @@ export function Layout({ children }: { children: ReactNode }) {
   const [location] = useLocation();
   const search = useSearch();
   const routeKey = `${location}?${search}`;
-  const reduceMotion = useReducedMotion() ?? false;
   const previousRoute = useRef(routeKey);
   const [sparkleRoute, setSparkleRoute] = useState<string | null>(null);
 
-  useEffect(() => {
-    window.scrollTo({
-      top: 0,
-      behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth",
-    });
-  }, [location]);
+  useEffect(() => { window.scrollTo(0, 0); }, [location]);
   useEffect(() => {
     if (previousRoute.current === routeKey) return;
     previousRoute.current = routeKey;
@@ -420,6 +414,7 @@ export function Layout({ children }: { children: ReactNode }) {
   }, [routeKey]);
 
   return (
+    <MotionConfig reducedMotion="user">
     <div className="flex min-h-[100dvh] flex-col overflow-x-clip">
       <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:start-4 focus:top-4 focus:z-50 focus:rounded-full focus:bg-primary focus:px-4 focus:py-2">{t.header.skip}</a>
       {sparkleRoute && (
@@ -447,20 +442,13 @@ export function Layout({ children }: { children: ReactNode }) {
       )}
       <Header />
       <main id="main" className="flex-1">
-        <AnimatePresence mode="wait" initial={false}>
-          <motion.div
-            key={routeKey}
-            initial={reduceMotion ? false : { opacity: 0, y: 8 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={reduceMotion ? undefined : { opacity: 0, y: -6 }}
-            transition={{ duration: reduceMotion ? 0 : 0.18, ease: [0.2, 0.7, 0.2, 1] }}
-          >
-            {children}
-          </motion.div>
-        </AnimatePresence>
+        <motion.div key={location} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.4, ease: [0.2, 0.7, 0.2, 1] }}>
+          {children}
+        </motion.div>
       </main>
       <ScrollToTopButton />
       <Footer />
     </div>
+    </MotionConfig>
   );
 }

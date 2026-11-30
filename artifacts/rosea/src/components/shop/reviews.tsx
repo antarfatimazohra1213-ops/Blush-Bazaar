@@ -84,10 +84,7 @@ export function ReviewsCarousel() {
     const card = el.querySelector<HTMLElement>("[data-card]");
     const w = (card?.offsetWidth ?? 260) + 16;
     // In RTL, "next" content lies to the left (negative scrollLeft).
-    el.scrollBy({
-      left: step * w * (dir === "rtl" ? -1 : 1),
-      behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth",
-    });
+    el.scrollBy({ left: step * w * (dir === "rtl" ? -1 : 1), behavior: "smooth" });
   };
   if (isPending) return <p role="status" aria-live="polite" className="flex items-center justify-center gap-2 py-8 text-center text-sm text-muted-foreground"><Sparkle className="loading-sparkle h-4 w-4 text-[hsl(var(--rose))]" />{t.reviews.loading}</p>;
   if (isError || !data) return <p className="py-8 text-center text-sm text-muted-foreground" role="status">{t.reviews.loadError}</p>;
