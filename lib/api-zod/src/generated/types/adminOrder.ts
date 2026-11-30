@@ -7,6 +7,7 @@
  */
 import type { CustomerOrderLine } from './customerOrderLine';
 import type { CustomerOrderStatusValue } from './customerOrderStatusValue';
+import type { OrderStatusEvent } from './orderStatusEvent';
 
 export interface AdminOrder {
   id: string;
@@ -23,4 +24,5 @@ export interface AdminOrder {
   status: CustomerOrderStatusValue;
   createdAt: Date;
   updatedAt: Date;
+  statusHistory: OrderStatusEvent[];
 }

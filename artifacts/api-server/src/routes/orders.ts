@@ -1,6 +1,6 @@
 import { createHash, createHmac, randomBytes } from "node:crypto";
 import { Router, type IRouter, type Request, type RequestHandler } from "express";
-import { and, desc, eq, gte, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gte, ilike, inArray, sql } from "drizzle-orm";
 import {
   CreateCustomerOrderBody,
   CreateCustomerOrderResponse,
@@ -15,7 +15,11 @@ import {
   UpdateAdminOrderStatusResponse,
 } from "@workspace/api-zod";
 import { db } from "@workspace/db";
-import { customerOrders } from "@workspace/db/schema";
+import {
+  customerOrderStatusEvents,
+  customerOrders,
+  type CustomerOrderStatusEvent,
+} from "@workspace/db/schema";
 import { requireStoreAdmin, sameOrigin } from "../middlewares/storeAdmin";
 
 const HOUR_MS = 60 * 60 * 1000;
@@ -29,10 +33,28 @@ function hashToken(token: string): string {
 }
 
 function makeReference(): string {
-  return `CEL-${randomBytes(8).toString("hex").toUpperCase()}`;
+  return `CEL-${randomBytes(10).toString("hex").toUpperCase()}`;
 }
 
-function responseOrder(order: typeof customerOrders.$inferSelect) {
+type OrderStatus = typeof customerOrders.$inferSelect.status;
+type StatusHistoryItem = Pick<CustomerOrderStatusEvent, "status" | "changedAt">;
+
+const ALLOWED_STATUS_TRANSITIONS: Record<OrderStatus, OrderStatus[]> = {
+  pending: ["accepted", "rejected"],
+  accepted: ["processing"],
+  processing: ["completed"],
+  rejected: [],
+  completed: [],
+};
+
+export function canTransitionOrderStatus(current: OrderStatus, next: OrderStatus): boolean {
+  return ALLOWED_STATUS_TRANSITIONS[current].includes(next);
+}
+
+function responseOrder(
+  order: typeof customerOrders.$inferSelect,
+  statusHistory: StatusHistoryItem[],
+) {
   return {
     id: order.id,
     reference: order.reference,
@@ -46,7 +68,24 @@ function responseOrder(order: typeof customerOrders.$inferSelect) {
     status: order.status,
     createdAt: order.createdAt,
     updatedAt: order.updatedAt,
+    statusHistory,
   };
+}
+
+function currentStatusFallback(order: typeof customerOrders.$inferSelect): StatusHistoryItem[] {
+  return [{ status: order.status, changedAt: order.updatedAt }];
+}
+
+function statusHistoryByOrder(
+  orderIds: string[],
+  events: CustomerOrderStatusEvent[],
+): Map<string, StatusHistoryItem[]> {
+  const history = new Map<string, StatusHistoryItem[]>();
+  for (const id of orderIds) history.set(id, []);
+  for (const event of events) {
+    history.get(event.orderId)?.push({ status: event.status, changedAt: event.changedAt });
+  }
+  return history;
 }
 
 function clientFingerprint(req: Request, secret: string): string {
@@ -161,6 +200,14 @@ export function createOrdersRouter(adminGuard: RequestHandler = requireStoreAdmi
             updatedAt: now,
           })
           .returning();
+        if (order) {
+          await tx.insert(customerOrderStatusEvents).values({
+            orderId: order.id,
+            status: "pending",
+            changedAt: now,
+            changedBy: null,
+          });
+        }
         return { limited: false as const, order };
       });
 
@@ -208,6 +255,11 @@ export function createOrdersRouter(adminGuard: RequestHandler = requireStoreAdmi
       const [order] = await db
         .select({
           reference: customerOrders.reference,
+          createdAt: customerOrders.createdAt,
+          items: customerOrders.items,
+          knownSubtotalDzd: customerOrders.knownSubtotalDzd,
+          requestedTotalDzd: customerOrders.requestedTotalDzd,
+          unpricedCount: customerOrders.unpricedCount,
           status: customerOrders.status,
           updatedAt: customerOrders.updatedAt,
         })
@@ -221,7 +273,24 @@ export function createOrdersRouter(adminGuard: RequestHandler = requireStoreAdmi
         res.status(404).json({ error: "order_not_found" });
         return;
       }
-      res.json(GetCustomerOrderStatusResponse.parse(order));
+      const events = await db
+        .select({
+          status: customerOrderStatusEvents.status,
+          changedAt: customerOrderStatusEvents.changedAt,
+        })
+        .from(customerOrderStatusEvents)
+        .innerJoin(customerOrders, eq(customerOrderStatusEvents.orderId, customerOrders.id))
+        .where(and(
+          eq(customerOrders.reference, path.data.reference),
+          eq(customerOrders.trackingTokenHash, hashToken(header.data["X-Order-Access-Token"])),
+        ))
+        .orderBy(asc(customerOrderStatusEvents.changedAt));
+      res.json(GetCustomerOrderStatusResponse.parse({
+        ...order,
+        statusHistory: events.length
+          ? events
+          : [{ status: order.status, changedAt: order.updatedAt }],
+      }));
     } catch {
       req.log?.error("Failed to load customer order status");
       res.status(503).json({ error: "orders_unavailable" });
@@ -252,24 +321,30 @@ export function createOrdersRouter(adminGuard: RequestHandler = requireStoreAdmi
     }
 
     const { page, status } = query.data;
-    const statusFilter = status ? eq(customerOrders.status, status) : undefined;
+    const search = query.data.search?.trim();
+    const escapedSearch = search?.replace(/[\\%_]/g, "\\$&");
+    const filters = [
+      ...(status ? [eq(customerOrders.status, status)] : []),
+      ...(escapedSearch ? [ilike(customerOrders.reference, `%${escapedSearch}%`)] : []),
+    ];
+    const filter = filters.length ? and(...filters) : undefined;
     const offset = (page - 1) * ADMIN_PAGE_SIZE;
 
     try {
       const [allOrdersCount] = await db
         .select({ count: sql<number>`count(*)::int` })
         .from(customerOrders);
-      const [filteredCount] = statusFilter
+      const [filteredCount] = filter
         ? await db
           .select({ count: sql<number>`count(*)::int` })
           .from(customerOrders)
-          .where(statusFilter)
+          .where(filter)
         : [allOrdersCount];
-      const rows = statusFilter
+      const rows = filter
         ? await db
           .select()
           .from(customerOrders)
-          .where(statusFilter)
+          .where(filter)
           .orderBy(desc(customerOrders.createdAt))
           .limit(ADMIN_PAGE_SIZE)
           .offset(offset)
@@ -279,6 +354,14 @@ export function createOrdersRouter(adminGuard: RequestHandler = requireStoreAdmi
           .orderBy(desc(customerOrders.createdAt))
           .limit(ADMIN_PAGE_SIZE)
           .offset(offset);
+      const events = rows.length
+        ? await db
+          .select()
+          .from(customerOrderStatusEvents)
+          .where(inArray(customerOrderStatusEvents.orderId, rows.map((order) => order.id)))
+          .orderBy(asc(customerOrderStatusEvents.changedAt))
+        : [];
+      const histories = statusHistoryByOrder(rows.map((order) => order.id), events);
       const filteredTotal = Number(filteredCount?.count ?? 0);
 
       res.json(GetAdminOrdersResponse.parse({
@@ -286,7 +369,10 @@ export function createOrdersRouter(adminGuard: RequestHandler = requireStoreAdmi
         page,
         pageSize: ADMIN_PAGE_SIZE,
         totalPages: Math.max(1, Math.ceil(filteredTotal / ADMIN_PAGE_SIZE)),
-        orders: rows.map(responseOrder),
+        orders: rows.map((order) => {
+          const history = histories.get(order.id) ?? [];
+          return responseOrder(order, history.length ? history : currentStatusFallback(order));
+        }),
       }));
     } catch {
       req.log?.error("Failed to load customer orders");
@@ -304,20 +390,77 @@ export function createOrdersRouter(adminGuard: RequestHandler = requireStoreAdmi
     }
 
     try {
-      const [order] = await db
-        .update(customerOrders)
-        .set({
-          status: body.data.status,
-          updatedAt: new Date(),
-          statusUpdatedBy: res.locals.storeAdminUserId ?? null,
-        })
-        .where(eq(customerOrders.id, path.data.id))
-        .returning();
-      if (!order) {
+      const updated = await db.transaction(async (tx) => {
+        const [current] = await tx
+          .select()
+          .from(customerOrders)
+          .where(eq(customerOrders.id, path.data.id))
+          .for("update")
+          .limit(1);
+        if (!current) return { kind: "not_found" as const };
+        if (current.status !== body.data.status && !canTransitionOrderStatus(current.status, body.data.status)) {
+          return { kind: "invalid_transition" as const };
+        }
+        const [existingHistory] = await tx
+          .select({ id: customerOrderStatusEvents.id })
+          .from(customerOrderStatusEvents)
+          .where(eq(customerOrderStatusEvents.orderId, current.id))
+          .limit(1);
+        if (!existingHistory) {
+          await tx.insert(customerOrderStatusEvents).values({
+            orderId: current.id,
+            status: current.status,
+            changedAt: current.updatedAt,
+            changedBy: current.statusUpdatedBy,
+          });
+        }
+
+        let order = current;
+        if (current.status !== body.data.status) {
+          const now = new Date();
+          const [saved] = await tx
+            .update(customerOrders)
+            .set({
+              status: body.data.status,
+              updatedAt: now,
+              statusUpdatedBy: res.locals.storeAdminUserId ?? null,
+            })
+            .where(eq(customerOrders.id, path.data.id))
+            .returning();
+          if (!saved) return { kind: "not_found" as const };
+          order = saved;
+          await tx.insert(customerOrderStatusEvents).values({
+            orderId: order.id,
+            status: body.data.status,
+            changedAt: now,
+            changedBy: res.locals.storeAdminUserId ?? null,
+          });
+        }
+        const history = await tx
+          .select({
+            status: customerOrderStatusEvents.status,
+            changedAt: customerOrderStatusEvents.changedAt,
+          })
+          .from(customerOrderStatusEvents)
+          .where(eq(customerOrderStatusEvents.orderId, order.id))
+          .orderBy(asc(customerOrderStatusEvents.changedAt));
+        return { kind: "updated" as const, order, history };
+      });
+
+      if (updated.kind === "not_found") {
         res.status(404).json({ error: "order_not_found" });
         return;
       }
-      res.json(UpdateAdminOrderStatusResponse.parse({ order: responseOrder(order) }));
+      if (updated.kind === "invalid_transition") {
+        res.status(409).json({ error: "invalid_status_transition" });
+        return;
+      }
+      const history = updated.history.length
+        ? updated.history
+        : currentStatusFallback(updated.order);
+      res.json(UpdateAdminOrderStatusResponse.parse({
+        order: responseOrder(updated.order, history),
+      }));
     } catch {
       req.log?.error("Failed to update customer order status");
       res.status(503).json({ error: "orders_unavailable" });

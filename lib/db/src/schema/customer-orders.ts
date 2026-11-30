@@ -17,12 +17,16 @@ export const customerOrderStatus = pgEnum("customer_order_status", [
   "pending",
   "accepted",
   "rejected",
+  "processing",
+  "completed",
 ]);
 
 export type CustomerOrderLine = {
   gameSlug: string;
   gameName: string;
+  gameNameAr?: string;
   itemLabel: string;
+  itemLabelAr?: string;
   quantity: number;
   playerId: string;
   server: string | null;
@@ -65,4 +69,23 @@ export const customerOrders = pgTable(
   ],
 );
 
+export const customerOrderStatusEvents = pgTable(
+  "customer_order_status_events",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    orderId: uuid("order_id")
+      .notNull()
+      .references(() => customerOrders.id, { onDelete: "cascade" }),
+    status: customerOrderStatus("status").notNull(),
+    changedAt: timestamp("changed_at", { withTimezone: true, mode: "date" })
+      .notNull()
+      .defaultNow(),
+    changedBy: varchar("changed_by", { length: 255 }),
+  },
+  (table) => [
+    index("customer_order_status_events_order_changed_idx").on(table.orderId, table.changedAt),
+  ],
+);
+
 export type CustomerOrder = typeof customerOrders.$inferSelect;
+export type CustomerOrderStatusEvent = typeof customerOrderStatusEvents.$inferSelect;

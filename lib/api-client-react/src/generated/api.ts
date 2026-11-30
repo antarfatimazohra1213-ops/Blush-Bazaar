@@ -174,7 +174,7 @@ export const getCreateCustomerOrderUrl = () => {
 }
 
 /**
- * Creates a pending WhatsApp order request and returns a private tracking token.
+ * Creates a pending order request and returns a private tracking token.
  * @summary Create an order request
  */
 export const createCustomerOrder = async (customerOrderInput: CustomerOrderInput, options?: Parameters<typeof customFetch>[1]): Promise<CustomerOrderCreated> => {

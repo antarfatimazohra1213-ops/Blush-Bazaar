@@ -25,6 +25,7 @@ import AdminReviewsPage from "@/pages/admin-reviews";
 import AdminDashboardPage from "@/pages/admin-dashboard";
 import AdminOrdersPage from "@/pages/admin-orders";
 import OrderStatusPage from "@/pages/order-status";
+import OrderTrackingPage from "@/pages/order-tracking";
 import AccountPage from "@/pages/account";
 import NotFound from "@/pages/not-found";
 import { usePageMeta } from "@/lib/format";
@@ -209,6 +210,7 @@ function Router() {
           <Route path="/admin" component={AdminDashboardPage} />
           <Route path="/admin/orders" component={AdminOrdersPage} />
           <Route path="/admin/reviews" component={AdminReviewsPage} />
+          <Route path="/order-tracking" component={OrderTrackingPage} />
           <Route path="/order-status/:reference">{(p) => <OrderStatusPage reference={p.reference} />}</Route>
           <Route path="/admin/wallet"><Redirect to="/" replace /></Route>
           <Route path="/account" component={AccountPage} />

@@ -10,8 +10,22 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useI18n } from "@/lib/i18n";
 import { formatDZD, usePageMeta } from "@/lib/format";
 
-const STATUS_OPTIONS: CustomerOrderStatusValue[] = ["pending", "accepted", "rejected"];
+const STATUS_OPTIONS: CustomerOrderStatusValue[] = ["pending", "accepted", "processing", "completed", "rejected"];
 const FILTER_OPTIONS: Array<CustomerOrderStatusValue | "all"> = ["all", ...STATUS_OPTIONS];
+const NEXT_STATUS_OPTIONS: Record<CustomerOrderStatusValue, CustomerOrderStatusValue[]> = {
+  pending: ["accepted", "rejected"],
+  accepted: ["processing"],
+  processing: ["completed"],
+  rejected: [],
+  completed: [],
+};
+const STATUS_STYLES: Record<CustomerOrderStatusValue, string> = {
+  pending: "bg-secondary text-[hsl(var(--wine))]",
+  accepted: "bg-rose-100 text-rose-900",
+  processing: "bg-orange-100 text-orange-900",
+  completed: "bg-emerald-100 text-emerald-900",
+  rejected: "bg-red-100 text-red-900",
+};
 
 function adminErrorStatus(error: unknown): number {
   if (error && typeof error === "object" && "status" in error) {
@@ -41,10 +55,15 @@ export default function AdminOrdersPage() {
   const { signOut } = useClerk();
   const queryClient = useQueryClient();
   const [status, setStatus] = useState<CustomerOrderStatusValue | "all">("all");
+  const [search, setSearch] = useState("");
   const [page, setPage] = useState(1);
   const [busyId, setBusyId] = useState("");
   const [actionError, setActionError] = useState("");
-  const params = { page, ...(status === "all" ? {} : { status }) };
+  const params = {
+    page,
+    ...(status === "all" ? {} : { status }),
+    ...(search.trim() ? { search: search.trim() } : {}),
+  };
   const query = useGetAdminOrders(params, {
     query: { enabled: isLoaded && Boolean(user) },
     request: { cache: "no-store" },
@@ -57,8 +76,10 @@ export default function AdminOrdersPage() {
     try {
       await updateAdminOrderStatus(id, { status: next });
       await queryClient.invalidateQueries({ queryKey: ["/api/admin/orders"] });
-    } catch {
-      setActionError(t.orders.updateError);
+    } catch (error) {
+      setActionError(adminErrorStatus(error) === 409
+        ? t.orders.invalidTransition
+        : t.orders.updateError);
     } finally {
       setBusyId("");
     }
@@ -126,25 +147,40 @@ export default function AdminOrdersPage() {
         <p className="text-lg font-bold text-[hsl(var(--wine))]" data-testid="admin-total-orders">
           {t.orders.totalOrders(result?.totalOrders ?? 0)}
         </p>
-        <label className="flex items-center gap-2 text-sm font-bold text-[hsl(var(--wine))]">
-          <span>{t.orders.updateStatus}</span>
-          <select
-            value={status}
-            onChange={(event) => { setStatus(event.target.value as CustomerOrderStatusValue | "all"); setPage(1); }}
-            className="h-11 rounded-full border border-input bg-card px-4 text-sm"
-            aria-label={t.orders.allStatuses}
-          >
-            {FILTER_OPTIONS.map((option) => (
-              <option key={option} value={option}>{option === "all" ? t.orders.allStatuses : t.orders[option]}</option>
-            ))}
-          </select>
-        </label>
+        <div className="flex w-full flex-col gap-3 sm:w-auto sm:flex-row">
+          <label className="flex flex-col gap-1 text-xs font-bold text-[hsl(var(--wine))]">
+            <span>{t.orders.searchOrderId}</span>
+            <input
+              type="search"
+              value={search}
+              maxLength={24}
+              onChange={(event) => { setSearch(event.target.value); setPage(1); }}
+              placeholder="CEL-…"
+              className="h-11 rounded-full border border-input bg-card px-4 text-base font-normal sm:w-56 md:text-sm"
+              aria-label={t.orders.searchOrderId}
+              data-testid="input-search-order-id"
+            />
+          </label>
+          <label className="flex flex-col gap-1 text-xs font-bold text-[hsl(var(--wine))]">
+            <span>{t.orders.allStatuses}</span>
+            <select
+              value={status}
+              onChange={(event) => { setStatus(event.target.value as CustomerOrderStatusValue | "all"); setPage(1); }}
+              className="h-11 rounded-full border border-input bg-card px-4 text-base font-normal md:text-sm"
+              aria-label={t.orders.allStatuses}
+            >
+              {FILTER_OPTIONS.map((option) => (
+                <option key={option} value={option}>{option === "all" ? t.orders.allStatuses : t.orders[option]}</option>
+              ))}
+            </select>
+          </label>
+        </div>
       </section>
 
       {actionError && <p role="alert" className="mt-4 rounded-xl bg-destructive/10 px-4 py-3 text-sm text-destructive">{actionError}</p>}
       {query.isFetching && !query.isLoading && <p role="status" className="mt-3 text-xs text-muted-foreground">{t.orders.loading}</p>}
       {result?.orders.length === 0 ? (
-        <p className="soft-card mt-5 rounded-3xl p-8 text-center text-sm text-muted-foreground">{t.orders.noOrders}</p>
+        <p className="soft-card mt-5 rounded-3xl p-8 text-center text-sm text-muted-foreground">{search.trim() || status !== "all" ? t.orders.noSearchResults : t.orders.noOrders}</p>
       ) : (
         <div className="mt-5 grid gap-4">
           {result?.orders.map((order) => (
@@ -154,7 +190,7 @@ export default function AdminOrdersPage() {
                   <p className="break-all text-sm font-bold text-[hsl(var(--wine))]">{t.orders.orderReference}: {order.reference}</p>
                   <p className="mt-1 text-xs text-muted-foreground">{t.orders.submitted}: {formatDate(order.createdAt, lang)}</p>
                 </div>
-                <span className="w-fit rounded-full bg-secondary px-4 py-1.5 text-xs font-bold text-[hsl(var(--wine))]">
+                <span className={`w-fit rounded-full px-4 py-1.5 text-xs font-bold ${STATUS_STYLES[order.status]}`}>
                   {t.orders[order.status]}
                 </span>
               </div>
@@ -182,10 +218,24 @@ export default function AdminOrdersPage() {
                         <span>{t.orders.playerId}: <bdi dir="ltr">{item.playerId}</bdi></span>
                         {item.server && <span>{t.orders.server}: {item.server}</span>}
                         {item.platform && <span>{t.orders.platform}: {item.platform}</span>}
+                        <span>{t.orders.unitPrice}: {item.unitDzd === null ? t.price.onRequest : formatDZD(item.unitDzd, lang)}</span>
+                        <span>{t.orders.lineTotal}: {item.lineTotalDzd === null ? t.price.onRequest : formatDZD(item.lineTotalDzd, lang)}</span>
                       </div>
                     </div>
                   ))}
                 </div>
+              </section>
+
+              <section className="mt-5 border-t border-border pt-4">
+                <h2 className="text-sm font-bold text-[hsl(var(--wine))]">{t.orders.statusHistory}</h2>
+                <ol className="mt-3 flex flex-wrap gap-x-3 gap-y-2">
+                  {order.statusHistory.map((entry, index) => (
+                    <li key={`${entry.status}-${entry.changedAt}-${index}`} className="flex items-center gap-2 text-xs">
+                      <span className={`rounded-full px-3 py-1 font-bold ${STATUS_STYLES[entry.status]}`}>{t.orders[entry.status]}</span>
+                      <time dateTime={entry.changedAt} className="text-muted-foreground">{formatDate(entry.changedAt, lang)}</time>
+                    </li>
+                  ))}
+                </ol>
               </section>
 
               {order.note && <p className="mt-4 whitespace-pre-wrap break-words text-sm"><span className="font-bold">{t.orders.customerNote}: </span>{order.note}</p>}
@@ -193,7 +243,7 @@ export default function AdminOrdersPage() {
               <div className="mt-5 border-t border-border pt-4">
                 <p className="text-xs font-bold text-muted-foreground">{t.orders.updateStatus}</p>
                 <div className="mt-2 flex flex-wrap gap-2">
-                  {STATUS_OPTIONS.map((option) => (
+                  {NEXT_STATUS_OPTIONS[order.status].map((option) => (
                     <button key={option} type="button" disabled={Boolean(busyId) || order.status === option}
                       onClick={() => void changeStatus(order.id, option)}
                       className={`rounded-full border px-4 py-2 text-xs font-bold transition disabled:cursor-not-allowed disabled:opacity-60 ${order.status === option ? "border-transparent bg-primary text-primary-foreground" : "border-border bg-card text-[hsl(var(--wine))] hover:bg-secondary"}`}>

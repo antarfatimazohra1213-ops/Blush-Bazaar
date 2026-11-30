@@ -18,7 +18,7 @@ export const HealthCheckResponse = zod.object({
 
 
 /**
- * Creates a pending WhatsApp order request and returns a private tracking token.
+ * Creates a pending order request and returns a private tracking token.
  * @summary Create an order request
  */
 export const createCustomerOrderBodyCustomerNameMin = 2;
@@ -31,7 +31,11 @@ export const createCustomerOrderBodyItemsItemGameSlugMax = 80;
 
 export const createCustomerOrderBodyItemsItemGameNameMax = 120;
 
+export const createCustomerOrderBodyItemsItemGameNameArMax = 120;
+
 export const createCustomerOrderBodyItemsItemItemLabelMax = 120;
+
+export const createCustomerOrderBodyItemsItemItemLabelArMax = 120;
 
 export const createCustomerOrderBodyItemsItemQuantityMax = 99;
 
@@ -70,7 +74,9 @@ export const CreateCustomerOrderBody = zod.object({
   "items": zod.array(zod.object({
   "gameSlug": zod.string().min(1).max(createCustomerOrderBodyItemsItemGameSlugMax),
   "gameName": zod.string().min(1).max(createCustomerOrderBodyItemsItemGameNameMax),
+  "gameNameAr": zod.string().min(1).max(createCustomerOrderBodyItemsItemGameNameArMax).optional(),
   "itemLabel": zod.string().min(1).max(createCustomerOrderBodyItemsItemItemLabelMax),
+  "itemLabelAr": zod.string().min(1).max(createCustomerOrderBodyItemsItemItemLabelArMax).optional(),
   "quantity": zod.int().min(1).max(createCustomerOrderBodyItemsItemQuantityMax),
   "playerId": zod.string().min(1).max(createCustomerOrderBodyItemsItemPlayerIdMax),
   "server": zod.string().max(createCustomerOrderBodyItemsItemServerMax).nullable(),
@@ -96,7 +102,7 @@ export const createCustomerOrderResponseTrackingTokenMax = 64;
 export const CreateCustomerOrderResponse = zod.object({
   "id": zod.uuid(),
   "reference": zod.string().min(createCustomerOrderResponseReferenceMin).max(createCustomerOrderResponseReferenceMax),
-  "status": zod.enum(['pending', 'accepted', 'rejected']),
+  "status": zod.enum(['pending', 'accepted', 'rejected', 'processing', 'completed']),
   "trackingToken": zod.string().min(createCustomerOrderResponseTrackingTokenMin).max(createCustomerOrderResponseTrackingTokenMax)
 })
 
@@ -123,10 +129,63 @@ export const GetCustomerOrderStatusHeader = zod.object({
   "X-Order-Access-Token": zod.string().min(getCustomerOrderStatusHeaderXOrderAccessTokenMin).max(getCustomerOrderStatusHeaderXOrderAccessTokenMax)
 })
 
+export const getCustomerOrderStatusResponseItemsItemGameSlugMax = 80;
+
+export const getCustomerOrderStatusResponseItemsItemGameNameMax = 120;
+
+export const getCustomerOrderStatusResponseItemsItemGameNameArMax = 120;
+
+export const getCustomerOrderStatusResponseItemsItemItemLabelMax = 120;
+
+export const getCustomerOrderStatusResponseItemsItemItemLabelArMax = 120;
+
+export const getCustomerOrderStatusResponseItemsItemQuantityMax = 99;
+
+export const getCustomerOrderStatusResponseItemsItemPlayerIdMax = 100;
+
+export const getCustomerOrderStatusResponseItemsItemServerMax = 100;
+
+export const getCustomerOrderStatusResponseItemsItemPlatformMax = 100;
+
+export const getCustomerOrderStatusResponseItemsItemUnitDzdMin = 0;
+export const getCustomerOrderStatusResponseItemsItemUnitDzdMax = 2147483647;
+
+export const getCustomerOrderStatusResponseItemsItemLineTotalDzdMin = 0;
+export const getCustomerOrderStatusResponseItemsItemLineTotalDzdMax = 2147483647;
+
+export const getCustomerOrderStatusResponseKnownSubtotalDzdMin = 0;
+
+export const getCustomerOrderStatusResponseRequestedTotalDzdMin = 0;
+
+export const getCustomerOrderStatusResponseUnpricedCountMin = 0;
+
+
+
 export const GetCustomerOrderStatusResponse = zod.object({
   "reference": zod.string(),
-  "status": zod.enum(['pending', 'accepted', 'rejected']),
-  "updatedAt": zod.coerce.date()
+  "createdAt": zod.coerce.date(),
+  "items": zod.array(zod.object({
+  "gameSlug": zod.string().min(1).max(getCustomerOrderStatusResponseItemsItemGameSlugMax),
+  "gameName": zod.string().min(1).max(getCustomerOrderStatusResponseItemsItemGameNameMax),
+  "gameNameAr": zod.string().min(1).max(getCustomerOrderStatusResponseItemsItemGameNameArMax).optional(),
+  "itemLabel": zod.string().min(1).max(getCustomerOrderStatusResponseItemsItemItemLabelMax),
+  "itemLabelAr": zod.string().min(1).max(getCustomerOrderStatusResponseItemsItemItemLabelArMax).optional(),
+  "quantity": zod.int().min(1).max(getCustomerOrderStatusResponseItemsItemQuantityMax),
+  "playerId": zod.string().min(1).max(getCustomerOrderStatusResponseItemsItemPlayerIdMax),
+  "server": zod.string().max(getCustomerOrderStatusResponseItemsItemServerMax).nullable(),
+  "platform": zod.string().max(getCustomerOrderStatusResponseItemsItemPlatformMax).nullable(),
+  "unitDzd": zod.int().min(getCustomerOrderStatusResponseItemsItemUnitDzdMin).max(getCustomerOrderStatusResponseItemsItemUnitDzdMax).nullable(),
+  "lineTotalDzd": zod.int().min(getCustomerOrderStatusResponseItemsItemLineTotalDzdMin).max(getCustomerOrderStatusResponseItemsItemLineTotalDzdMax).nullable()
+})),
+  "knownSubtotalDzd": zod.int().min(getCustomerOrderStatusResponseKnownSubtotalDzdMin),
+  "requestedTotalDzd": zod.int().min(getCustomerOrderStatusResponseRequestedTotalDzdMin).nullable(),
+  "unpricedCount": zod.int().min(getCustomerOrderStatusResponseUnpricedCountMin),
+  "status": zod.enum(['pending', 'accepted', 'rejected', 'processing', 'completed']),
+  "updatedAt": zod.coerce.date(),
+  "statusHistory": zod.array(zod.object({
+  "status": zod.enum(['pending', 'accepted', 'rejected', 'processing', 'completed']),
+  "changedAt": zod.coerce.date()
+}))
 })
 
 
@@ -136,11 +195,14 @@ export const GetCustomerOrderStatusResponse = zod.object({
  */
 export const getAdminOrdersQueryPageDefault = 1;
 
+export const getAdminOrdersQuerySearchMax = 24;
+
 
 
 export const GetAdminOrdersQueryParams = zod.object({
   "page": zod.coerce.number().int().min(1).default(getAdminOrdersQueryPageDefault),
-  "status": zod.enum(['pending', 'accepted', 'rejected']).optional()
+  "status": zod.enum(['pending', 'accepted', 'rejected', 'processing', 'completed']).optional(),
+  "search": zod.coerce.string().min(1).max(getAdminOrdersQuerySearchMax).optional()
 })
 
 export const getAdminOrdersResponseTotalOrdersMin = 0;
@@ -152,7 +214,11 @@ export const getAdminOrdersResponseOrdersItemItemsItemGameSlugMax = 80;
 
 export const getAdminOrdersResponseOrdersItemItemsItemGameNameMax = 120;
 
+export const getAdminOrdersResponseOrdersItemItemsItemGameNameArMax = 120;
+
 export const getAdminOrdersResponseOrdersItemItemsItemItemLabelMax = 120;
+
+export const getAdminOrdersResponseOrdersItemItemsItemItemLabelArMax = 120;
 
 export const getAdminOrdersResponseOrdersItemItemsItemQuantityMax = 99;
 
@@ -183,7 +249,9 @@ export const GetAdminOrdersResponse = zod.object({
   "items": zod.array(zod.object({
   "gameSlug": zod.string().min(1).max(getAdminOrdersResponseOrdersItemItemsItemGameSlugMax),
   "gameName": zod.string().min(1).max(getAdminOrdersResponseOrdersItemItemsItemGameNameMax),
+  "gameNameAr": zod.string().min(1).max(getAdminOrdersResponseOrdersItemItemsItemGameNameArMax).optional(),
   "itemLabel": zod.string().min(1).max(getAdminOrdersResponseOrdersItemItemsItemItemLabelMax),
+  "itemLabelAr": zod.string().min(1).max(getAdminOrdersResponseOrdersItemItemsItemItemLabelArMax).optional(),
   "quantity": zod.int().min(1).max(getAdminOrdersResponseOrdersItemItemsItemQuantityMax),
   "playerId": zod.string().min(1).max(getAdminOrdersResponseOrdersItemItemsItemPlayerIdMax),
   "server": zod.string().max(getAdminOrdersResponseOrdersItemItemsItemServerMax).nullable(),
@@ -195,9 +263,13 @@ export const GetAdminOrdersResponse = zod.object({
   "requestedTotalDzd": zod.int().nullable(),
   "unpricedCount": zod.int(),
   "note": zod.string().nullable(),
-  "status": zod.enum(['pending', 'accepted', 'rejected']),
+  "status": zod.enum(['pending', 'accepted', 'rejected', 'processing', 'completed']),
   "createdAt": zod.coerce.date(),
-  "updatedAt": zod.coerce.date()
+  "updatedAt": zod.coerce.date(),
+  "statusHistory": zod.array(zod.object({
+  "status": zod.enum(['pending', 'accepted', 'rejected', 'processing', 'completed']),
+  "changedAt": zod.coerce.date()
+}))
 }))
 })
 
@@ -224,14 +296,18 @@ export const UpdateAdminOrderStatusParams = zod.object({
 })
 
 export const UpdateAdminOrderStatusBody = zod.object({
-  "status": zod.enum(['pending', 'accepted', 'rejected'])
+  "status": zod.enum(['pending', 'accepted', 'rejected', 'processing', 'completed'])
 })
 
 export const updateAdminOrderStatusResponseOrderItemsItemGameSlugMax = 80;
 
 export const updateAdminOrderStatusResponseOrderItemsItemGameNameMax = 120;
 
+export const updateAdminOrderStatusResponseOrderItemsItemGameNameArMax = 120;
+
 export const updateAdminOrderStatusResponseOrderItemsItemItemLabelMax = 120;
+
+export const updateAdminOrderStatusResponseOrderItemsItemItemLabelArMax = 120;
 
 export const updateAdminOrderStatusResponseOrderItemsItemQuantityMax = 99;
 
@@ -258,7 +334,9 @@ export const UpdateAdminOrderStatusResponse = zod.object({
   "items": zod.array(zod.object({
   "gameSlug": zod.string().min(1).max(updateAdminOrderStatusResponseOrderItemsItemGameSlugMax),
   "gameName": zod.string().min(1).max(updateAdminOrderStatusResponseOrderItemsItemGameNameMax),
+  "gameNameAr": zod.string().min(1).max(updateAdminOrderStatusResponseOrderItemsItemGameNameArMax).optional(),
   "itemLabel": zod.string().min(1).max(updateAdminOrderStatusResponseOrderItemsItemItemLabelMax),
+  "itemLabelAr": zod.string().min(1).max(updateAdminOrderStatusResponseOrderItemsItemItemLabelArMax).optional(),
   "quantity": zod.int().min(1).max(updateAdminOrderStatusResponseOrderItemsItemQuantityMax),
   "playerId": zod.string().min(1).max(updateAdminOrderStatusResponseOrderItemsItemPlayerIdMax),
   "server": zod.string().max(updateAdminOrderStatusResponseOrderItemsItemServerMax).nullable(),
@@ -270,9 +348,13 @@ export const UpdateAdminOrderStatusResponse = zod.object({
   "requestedTotalDzd": zod.int().nullable(),
   "unpricedCount": zod.int(),
   "note": zod.string().nullable(),
-  "status": zod.enum(['pending', 'accepted', 'rejected']),
+  "status": zod.enum(['pending', 'accepted', 'rejected', 'processing', 'completed']),
   "createdAt": zod.coerce.date(),
-  "updatedAt": zod.coerce.date()
+  "updatedAt": zod.coerce.date(),
+  "statusHistory": zod.array(zod.object({
+  "status": zod.enum(['pending', 'accepted', 'rejected', 'processing', 'completed']),
+  "changedAt": zod.coerce.date()
+}))
 })
 })
 

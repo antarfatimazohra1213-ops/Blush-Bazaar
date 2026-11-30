@@ -33,7 +33,7 @@ paths:
       operationId: createCustomerOrder
       tags: [orders]
       summary: Create an order request
-      description: Creates a pending WhatsApp order request and returns a private tracking token.
+      description: Creates a pending order request and returns a private tracking token.
       requestBody:
         required: true
         content:
@@ -102,6 +102,13 @@ paths:
           required: false
           schema:
             $ref: "#/components/schemas/CustomerOrderStatusValue"
+        - name: search
+          in: query
+          required: false
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 24
       responses:
         "200":
           description: Orders for the requested page and total order count
@@ -164,6 +171,8 @@ paths:
           description: Administrator access required
         "404":
           description: Order not found
+        "409":
+          description: Invalid order status transition
 components:
   schemas:
     HealthStatus:
@@ -175,7 +184,16 @@ components:
         - status
     CustomerOrderStatusValue:
       type: string
-      enum: [pending, accepted, rejected]
+      enum: [pending, accepted, rejected, processing, completed]
+    OrderStatusEvent:
+      type: object
+      properties:
+        status:
+          $ref: "#/components/schemas/CustomerOrderStatusValue"
+        changedAt:
+          type: string
+          format: date-time
+      required: [status, changedAt]
     CustomerOrderLine:
       type: object
       properties:
@@ -187,7 +205,15 @@ components:
           type: string
           minLength: 1
           maxLength: 120
+        gameNameAr:
+          type: string
+          minLength: 1
+          maxLength: 120
         itemLabel:
+          type: string
+          minLength: 1
+          maxLength: 120
+        itemLabelAr:
           type: string
           minLength: 1
           maxLength: 120
@@ -289,12 +315,32 @@ components:
       properties:
         reference:
           type: string
+        createdAt:
+          type: string
+          format: date-time
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/CustomerOrderLine"
+        knownSubtotalDzd:
+          type: integer
+          minimum: 0
+        requestedTotalDzd:
+          type: [integer, "null"]
+          minimum: 0
+        unpricedCount:
+          type: integer
+          minimum: 0
         status:
           $ref: "#/components/schemas/CustomerOrderStatusValue"
         updatedAt:
           type: string
           format: date-time
-      required: [reference, status, updatedAt]
+        statusHistory:
+          type: array
+          items:
+            $ref: "#/components/schemas/OrderStatusEvent"
+      required: [reference, createdAt, items, knownSubtotalDzd, requestedTotalDzd, unpricedCount, status, updatedAt, statusHistory]
     CustomerOrderStatusUpdate:
       type: object
       properties:
@@ -333,6 +379,10 @@ components:
         updatedAt:
           type: string
           format: date-time
+        statusHistory:
+          type: array
+          items:
+            $ref: "#/components/schemas/OrderStatusEvent"
       required:
         - id
         - reference
@@ -346,6 +396,7 @@ components:
         - status
         - createdAt
         - updatedAt
+        - statusHistory
     AdminOrdersResponse:
       type: object
       properties:

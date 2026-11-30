@@ -13,4 +13,9 @@ export type GetAdminOrdersParams = {
  */
 page?: number;
 status?: CustomerOrderStatusValue;
+/**
+ * @minLength 1
+ * @maxLength 24
+ */
+search?: string;
 };

@@ -329,6 +329,7 @@ function Footer() {
           <ul className="mt-3 space-y-2 text-sm">
             {nav.map((n) => <li key={n.id}><Link href={n.href} className="text-foreground/75 hover:text-[hsl(var(--wine))]" data-testid={`link-footer-${n.id}`}>{n.label}</Link></li>)}
             <li><Link href="/cart" className="text-foreground/75 hover:text-[hsl(var(--wine))]" data-testid="link-footer-cart">{t.footer.cart}</Link></li>
+            <li><Link href="/order-tracking" className="text-foreground/75 hover:text-[hsl(var(--wine))]" data-testid="link-footer-order-tracking">{t.orders.trackingCenterLink}</Link></li>
           </ul>
         </div>
         <div>

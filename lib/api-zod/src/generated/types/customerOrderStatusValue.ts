@@ -13,4 +13,6 @@ export const CustomerOrderStatusValue = {
   pending: 'pending',
   accepted: 'accepted',
   rejected: 'rejected',
+  processing: 'processing',
+  completed: 'completed',
 } as const;

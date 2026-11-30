@@ -5,10 +5,24 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
+import type { CustomerOrderLine } from './customerOrderLine';
 import type { CustomerOrderStatusValue } from './customerOrderStatusValue';
+import type { OrderStatusEvent } from './orderStatusEvent';
 
 export interface CustomerOrderStatus {
   reference: string;
+  createdAt: Date;
+  items: CustomerOrderLine[];
+  /** @minimum 0 */
+  knownSubtotalDzd: number;
+  /**
+     * @minimum 0
+     * @nullable
+     */
+  requestedTotalDzd: number | null;
+  /** @minimum 0 */
+  unpricedCount: number;
   status: CustomerOrderStatusValue;
   updatedAt: Date;
+  statusHistory: OrderStatusEvent[];
 }

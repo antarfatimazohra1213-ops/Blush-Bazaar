@@ -21,7 +21,17 @@ export interface CustomerOrderLine {
      * @minLength 1
      * @maxLength 120
      */
+  gameNameAr?: string;
+  /**
+     * @minLength 1
+     * @maxLength 120
+     */
   itemLabel: string;
+  /**
+     * @minLength 1
+     * @maxLength 120
+     */
+  itemLabelAr?: string;
   /**
      * @minimum 1
      * @maximum 99

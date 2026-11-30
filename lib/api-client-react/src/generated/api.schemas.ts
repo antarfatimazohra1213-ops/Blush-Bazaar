@@ -16,7 +16,14 @@ export const CustomerOrderStatusValue = {
   pending: 'pending',
   accepted: 'accepted',
   rejected: 'rejected',
+  processing: 'processing',
+  completed: 'completed',
 } as const;
+
+export interface OrderStatusEvent {
+  status: CustomerOrderStatusValue;
+  changedAt: string;
+}
 
 export interface CustomerOrderLine {
   /**
@@ -33,7 +40,17 @@ export interface CustomerOrderLine {
      * @minLength 1
      * @maxLength 120
      */
+  gameNameAr?: string;
+  /**
+     * @minLength 1
+     * @maxLength 120
+     */
   itemLabel: string;
+  /**
+     * @minLength 1
+     * @maxLength 120
+     */
+  itemLabelAr?: string;
   /**
      * @minimum 1
      * @maximum 99
@@ -123,8 +140,20 @@ export interface CustomerOrderCreated {
 
 export interface CustomerOrderStatus {
   reference: string;
+  createdAt: string;
+  items: CustomerOrderLine[];
+  /** @minimum 0 */
+  knownSubtotalDzd: number;
+  /**
+     * @minimum 0
+     * @nullable
+     */
+  requestedTotalDzd: number | null;
+  /** @minimum 0 */
+  unpricedCount: number;
   status: CustomerOrderStatusValue;
   updatedAt: string;
+  statusHistory: OrderStatusEvent[];
 }
 
 export interface CustomerOrderStatusUpdate {
@@ -146,6 +175,7 @@ export interface AdminOrder {
   status: CustomerOrderStatusValue;
   createdAt: string;
   updatedAt: string;
+  statusHistory: OrderStatusEvent[];
 }
 
 export interface AdminOrdersResponse {
@@ -175,5 +205,10 @@ export type GetAdminOrdersParams = {
  */
 page?: number;
 status?: CustomerOrderStatusValue;
+/**
+ * @minLength 1
+ * @maxLength 24
+ */
+search?: string;
 };
 
