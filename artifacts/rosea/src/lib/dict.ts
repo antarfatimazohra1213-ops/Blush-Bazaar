@@ -25,7 +25,7 @@ export const en = {
   header: {
     search: "Search games", openMenu: "Open menu", closeMenu: "Close menu", menu: "Menu", home: "Celestia home",
     cart: (n: number) => `Cart, ${n} ${n === 1 ? "item" : "items"}`, cartShort: "Cart",
-    switchTo: "العربية", switchLabel: "Switch to Arabic", language: "Language", skip: "Skip to content",
+    switchTo: "العربية", switchLabel: "Switch to Arabic", language: "Language", skip: "Skip to content", scrollTop: "Back to top",
     whatsapp: "Message us on WhatsApp", closeSearch: "Close search",
   },
   auth: {
@@ -209,7 +209,7 @@ export const ar: Dict = {
   header: {
     search: "البحث عن لعبة", openMenu: "فتح القائمة", closeMenu: "إغلاق القائمة", menu: "القائمة", home: "الصفحة الرئيسية لسيليستيا",
     cart: (n: number) => `السلة، ${n} ${n === 1 ? "عنصر" : "عناصر"}`, cartShort: "السلة",
-    switchTo: "English", switchLabel: "التبديل إلى الإنجليزية", language: "اللغة", skip: "الانتقال إلى المحتوى",
+    switchTo: "English", switchLabel: "التبديل إلى الإنجليزية", language: "اللغة", skip: "الانتقال إلى المحتوى", scrollTop: "العودة إلى الأعلى",
     whatsapp: "التواصل عبر واتساب", closeSearch: "إغلاق البحث",
   },
   auth: {

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { Link, useLocation, useSearch } from "wouter";
-import { AnimatePresence, motion } from "framer-motion";
-import { Languages, Menu, Search, ShoppingBag, X } from "lucide-react";
+import { AnimatePresence, MotionConfig, motion, useReducedMotion } from "framer-motion";
+import { ArrowUp, Languages, Menu, Search, ShoppingBag, X } from "lucide-react";
 import { useClerk, useUser } from "@clerk/react";
 import { SiWhatsapp } from "react-icons/si";
 import { Logo, Sparkle, Wordmark } from "./logo";
@@ -187,11 +187,29 @@ function Header() {
   const isActive = useIsActive();
   const [menu, setMenu] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
+  const [scrolled, setScrolled] = useState(false);
   const prevCount = useRef(count);
   const [bump, setBump] = useState(0);
+  const scrollFrame = useRef<number | null>(null);
 
   useEffect(() => { setMenu(false); setSearchOpen(false); }, [location, search]);
   useEffect(() => { if (count > prevCount.current) setBump((b) => b + 1); prevCount.current = count; }, [count]);
+  useEffect(() => {
+    const update = () => {
+      if (scrollFrame.current !== null) return;
+      scrollFrame.current = window.requestAnimationFrame(() => {
+        scrollFrame.current = null;
+        const next = window.scrollY > 12;
+        setScrolled((current) => current === next ? current : next);
+      });
+    };
+    update();
+    window.addEventListener("scroll", update, { passive: true });
+    return () => {
+      window.removeEventListener("scroll", update);
+      if (scrollFrame.current !== null) window.cancelAnimationFrame(scrollFrame.current);
+    };
+  }, []);
   useEffect(() => {
     if (!searchOpen) return;
     const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") setSearchOpen(false); };
@@ -206,7 +224,7 @@ function Header() {
       <div className="bg-[hsl(var(--wine))] px-4 py-2 text-center text-[11px] font-semibold leading-snug text-[hsl(30_50%_96%)] sm:text-xs" data-testid="text-announcement">
         <Sparkle className="me-1.5 inline h-3 w-3 -translate-y-px text-[hsl(var(--primary))]" />{t.announce}
       </div>
-      <header className="sticky top-0 z-40 border-b border-border/70 bg-background/90 backdrop-blur-xl">
+      <header className={`sticky top-0 z-40 border-b border-border/70 backdrop-blur-xl transition-[background-color,border-color,box-shadow] duration-300 ${scrolled ? "bg-background/95 shadow-[0_10px_28px_-24px_hsl(343_50%_25%/.7)]" : "bg-background/90 shadow-none"}`}>
         <div className="mx-auto flex h-[68px] max-w-6xl items-center justify-between gap-1 px-3 sm:gap-3 sm:px-5">
           <span className="shrink-0"><Logo /></span>
           <nav aria-label={t.nav.main} className="hidden items-center gap-1.5 lg:flex">
@@ -247,6 +265,51 @@ function Header() {
       </header>
       <Drawer open={menu} onClose={() => setMenu(false)} />
     </>
+  );
+}
+
+function ScrollToTopButton() {
+  const { t } = useI18n();
+  const [visible, setVisible] = useState(false);
+  const reduceMotion = useReducedMotion() ?? false;
+  const frame = useRef<number | null>(null);
+
+  useEffect(() => {
+    const update = () => {
+      if (frame.current !== null) return;
+      frame.current = window.requestAnimationFrame(() => {
+        frame.current = null;
+        const next = window.scrollY > 480;
+        setVisible((current) => current === next ? current : next);
+      });
+    };
+    update();
+    window.addEventListener("scroll", update, { passive: true });
+    return () => {
+      window.removeEventListener("scroll", update);
+      if (frame.current !== null) window.cancelAnimationFrame(frame.current);
+    };
+  }, []);
+
+  return (
+    <AnimatePresence>
+      {visible && (
+        <motion.button type="button" aria-label={t.header.scrollTop} title={t.header.scrollTop}
+          data-testid="button-scroll-top"
+          initial={reduceMotion ? false : { opacity: 0, y: 8, scale: 0.92 }}
+          animate={{ opacity: 1, y: 0, scale: 1 }}
+          exit={reduceMotion ? undefined : { opacity: 0, y: 6, scale: 0.94 }}
+          transition={{ duration: reduceMotion ? 0 : 0.18, ease: "easeOut" }}
+          onClick={() => window.scrollTo({
+            top: 0,
+            behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth",
+          })}
+          className="btn-rose fixed bottom-5 end-5 z-30 grid h-12 w-12 place-items-center rounded-full shadow-lg"
+        >
+          <ArrowUp className="h-5 w-5" />
+        </motion.button>
+      )}
+    </AnimatePresence>
   );
 }
 
@@ -313,8 +376,45 @@ export function Layout({ children }: { children: ReactNode }) {
     const timeout = window.setTimeout(() => setSparkleRoute(null), 760);
     return () => window.clearTimeout(timeout);
   }, [routeKey]);
+  useEffect(() => {
+    const root = document.getElementById("main");
+    if (!root) return;
+
+    const revealPending = () => {
+      root.querySelectorAll<HTMLElement>('[data-scroll-reveal="pending"]')
+        .forEach((element) => { element.dataset.scrollReveal = "visible"; });
+    };
+    const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (reducedMotion || !("IntersectionObserver" in window)) {
+      revealPending();
+      const changes = new MutationObserver(revealPending);
+      changes.observe(root, { childList: true, subtree: true });
+      return () => changes.disconnect();
+    }
+
+    const observer = new IntersectionObserver((entries) => {
+      entries.forEach((entry) => {
+        if (!entry.isIntersecting) return;
+        const element = entry.target as HTMLElement;
+        element.dataset.scrollReveal = "visible";
+        observer.unobserve(element);
+      });
+    }, { threshold: 0.08, rootMargin: "0px 0px -36px 0px" });
+    const observePending = () => {
+      root.querySelectorAll<HTMLElement>('[data-scroll-reveal="pending"]')
+        .forEach((element) => observer.observe(element));
+    };
+    observePending();
+    const changes = new MutationObserver(observePending);
+    changes.observe(root, { childList: true, subtree: true });
+    return () => {
+      changes.disconnect();
+      observer.disconnect();
+    };
+  }, [routeKey]);
 
   return (
+    <MotionConfig reducedMotion="user">
     <div className="flex min-h-[100dvh] flex-col overflow-x-clip">
       <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:start-4 focus:top-4 focus:z-50 focus:rounded-full focus:bg-primary focus:px-4 focus:py-2">{t.header.skip}</a>
       {sparkleRoute && (
@@ -346,7 +446,9 @@ export function Layout({ children }: { children: ReactNode }) {
           {children}
         </motion.div>
       </main>
+      <ScrollToTopButton />
       <Footer />
     </div>
+    </MotionConfig>
   );
 }

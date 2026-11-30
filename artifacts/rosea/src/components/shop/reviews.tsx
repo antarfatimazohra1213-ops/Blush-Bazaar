@@ -1,6 +1,7 @@
 import { useRef } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { ChevronLeft, ChevronRight, Star } from "lucide-react";
+import { Sparkle } from "./logo";
 import { useI18n } from "@/lib/i18n";
 import { getPublicReviews, type PublicReview } from "@/lib/reviews-api";
 
@@ -19,7 +20,7 @@ function ReviewCard({ review }: { review: PublicReview }) {
   const date = new Intl.DateTimeFormat(lang === "ar" ? "ar-DZ" : "en-DZ", { dateStyle: "medium" })
     .format(new Date(review.createdAt));
   return (
-    <article data-card className="soft-card w-[82%] max-w-[320px] shrink-0 snap-start rounded-[1.6rem] p-5 sm:w-[280px]">
+    <article data-card data-scroll-reveal="pending" className="soft-card w-[82%] max-w-[320px] shrink-0 snap-start rounded-[1.6rem] p-5 sm:w-[280px]">
       <div className="flex items-center justify-between gap-3">
         <ReviewStars rating={review.rating} label={t.reviews.starsLabel(review.rating)} />
         <time dateTime={review.createdAt} className="text-xs text-muted-foreground">{date}</time>
@@ -54,7 +55,7 @@ export function ApprovedReviews({ limit }: { limit?: number }) {
     queryFn: getPublicReviews,
     staleTime: 30_000,
   });
-  if (isPending) return <p className="py-8 text-center text-sm text-muted-foreground">{t.reviews.loading}</p>;
+  if (isPending) return <p role="status" aria-live="polite" className="flex items-center justify-center gap-2 py-8 text-center text-sm text-muted-foreground"><Sparkle className="loading-sparkle h-4 w-4 text-[hsl(var(--rose))]" />{t.reviews.loading}</p>;
   if (isError || !data) return <p className="py-8 text-center text-sm text-muted-foreground" role="status">{t.reviews.loadError}</p>;
   const reviews = limit ? data.reviews.slice(0, limit) : data.reviews;
   return (
@@ -85,7 +86,7 @@ export function ReviewsCarousel() {
     // In RTL, "next" content lies to the left (negative scrollLeft).
     el.scrollBy({ left: step * w * (dir === "rtl" ? -1 : 1), behavior: "smooth" });
   };
-  if (isPending) return <p className="py-8 text-center text-sm text-muted-foreground">{t.reviews.loading}</p>;
+  if (isPending) return <p role="status" aria-live="polite" className="flex items-center justify-center gap-2 py-8 text-center text-sm text-muted-foreground"><Sparkle className="loading-sparkle h-4 w-4 text-[hsl(var(--rose))]" />{t.reviews.loading}</p>;
   if (isError || !data) return <p className="py-8 text-center text-sm text-muted-foreground" role="status">{t.reviews.loadError}</p>;
   if (!data.reviews.length) {
     return (
