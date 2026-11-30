@@ -5,6 +5,7 @@ import { createOrdersRouter } from "./orders";
 import { requireStoreAdmin } from "../middlewares/storeAdmin";
 import type { OrderEmailEvent, OrderStatusEmailData } from "../lib/order-status-email";
 import { adminPushNotificationDependencies, type AdminPushNotificationDependencies } from "../lib/admin-push-notifications";
+import { createBannersRouter } from "./banners";
 
 export function createApiRouter(
   adminGuard: RequestHandler = requireStoreAdmin,
@@ -20,6 +21,7 @@ export function createApiRouter(
   });
   router.use(reviewsRouter);
   router.use(createOrdersRouter(adminGuard, emailSender, pushNotifications));
+  router.use(createBannersRouter(adminGuard));
 
   return router;
 }

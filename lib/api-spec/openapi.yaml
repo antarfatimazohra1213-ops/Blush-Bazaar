@@ -546,8 +546,275 @@ paths:
           description: Order not found
         "409":
           description: The order has not reached that status or the email is already being sent
+  /banners:
+    get:
+      operationId: getPromotionalBanners
+      tags: [banners]
+      summary: List active homepage banners in display order
+      responses:
+        "200":
+          description: Public promotional banners
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/PromotionalBanner"
+  /banners/{id}/image:
+    get:
+      operationId: getPromotionalBannerImage
+      tags: [banners]
+      summary: Serve an active banner image
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "200":
+          description: Optimized banner image
+          content:
+            image/webp:
+              schema: { type: string, format: binary }
+        "404":
+          description: No active banner image found
+  /admin/banners:
+    get:
+      operationId: getAdminBanners
+      tags: [admin]
+      summary: List all homepage banners for the authorized store administrator
+      responses:
+        "200":
+          description: Banners including inactive ones
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/PromotionalBanner"
+        "401": { description: Sign-in required }
+        "403": { description: Administrator access required }
+    post:
+      operationId: createAdminBanner
+      tags: [admin]
+      summary: Add a banner using a validated uploaded image
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PromotionalBannerCreate"
+      responses:
+        "201":
+          description: Banner created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PromotionalBanner"
+        "400": { description: Invalid banner or unfinished image }
+        "401": { description: Sign-in required }
+        "403": { description: Administrator access required }
+  /admin/banners/reorder:
+    put:
+      operationId: reorderAdminBanners
+      tags: [admin]
+      summary: Save the complete banner display order atomically
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PromotionalBannerOrder"
+      responses:
+        "200":
+          description: Reordered banners
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/PromotionalBanner"
+        "400": { description: IDs must contain every current banner exactly once }
+        "401": { description: Sign-in required }
+        "403": { description: Administrator access required }
+        "409": { description: Banner list changed; refresh before reordering }
+  /admin/banners/{id}:
+    patch:
+      operationId: updateAdminBanner
+      tags: [admin]
+      summary: Edit, activate, deactivate, or replace a banner image
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PromotionalBannerUpdate"
+      responses:
+        "200":
+          description: Updated banner
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PromotionalBanner"
+        "400": { description: Invalid banner or unfinished image }
+        "401": { description: Sign-in required }
+        "403": { description: Administrator access required }
+        "404": { description: Banner not found }
+    delete:
+      operationId: deleteAdminBanner
+      tags: [admin]
+      summary: Permanently remove a promotional banner
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "200":
+          description: Banner removed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PromotionalBannerDeleted"
+        "401": { description: Sign-in required }
+        "403": { description: Administrator access required }
+        "404": { description: Banner not found }
+  /admin/banners/{id}/image:
+    get:
+      operationId: getAdminBannerImage
+      tags: [admin]
+      summary: Preview an uploaded banner including inactive banners
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "200":
+          description: Private admin preview of optimized banner
+          content:
+            image/webp:
+              schema: { type: string, format: binary }
+        "401": { description: Sign-in required }
+        "403": { description: Administrator access required }
+        "404": { description: Banner not found }
+  /admin/banner-images:
+    post:
+      operationId: requestAdminBannerUpload
+      tags: [admin]
+      summary: Request a private direct image upload URL
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PromotionalBannerUploadInput"
+      responses:
+        "201":
+          description: Direct upload destination
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PromotionalBannerUpload"
+        "400": { description: Invalid file type or size }
+        "401": { description: Sign-in required }
+        "403": { description: Administrator access required }
+  /admin/banner-images/{id}/complete:
+    post:
+      operationId: completeAdminBannerUpload
+      tags: [admin]
+      summary: Validate and optimize a previously uploaded banner image
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "200":
+          description: Image validated and optimized
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PromotionalBannerImageReady"
+        "400": { description: "Invalid image bytes, dimensions, or size" }
+        "401": { description: Sign-in required }
+        "403": { description: Administrator access required }
+        "404": { description: Upload not found }
 components:
   schemas:
+    PromotionalBanner:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        titleEn: { type: string }
+        titleAr: { type: string }
+        destination: { type: [string, "null"] }
+        imageUrl: { type: string }
+        active: { type: boolean }
+        position: { type: integer }
+        width: { type: integer }
+        height: { type: integer }
+        isBuiltin: { type: boolean }
+      required: [id, titleEn, titleAr, destination, imageUrl, active, position, width, height, isBuiltin]
+    PromotionalBannerCreate:
+      type: object
+      properties:
+        titleEn: { type: string, minLength: 1, maxLength: 120 }
+        titleAr: { type: string, minLength: 1, maxLength: 120 }
+        destination: { type: [string, "null"], maxLength: 2048 }
+        active: { type: boolean }
+        imageId: { type: string, format: uuid }
+      required: [titleEn, titleAr, imageId, active]
+    PromotionalBannerUpdate:
+      type: object
+      properties:
+        titleEn: { type: string, minLength: 1, maxLength: 120 }
+        titleAr: { type: string, minLength: 1, maxLength: 120 }
+        destination: { type: [string, "null"], maxLength: 2048 }
+        active: { type: boolean }
+        imageId: { type: string, format: uuid }
+    PromotionalBannerOrder:
+      type: object
+      properties:
+        ids:
+          type: array
+          minItems: 1
+          maxItems: 50
+          uniqueItems: true
+          items: { type: string, format: uuid }
+      required: [ids]
+    PromotionalBannerDeleted:
+      type: object
+      properties:
+        deleted: { type: boolean }
+      required: [deleted]
+    PromotionalBannerUploadInput:
+      type: object
+      properties:
+        fileName: { type: string, minLength: 1, maxLength: 200 }
+        contentType:
+          type: string
+          enum: [image/jpeg, image/png, image/webp]
+        sizeBytes: { type: integer, minimum: 1, maximum: 8388608 }
+      required: [fileName, contentType, sizeBytes]
+    PromotionalBannerUpload:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        uploadUrl: { type: string, format: uri }
+      required: [id, uploadUrl]
+    PromotionalBannerImageReady:
+      type: object
+      properties:
+        imageId: { type: string, format: uuid }
+        width: { type: integer }
+        height: { type: integer }
+      required: [imageId, width, height]
     HealthStatus:
       type: object
       properties:

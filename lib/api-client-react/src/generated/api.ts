@@ -49,7 +49,15 @@ import type {
   OrderPaymentMethodsResponse,
   PaymentProofUploadComplete,
   PaymentProofUploadRequest,
-  PaymentProofUploadUrl
+  PaymentProofUploadUrl,
+  PromotionalBanner,
+  PromotionalBannerCreate,
+  PromotionalBannerDeleted,
+  PromotionalBannerImageReady,
+  PromotionalBannerOrder,
+  PromotionalBannerUpdate,
+  PromotionalBannerUpload,
+  PromotionalBannerUploadInput
 } from './api.schemas';
 
 import { customFetch } from '../custom-fetch';
@@ -2044,5 +2052,910 @@ export const useRetryAdminOrderEmail = <TError = ErrorType<void>,
         TContext
       > => {
       return useMutation(getRetryAdminOrderEmailMutationOptions(options), queryClient);
+    }
+
+export const getGetPromotionalBannersUrl = () => {
+
+
+
+
+  return `/api/banners`
+}
+
+/**
+ * @summary List active homepage banners in display order
+ */
+export const getPromotionalBanners = async ( options?: Parameters<typeof customFetch>[1]): Promise<PromotionalBanner[]> => {
+
+  return customFetch<PromotionalBanner[]>(getGetPromotionalBannersUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetPromotionalBannersQueryKey = () => {
+    return [
+    `/api/banners`
+    ] as const;
+    }
+
+
+export const getGetPromotionalBannersQueryOptions = <TData = Awaited<ReturnType<typeof getPromotionalBanners>>, TError = ErrorType<unknown>>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPromotionalBanners>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetPromotionalBannersQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getPromotionalBanners>>> = ({ signal }) => getPromotionalBanners({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getPromotionalBanners>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetPromotionalBannersQueryResult = NonNullable<Awaited<ReturnType<typeof getPromotionalBanners>>>
+export type GetPromotionalBannersQueryError = ErrorType<unknown>
+
+
+export function useGetPromotionalBanners<TData = Awaited<ReturnType<typeof getPromotionalBanners>>, TError = ErrorType<unknown>>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPromotionalBanners>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getPromotionalBanners>>,
+          TError,
+          Awaited<ReturnType<typeof getPromotionalBanners>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetPromotionalBanners<TData = Awaited<ReturnType<typeof getPromotionalBanners>>, TError = ErrorType<unknown>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPromotionalBanners>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getPromotionalBanners>>,
+          TError,
+          Awaited<ReturnType<typeof getPromotionalBanners>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetPromotionalBanners<TData = Awaited<ReturnType<typeof getPromotionalBanners>>, TError = ErrorType<unknown>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPromotionalBanners>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary List active homepage banners in display order
+ */
+
+export function useGetPromotionalBanners<TData = Awaited<ReturnType<typeof getPromotionalBanners>>, TError = ErrorType<unknown>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPromotionalBanners>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetPromotionalBannersQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getGetPromotionalBannerImageUrl = (id: string,) => {
+
+
+
+
+  return `/api/banners/${id}/image`
+}
+
+/**
+ * @summary Serve an active banner image
+ */
+export const getPromotionalBannerImage = async (id: string, options?: Parameters<typeof customFetch>[1]): Promise<Blob> => {
+
+  return customFetch<Blob>(getGetPromotionalBannerImageUrl(id),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetPromotionalBannerImageQueryKey = (id: string,) => {
+    return [
+    `/api/banners/${id}/image`
+    ] as const;
+    }
+
+
+export const getGetPromotionalBannerImageQueryOptions = <TData = Awaited<ReturnType<typeof getPromotionalBannerImage>>, TError = ErrorType<void>>(id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPromotionalBannerImage>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetPromotionalBannerImageQueryKey(id);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getPromotionalBannerImage>>> = ({ signal }) => getPromotionalBannerImage(id, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: id !== null && id !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getPromotionalBannerImage>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetPromotionalBannerImageQueryResult = NonNullable<Awaited<ReturnType<typeof getPromotionalBannerImage>>>
+export type GetPromotionalBannerImageQueryError = ErrorType<void>
+
+
+export function useGetPromotionalBannerImage<TData = Awaited<ReturnType<typeof getPromotionalBannerImage>>, TError = ErrorType<void>>(
+ id: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPromotionalBannerImage>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getPromotionalBannerImage>>,
+          TError,
+          Awaited<ReturnType<typeof getPromotionalBannerImage>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetPromotionalBannerImage<TData = Awaited<ReturnType<typeof getPromotionalBannerImage>>, TError = ErrorType<void>>(
+ id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPromotionalBannerImage>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getPromotionalBannerImage>>,
+          TError,
+          Awaited<ReturnType<typeof getPromotionalBannerImage>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetPromotionalBannerImage<TData = Awaited<ReturnType<typeof getPromotionalBannerImage>>, TError = ErrorType<void>>(
+ id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPromotionalBannerImage>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary Serve an active banner image
+ */
+
+export function useGetPromotionalBannerImage<TData = Awaited<ReturnType<typeof getPromotionalBannerImage>>, TError = ErrorType<void>>(
+ id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPromotionalBannerImage>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetPromotionalBannerImageQueryOptions(id,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getGetAdminBannersUrl = () => {
+
+
+
+
+  return `/api/admin/banners`
+}
+
+/**
+ * @summary List all homepage banners for the authorized store administrator
+ */
+export const getAdminBanners = async ( options?: Parameters<typeof customFetch>[1]): Promise<PromotionalBanner[]> => {
+
+  return customFetch<PromotionalBanner[]>(getGetAdminBannersUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetAdminBannersQueryKey = () => {
+    return [
+    `/api/admin/banners`
+    ] as const;
+    }
+
+
+export const getGetAdminBannersQueryOptions = <TData = Awaited<ReturnType<typeof getAdminBanners>>, TError = ErrorType<void>>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAdminBanners>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetAdminBannersQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getAdminBanners>>> = ({ signal }) => getAdminBanners({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getAdminBanners>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetAdminBannersQueryResult = NonNullable<Awaited<ReturnType<typeof getAdminBanners>>>
+export type GetAdminBannersQueryError = ErrorType<void>
+
+
+export function useGetAdminBanners<TData = Awaited<ReturnType<typeof getAdminBanners>>, TError = ErrorType<void>>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAdminBanners>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getAdminBanners>>,
+          TError,
+          Awaited<ReturnType<typeof getAdminBanners>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetAdminBanners<TData = Awaited<ReturnType<typeof getAdminBanners>>, TError = ErrorType<void>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAdminBanners>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getAdminBanners>>,
+          TError,
+          Awaited<ReturnType<typeof getAdminBanners>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetAdminBanners<TData = Awaited<ReturnType<typeof getAdminBanners>>, TError = ErrorType<void>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAdminBanners>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary List all homepage banners for the authorized store administrator
+ */
+
+export function useGetAdminBanners<TData = Awaited<ReturnType<typeof getAdminBanners>>, TError = ErrorType<void>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAdminBanners>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetAdminBannersQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getCreateAdminBannerUrl = () => {
+
+
+
+
+  return `/api/admin/banners`
+}
+
+/**
+ * @summary Add a banner using a validated uploaded image
+ */
+export const createAdminBanner = async (promotionalBannerCreate: PromotionalBannerCreate, options?: Parameters<typeof customFetch>[1]): Promise<PromotionalBanner> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<PromotionalBanner>(getCreateAdminBannerUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(promotionalBannerCreate)
+  }
+);}
+
+
+
+
+
+export const getCreateAdminBannerMutationKey = () => ['createAdminBanner'] as const;
+
+export const getCreateAdminBannerMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createAdminBanner>>, TError,CreateAdminBannerMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof createAdminBanner>>, TError,CreateAdminBannerMutationVariables, TContext> => {
+
+const mutationKey = getCreateAdminBannerMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createAdminBanner>>, CreateAdminBannerMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  createAdminBanner(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreateAdminBannerMutationResult = NonNullable<Awaited<ReturnType<typeof createAdminBanner>>>
+    export type CreateAdminBannerMutationBody = BodyType<PromotionalBannerCreate>
+    export type CreateAdminBannerMutationError = ErrorType<void>
+    export type CreateAdminBannerMutationVariables = {data: BodyType<PromotionalBannerCreate>}
+
+    /**
+ * @summary Add a banner using a validated uploaded image
+ */
+export const useCreateAdminBanner = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createAdminBanner>>, TError,CreateAdminBannerMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof createAdminBanner>>,
+        TError,
+        CreateAdminBannerMutationVariables,
+        TContext
+      > => {
+      return useMutation(getCreateAdminBannerMutationOptions(options), queryClient);
+    }
+
+export const getReorderAdminBannersUrl = () => {
+
+
+
+
+  return `/api/admin/banners/reorder`
+}
+
+/**
+ * @summary Save the complete banner display order atomically
+ */
+export const reorderAdminBanners = async (promotionalBannerOrder: PromotionalBannerOrder, options?: Parameters<typeof customFetch>[1]): Promise<PromotionalBanner[]> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<PromotionalBanner[]>(getReorderAdminBannersUrl(),
+  {
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(promotionalBannerOrder)
+  }
+);}
+
+
+
+
+
+export const getReorderAdminBannersMutationKey = () => ['reorderAdminBanners'] as const;
+
+export const getReorderAdminBannersMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof reorderAdminBanners>>, TError,ReorderAdminBannersMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof reorderAdminBanners>>, TError,ReorderAdminBannersMutationVariables, TContext> => {
+
+const mutationKey = getReorderAdminBannersMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof reorderAdminBanners>>, ReorderAdminBannersMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  reorderAdminBanners(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ReorderAdminBannersMutationResult = NonNullable<Awaited<ReturnType<typeof reorderAdminBanners>>>
+    export type ReorderAdminBannersMutationBody = BodyType<PromotionalBannerOrder>
+    export type ReorderAdminBannersMutationError = ErrorType<void>
+    export type ReorderAdminBannersMutationVariables = {data: BodyType<PromotionalBannerOrder>}
+
+    /**
+ * @summary Save the complete banner display order atomically
+ */
+export const useReorderAdminBanners = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof reorderAdminBanners>>, TError,ReorderAdminBannersMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof reorderAdminBanners>>,
+        TError,
+        ReorderAdminBannersMutationVariables,
+        TContext
+      > => {
+      return useMutation(getReorderAdminBannersMutationOptions(options), queryClient);
+    }
+
+export const getUpdateAdminBannerUrl = (id: string,) => {
+
+
+
+
+  return `/api/admin/banners/${id}`
+}
+
+/**
+ * @summary Edit, activate, deactivate, or replace a banner image
+ */
+export const updateAdminBanner = async (id: string,
+    promotionalBannerUpdate: PromotionalBannerUpdate, options?: Parameters<typeof customFetch>[1]): Promise<PromotionalBanner> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<PromotionalBanner>(getUpdateAdminBannerUrl(id),
+  {
+    ...options,
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(promotionalBannerUpdate)
+  }
+);}
+
+
+
+
+
+export const getUpdateAdminBannerMutationKey = () => ['updateAdminBanner'] as const;
+
+export const getUpdateAdminBannerMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateAdminBanner>>, TError,UpdateAdminBannerMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof updateAdminBanner>>, TError,UpdateAdminBannerMutationVariables, TContext> => {
+
+const mutationKey = getUpdateAdminBannerMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateAdminBanner>>, UpdateAdminBannerMutationVariables> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  updateAdminBanner(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpdateAdminBannerMutationResult = NonNullable<Awaited<ReturnType<typeof updateAdminBanner>>>
+    export type UpdateAdminBannerMutationBody = BodyType<PromotionalBannerUpdate>
+    export type UpdateAdminBannerMutationError = ErrorType<void>
+    export type UpdateAdminBannerMutationVariables = {id: string;data: BodyType<PromotionalBannerUpdate>}
+
+    /**
+ * @summary Edit, activate, deactivate, or replace a banner image
+ */
+export const useUpdateAdminBanner = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateAdminBanner>>, TError,UpdateAdminBannerMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof updateAdminBanner>>,
+        TError,
+        UpdateAdminBannerMutationVariables,
+        TContext
+      > => {
+      return useMutation(getUpdateAdminBannerMutationOptions(options), queryClient);
+    }
+
+export const getDeleteAdminBannerUrl = (id: string,) => {
+
+
+
+
+  return `/api/admin/banners/${id}`
+}
+
+/**
+ * @summary Permanently remove a promotional banner
+ */
+export const deleteAdminBanner = async (id: string, options?: Parameters<typeof customFetch>[1]): Promise<PromotionalBannerDeleted> => {
+
+  return customFetch<PromotionalBannerDeleted>(getDeleteAdminBannerUrl(id),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+
+
+export const getDeleteAdminBannerMutationKey = () => ['deleteAdminBanner'] as const;
+
+export const getDeleteAdminBannerMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteAdminBanner>>, TError,DeleteAdminBannerMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof deleteAdminBanner>>, TError,DeleteAdminBannerMutationVariables, TContext> => {
+
+const mutationKey = getDeleteAdminBannerMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof deleteAdminBanner>>, DeleteAdminBannerMutationVariables> = (props) => {
+          const {id} = props ?? {};
+
+          return  deleteAdminBanner(id,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type DeleteAdminBannerMutationResult = NonNullable<Awaited<ReturnType<typeof deleteAdminBanner>>>
+
+    export type DeleteAdminBannerMutationError = ErrorType<void>
+    export type DeleteAdminBannerMutationVariables = {id: string}
+
+    /**
+ * @summary Permanently remove a promotional banner
+ */
+export const useDeleteAdminBanner = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteAdminBanner>>, TError,DeleteAdminBannerMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof deleteAdminBanner>>,
+        TError,
+        DeleteAdminBannerMutationVariables,
+        TContext
+      > => {
+      return useMutation(getDeleteAdminBannerMutationOptions(options), queryClient);
+    }
+
+export const getGetAdminBannerImageUrl = (id: string,) => {
+
+
+
+
+  return `/api/admin/banners/${id}/image`
+}
+
+/**
+ * @summary Preview an uploaded banner including inactive banners
+ */
+export const getAdminBannerImage = async (id: string, options?: Parameters<typeof customFetch>[1]): Promise<Blob> => {
+
+  return customFetch<Blob>(getGetAdminBannerImageUrl(id),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetAdminBannerImageQueryKey = (id: string,) => {
+    return [
+    `/api/admin/banners/${id}/image`
+    ] as const;
+    }
+
+
+export const getGetAdminBannerImageQueryOptions = <TData = Awaited<ReturnType<typeof getAdminBannerImage>>, TError = ErrorType<void>>(id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAdminBannerImage>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetAdminBannerImageQueryKey(id);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getAdminBannerImage>>> = ({ signal }) => getAdminBannerImage(id, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: id !== null && id !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getAdminBannerImage>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetAdminBannerImageQueryResult = NonNullable<Awaited<ReturnType<typeof getAdminBannerImage>>>
+export type GetAdminBannerImageQueryError = ErrorType<void>
+
+
+export function useGetAdminBannerImage<TData = Awaited<ReturnType<typeof getAdminBannerImage>>, TError = ErrorType<void>>(
+ id: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAdminBannerImage>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getAdminBannerImage>>,
+          TError,
+          Awaited<ReturnType<typeof getAdminBannerImage>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetAdminBannerImage<TData = Awaited<ReturnType<typeof getAdminBannerImage>>, TError = ErrorType<void>>(
+ id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAdminBannerImage>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getAdminBannerImage>>,
+          TError,
+          Awaited<ReturnType<typeof getAdminBannerImage>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetAdminBannerImage<TData = Awaited<ReturnType<typeof getAdminBannerImage>>, TError = ErrorType<void>>(
+ id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAdminBannerImage>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary Preview an uploaded banner including inactive banners
+ */
+
+export function useGetAdminBannerImage<TData = Awaited<ReturnType<typeof getAdminBannerImage>>, TError = ErrorType<void>>(
+ id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAdminBannerImage>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetAdminBannerImageQueryOptions(id,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getRequestAdminBannerUploadUrl = () => {
+
+
+
+
+  return `/api/admin/banner-images`
+}
+
+/**
+ * @summary Request a private direct image upload URL
+ */
+export const requestAdminBannerUpload = async (promotionalBannerUploadInput: PromotionalBannerUploadInput, options?: Parameters<typeof customFetch>[1]): Promise<PromotionalBannerUpload> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<PromotionalBannerUpload>(getRequestAdminBannerUploadUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(promotionalBannerUploadInput)
+  }
+);}
+
+
+
+
+
+export const getRequestAdminBannerUploadMutationKey = () => ['requestAdminBannerUpload'] as const;
+
+export const getRequestAdminBannerUploadMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof requestAdminBannerUpload>>, TError,RequestAdminBannerUploadMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof requestAdminBannerUpload>>, TError,RequestAdminBannerUploadMutationVariables, TContext> => {
+
+const mutationKey = getRequestAdminBannerUploadMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof requestAdminBannerUpload>>, RequestAdminBannerUploadMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  requestAdminBannerUpload(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type RequestAdminBannerUploadMutationResult = NonNullable<Awaited<ReturnType<typeof requestAdminBannerUpload>>>
+    export type RequestAdminBannerUploadMutationBody = BodyType<PromotionalBannerUploadInput>
+    export type RequestAdminBannerUploadMutationError = ErrorType<void>
+    export type RequestAdminBannerUploadMutationVariables = {data: BodyType<PromotionalBannerUploadInput>}
+
+    /**
+ * @summary Request a private direct image upload URL
+ */
+export const useRequestAdminBannerUpload = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof requestAdminBannerUpload>>, TError,RequestAdminBannerUploadMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof requestAdminBannerUpload>>,
+        TError,
+        RequestAdminBannerUploadMutationVariables,
+        TContext
+      > => {
+      return useMutation(getRequestAdminBannerUploadMutationOptions(options), queryClient);
+    }
+
+export const getCompleteAdminBannerUploadUrl = (id: string,) => {
+
+
+
+
+  return `/api/admin/banner-images/${id}/complete`
+}
+
+/**
+ * @summary Validate and optimize a previously uploaded banner image
+ */
+export const completeAdminBannerUpload = async (id: string, options?: Parameters<typeof customFetch>[1]): Promise<PromotionalBannerImageReady> => {
+
+  return customFetch<PromotionalBannerImageReady>(getCompleteAdminBannerUploadUrl(id),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+
+export const getCompleteAdminBannerUploadMutationKey = () => ['completeAdminBannerUpload'] as const;
+
+export const getCompleteAdminBannerUploadMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof completeAdminBannerUpload>>, TError,CompleteAdminBannerUploadMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof completeAdminBannerUpload>>, TError,CompleteAdminBannerUploadMutationVariables, TContext> => {
+
+const mutationKey = getCompleteAdminBannerUploadMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof completeAdminBannerUpload>>, CompleteAdminBannerUploadMutationVariables> = (props) => {
+          const {id} = props ?? {};
+
+          return  completeAdminBannerUpload(id,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CompleteAdminBannerUploadMutationResult = NonNullable<Awaited<ReturnType<typeof completeAdminBannerUpload>>>
+
+    export type CompleteAdminBannerUploadMutationError = ErrorType<void>
+    export type CompleteAdminBannerUploadMutationVariables = {id: string}
+
+    /**
+ * @summary Validate and optimize a previously uploaded banner image
+ */
+export const useCompleteAdminBannerUpload = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof completeAdminBannerUpload>>, TError,CompleteAdminBannerUploadMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof completeAdminBannerUpload>>,
+        TError,
+        CompleteAdminBannerUploadMutationVariables,
+        TContext
+      > => {
+      return useMutation(getCompleteAdminBannerUploadMutationOptions(options), queryClient);
     }
 

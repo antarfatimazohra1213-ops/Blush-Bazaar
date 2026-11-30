@@ -5,6 +5,106 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
+export interface PromotionalBanner {
+  id: string;
+  titleEn: string;
+  titleAr: string;
+  /** @nullable */
+  destination: string | null;
+  imageUrl: string;
+  active: boolean;
+  position: number;
+  width: number;
+  height: number;
+  isBuiltin: boolean;
+}
+
+export interface PromotionalBannerCreate {
+  /**
+     * @minLength 1
+     * @maxLength 120
+     */
+  titleEn: string;
+  /**
+     * @minLength 1
+     * @maxLength 120
+     */
+  titleAr: string;
+  /**
+     * @maxLength 2048
+     * @nullable
+     */
+  destination?: string | null;
+  active: boolean;
+  imageId: string;
+}
+
+export interface PromotionalBannerUpdate {
+  /**
+     * @minLength 1
+     * @maxLength 120
+     */
+  titleEn?: string;
+  /**
+     * @minLength 1
+     * @maxLength 120
+     */
+  titleAr?: string;
+  /**
+     * @maxLength 2048
+     * @nullable
+     */
+  destination?: string | null;
+  active?: boolean;
+  imageId?: string;
+}
+
+export interface PromotionalBannerOrder {
+  /**
+     * @minItems 1
+     * @maxItems 50
+     */
+  ids: string[];
+}
+
+export interface PromotionalBannerDeleted {
+  deleted: boolean;
+}
+
+export type PromotionalBannerUploadInputContentType = typeof PromotionalBannerUploadInputContentType[keyof typeof PromotionalBannerUploadInputContentType];
+
+
+export const PromotionalBannerUploadInputContentType = {
+  'image/jpeg': 'image/jpeg',
+  'image/png': 'image/png',
+  'image/webp': 'image/webp',
+} as const;
+
+export interface PromotionalBannerUploadInput {
+  /**
+     * @minLength 1
+     * @maxLength 200
+     */
+  fileName: string;
+  contentType: PromotionalBannerUploadInputContentType;
+  /**
+     * @minimum 1
+     * @maximum 8388608
+     */
+  sizeBytes: number;
+}
+
+export interface PromotionalBannerUpload {
+  id: string;
+  uploadUrl: string;
+}
+
+export interface PromotionalBannerImageReady {
+  imageId: string;
+  width: number;
+  height: number;
+}
+
 export interface HealthStatus {
   status: string;
 }

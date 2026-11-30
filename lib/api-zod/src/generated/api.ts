@@ -881,3 +881,202 @@ export const RetryAdminOrderEmailResponse = zod.object({
 })
 
 
+/**
+ * @summary List active homepage banners in display order
+ */
+export const GetPromotionalBannersResponseItem = zod.object({
+  "id": zod.uuid(),
+  "titleEn": zod.string(),
+  "titleAr": zod.string(),
+  "destination": zod.string().nullable(),
+  "imageUrl": zod.string(),
+  "active": zod.boolean(),
+  "position": zod.int(),
+  "width": zod.int(),
+  "height": zod.int(),
+  "isBuiltin": zod.boolean()
+})
+export const GetPromotionalBannersResponse = zod.array(GetPromotionalBannersResponseItem)
+
+
+/**
+ * @summary Serve an active banner image
+ */
+export const GetPromotionalBannerImageParams = zod.object({
+  "id": zod.uuid()
+})
+
+export const GetPromotionalBannerImageResponse = zod.unknown()
+
+
+/**
+ * @summary List all homepage banners for the authorized store administrator
+ */
+export const GetAdminBannersResponseItem = zod.object({
+  "id": zod.uuid(),
+  "titleEn": zod.string(),
+  "titleAr": zod.string(),
+  "destination": zod.string().nullable(),
+  "imageUrl": zod.string(),
+  "active": zod.boolean(),
+  "position": zod.int(),
+  "width": zod.int(),
+  "height": zod.int(),
+  "isBuiltin": zod.boolean()
+})
+export const GetAdminBannersResponse = zod.array(GetAdminBannersResponseItem)
+
+
+/**
+ * @summary Add a banner using a validated uploaded image
+ */
+export const createAdminBannerBodyTitleEnMax = 120;
+
+export const createAdminBannerBodyTitleArMax = 120;
+
+export const createAdminBannerBodyDestinationMax = 2048;
+
+
+
+export const CreateAdminBannerBody = zod.object({
+  "titleEn": zod.string().min(1).max(createAdminBannerBodyTitleEnMax),
+  "titleAr": zod.string().min(1).max(createAdminBannerBodyTitleArMax),
+  "destination": zod.string().max(createAdminBannerBodyDestinationMax).nullish(),
+  "active": zod.boolean(),
+  "imageId": zod.uuid()
+})
+
+export const CreateAdminBannerResponse = zod.object({
+  "id": zod.uuid(),
+  "titleEn": zod.string(),
+  "titleAr": zod.string(),
+  "destination": zod.string().nullable(),
+  "imageUrl": zod.string(),
+  "active": zod.boolean(),
+  "position": zod.int(),
+  "width": zod.int(),
+  "height": zod.int(),
+  "isBuiltin": zod.boolean()
+})
+
+
+/**
+ * @summary Save the complete banner display order atomically
+ */
+export const reorderAdminBannersBodyIdsMax = 50;
+
+
+
+export const ReorderAdminBannersBody = zod.object({
+  "ids": zod.array(zod.uuid()).min(1).max(reorderAdminBannersBodyIdsMax)
+})
+
+export const ReorderAdminBannersResponseItem = zod.object({
+  "id": zod.uuid(),
+  "titleEn": zod.string(),
+  "titleAr": zod.string(),
+  "destination": zod.string().nullable(),
+  "imageUrl": zod.string(),
+  "active": zod.boolean(),
+  "position": zod.int(),
+  "width": zod.int(),
+  "height": zod.int(),
+  "isBuiltin": zod.boolean()
+})
+export const ReorderAdminBannersResponse = zod.array(ReorderAdminBannersResponseItem)
+
+
+/**
+ * @summary Edit, activate, deactivate, or replace a banner image
+ */
+export const UpdateAdminBannerParams = zod.object({
+  "id": zod.uuid()
+})
+
+export const updateAdminBannerBodyTitleEnMax = 120;
+
+export const updateAdminBannerBodyTitleArMax = 120;
+
+export const updateAdminBannerBodyDestinationMax = 2048;
+
+
+
+export const UpdateAdminBannerBody = zod.object({
+  "titleEn": zod.string().min(1).max(updateAdminBannerBodyTitleEnMax).optional(),
+  "titleAr": zod.string().min(1).max(updateAdminBannerBodyTitleArMax).optional(),
+  "destination": zod.string().max(updateAdminBannerBodyDestinationMax).nullish(),
+  "active": zod.boolean().optional(),
+  "imageId": zod.uuid().optional()
+})
+
+export const UpdateAdminBannerResponse = zod.object({
+  "id": zod.uuid(),
+  "titleEn": zod.string(),
+  "titleAr": zod.string(),
+  "destination": zod.string().nullable(),
+  "imageUrl": zod.string(),
+  "active": zod.boolean(),
+  "position": zod.int(),
+  "width": zod.int(),
+  "height": zod.int(),
+  "isBuiltin": zod.boolean()
+})
+
+
+/**
+ * @summary Permanently remove a promotional banner
+ */
+export const DeleteAdminBannerParams = zod.object({
+  "id": zod.uuid()
+})
+
+export const DeleteAdminBannerResponse = zod.object({
+  "deleted": zod.boolean()
+})
+
+
+/**
+ * @summary Preview an uploaded banner including inactive banners
+ */
+export const GetAdminBannerImageParams = zod.object({
+  "id": zod.uuid()
+})
+
+export const GetAdminBannerImageResponse = zod.unknown()
+
+
+/**
+ * @summary Request a private direct image upload URL
+ */
+export const requestAdminBannerUploadBodyFileNameMax = 200;
+
+export const requestAdminBannerUploadBodySizeBytesMax = 8388608;
+
+
+
+export const RequestAdminBannerUploadBody = zod.object({
+  "fileName": zod.string().min(1).max(requestAdminBannerUploadBodyFileNameMax),
+  "contentType": zod.enum(['image/jpeg', 'image/png', 'image/webp']),
+  "sizeBytes": zod.int().min(1).max(requestAdminBannerUploadBodySizeBytesMax)
+})
+
+export const RequestAdminBannerUploadResponse = zod.object({
+  "id": zod.uuid(),
+  "uploadUrl": zod.url()
+})
+
+
+/**
+ * @summary Validate and optimize a previously uploaded banner image
+ */
+export const CompleteAdminBannerUploadParams = zod.object({
+  "id": zod.uuid()
+})
+
+export const CompleteAdminBannerUploadResponse = zod.object({
+  "imageId": zod.uuid(),
+  "width": zod.int(),
+  "height": zod.int()
+})
+
+

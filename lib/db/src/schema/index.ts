@@ -23,3 +23,4 @@ export * from "./wallet";
 export * from "./customer-orders";
 export * from "./customer-order-payment-settings";
 export * from "./admin-push-notifications";
+export * from "./promotional-banners";
