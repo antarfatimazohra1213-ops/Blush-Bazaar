@@ -2,3 +2,4 @@
 - [Celestia wallet scope](celestia-wallet.md) — Wallet UI and routes are removed; preserve existing wallet records and schema unless asked otherwise.
 - [Game ID checks](celestia-player-ids.md) — Validate only documented identifier shape; avoid guessed length limits and state that no game-server lookup occurs.
 - [Regional top-up verification](celestia-regional-topups.md) — Separate a provider's customer-market storefront from explicit game-server compatibility before calling an ID route supported.
+- [Supplier item labels](celestia-supplier-item-labels.md) — Use exact supplier product names, including bonus currencies, and keep prices or uncertain items unconfirmed.

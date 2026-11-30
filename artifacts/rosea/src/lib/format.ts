@@ -7,7 +7,11 @@ const group = (n: number) => new Intl.NumberFormat("en-US").format(n).replace(/,
 export const formatDZD = (n: number, lang: Lang) => `${group(n)} ${lang === "ar" ? "د.ج" : "DZD"}`;
 export const priceLabel = (n: number | null, lang: Lang) =>
   n === null || !(n > 0) ? (lang === "ar" ? "السعر عند الطلب" : "Price on request") : formatDZD(n, lang);
-export const amountLabel = (game: Game, pkg: Package, lang: Lang) => `${group(pkg.amount)} ${game.currency[lang]}`;
+export const amountLabel = (game: Game, pkg: Package, lang: Lang) => {
+  if (pkg.name) return pkg.name[lang];
+  if (pkg.amount === null) throw new Error(`Package ${pkg.id} is missing a display name`);
+  return `${group(pkg.amount)} ${game.currency[lang]}`;
+};
 
 function setMeta(attr: "name" | "property", key: string, content: string) {
   let el = document.head.querySelector<HTMLMetaElement>(`meta[${attr}="${key}"]`);

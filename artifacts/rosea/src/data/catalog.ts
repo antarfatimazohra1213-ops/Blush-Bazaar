@@ -15,7 +15,10 @@ export type ServerField =
   | { kind: "select"; label: L; options: { value: string; label: L }[] }
   | { kind: "text"; label: L; placeholder: L; hint?: L };
 
-export type Package = { id: string; amount: number; priceDzd: number | null };
+export type Package = { id: string; priceDzd: number | null } & (
+  | { amount: number; name?: L }
+  | { amount: null; name: L }
+);
 
 export type Game = {
   slug: string;
@@ -37,10 +40,12 @@ export type Game = {
   server: ServerField | null;
   platform?: ServerField | null;
   note?: L;
+  packageNote?: L;
   packages: Package[];
 };
 
-const pk = (id: string, amount: number, priceDzd: number | null = null): Package => ({ id, amount, priceDzd });
+const pk = (id: string, amount: number, priceDzd: number | null = null, name?: L): Package => ({ id, amount, priceDzd, name });
+const namedPk = (id: string, name: L): Package => ({ id, amount: null, priceDzd: null, name });
 
 const REGIONS = (extra: string[] = []) => [
   { value: "America", label: { en: "America", ar: "أمريكا" } },
@@ -104,18 +109,33 @@ export const GAMES: Game[] = [
   },
   {
     slug: "love-and-deepspace", name: "Love and Deepspace", nameAr: "لوف آند ديب سبيس", aliases: ["lads", "deepspace", "ديب سبيس", "أوروم"],
-    currency: { en: "Aurum", ar: "أوروم" }, category: "romance", image: "lads.jpg", featured: true, popular: true,
-    tagline: { en: "Aurum for memories, outfits and moments.", ar: "أوروم للذكريات والإطلالات واللحظات." },
+    currency: { en: "Crystals", ar: "كريستالات" }, category: "romance", image: "lads.jpg", featured: true, popular: true,
+    tagline: { en: "Crystals, passes, guaranteed draws and bundles.", ar: "كريستالات وتذاكر وسحوبات مضمونة وباقات." },
     description: {
-      en: "Request a Love and Deepspace top-up. Share your Hunter No. and game server; ID-based fulfillment is advertised for International servers, while other routes require confirmation first.",
-      ar: "اطلب شحن Love and Deepspace. أدخل رقم Hunter No. وسيرفر اللعبة؛ يتوفر الشحن بالمعرّف حسب قوائم المزوّدين لسيرفرات International، وتحتاج الطرق الأخرى إلى تأكيد مسبق.",
+      en: "Request a listed Love and Deepspace item. Share your Hunter No. and game server; we confirm the exact item, price and availability before fulfillment.",
+      ar: "اطلب أحد منتجات Love and Deepspace المدرجة. أدخل رقم Hunter No. وسيرفر اللعبة؛ نؤكد المنتج والسعر والتوفر قبل التنفيذ.",
     },
     accountLabel: { en: "Hunter No. (Player ID)", ar: "رقم Hunter No. (معرّف اللاعب)" }, accountPlaceholder: { en: "Your numeric Hunter No.", ar: "رقم Hunter No. كما يظهر داخل اللعبة" },
     accountHint: { en: "Copy the complete numeric Hunter No. from your in-game profile. Never send your password. ID-based provider listings require this ID and the matching server.", ar: "انسخ رقم Hunter No. كاملًا من ملفك الشخصي داخل اللعبة. لا ترسل كلمة المرور أبدًا. تتطلب قوائم الشحن بالمعرّف هذا الرقم والسيرفر المطابق." },
     server: { kind: "text", label: { en: "Game server / region", ar: "سيرفر اللعبة / المنطقة" }, placeholder: { en: "International - Asia/America/Europe", ar: "International - Asia/America/Europe" }, hint: { en: "Enter the server exactly as shown in-game. Other or regional servers need manual confirmation.", ar: "أدخل اسم السيرفر تمامًا كما يظهر داخل اللعبة. تحتاج السيرفرات الإقليمية أو الأخرى إلى تأكيد يدوي." } },
-    // Verified listings (reviewed 2026-11-30): LootBar limits its ID route to the International server and asks for Hunter No. + server (https://lootbar.gg/top-up/love-and-deepspace). The KALEOZ seller listing claims Global coverage except CN/HK, but its server choices are only Asia/America/Europe (https://www.kaleoz.com/buy/love-and-deepspace/243902); it does not confirm Taiwan or Macau, and its CN/HK exclusion cannot be generalized to either. MyCard documents a separate Taiwan-specific top-up path that requires signing into the game account and selecting a character (https://app.mycard520.com.tw/en/love-and-deepspace-mycard-online-payment-top-up-guide); that is not confirmation of the ID supplier route. The official center also requires sign-in and server/character selection (https://loveanddeepspace.infoldgames.com/charge/en-EN/m). Unlisted routes remain manual confirmation.
-    note: { en: "The reviewed ID-based supplier listings cover the International server (Asia, America, Europe) and use Hunter No. + server. A KALEOZ seller listing excludes CN/HK, but its server choices list only Asia, America and Europe; it does not confirm Taiwan or Macau, and the CN/HK exclusion does not establish whether either is covered. Taiwan has a separate MyCard-documented route that requires signing into the game account and selecting a character; this is not the ID supplier route we advertise. Taiwan, Macau and other unlisted servers therefore remain unconfirmed and require WhatsApp confirmation. Never share your password. We confirm the exact item and route before fulfillment.", ar: "تغطي قوائم الشحن بالمعرّف التي راجعناها سيرفر International (Asia وAmerica وEurope)، وتتطلب Hunter No. والسيرفر. يستثني عرض بائع على KALEOZ سيرفرات CN/HK، لكن خياراته تقتصر على Asia وAmerica وEurope؛ ولا يؤكد دعم Taiwan أو Macau، كما أن استثناء CN/HK لا يحدد ما إذا كان أي منهما مشمولًا. توجد طريقة منفصلة موثقة من MyCard لشحن Taiwan وتتطلب تسجيل الدخول إلى حساب اللعبة واختيار الشخصية؛ وهذه ليست طريقة المزوّد عبر المعرّف التي نعرضها. لذلك تبقى Taiwan وMacau والسيرفرات الأخرى غير المدرجة غير مؤكدة وتتطلب التأكيد عبر واتساب. لا تشارك كلمة المرور أبدًا. نؤكد المنتج والطريقة المحددين قبل التنفيذ." },
-    packages: [pk("lads-60", 60), pk("lads-300", 300), pk("lads-980", 980), pk("lads-1980", 1980), pk("lads-3280", 3280), pk("lads-6480", 6480)],
+    // LootBar's current ID-top-up listing names the International-server items and requires Hunter No. + server:
+    // https://lootbar.gg/top-up/love-and-deepspace. Taiwan/Macau-specific or unlisted routes remain unconfirmed.
+    note: { en: "The reviewed LootBar ID-top-up listing is for the International server and asks for Hunter No. + server. These listed Crystals, passes and packs match its current product names; prices and availability still need WhatsApp confirmation. Other servers and rotating or unlisted items require manual confirmation. Never share your password.", ar: "قائمة LootBar للشحن بالمعرّف التي راجعناها تخص سيرفر International وتتطلب Hunter No. والسيرفر. تطابق الكريستالات والتذاكر والباقات المدرجة أسماء منتجاتها الحالية؛ لكن يجب تأكيد الأسعار والتوفر عبر واتساب. تحتاج السيرفرات الأخرى والمنتجات المؤقتة أو غير المدرجة إلى تأكيد يدوي. لا تشارك كلمة المرور أبدًا." },
+    packageNote: { en: "These item names and amounts match LootBar's current listing. DZD prices and availability are confirmed on WhatsApp before fulfillment.", ar: "تطابق أسماء المنتجات والكميات قائمة LootBar الحالية. تُؤكَّد الأسعار بالدينار والتوفر عبر واتساب قبل التنفيذ." },
+    packages: [
+      pk("lads-60", 60, null, { en: "60 Crystals", ar: "60 كريستالة" }),
+      pk("lads-300", 300, null, { en: "300 Crystals + 30 Diamonds", ar: "300 كريستالة + 30 ماسة" }),
+      pk("lads-450", 450, null, { en: "450 Crystals + 90 Diamonds", ar: "450 كريستالة + 90 ماسة" }),
+      pk("lads-980", 980, null, { en: "980 Crystals + 150 Diamonds", ar: "980 كريستالة + 150 ماسة" }),
+      pk("lads-1980", 1980, null, { en: "1980 Crystals + 360 Diamonds", ar: "1980 كريستالة + 360 ماسة" }),
+      pk("lads-3280", 3280, null, { en: "3280 Crystals + 720 Diamonds", ar: "3280 كريستالة + 720 ماسة" }),
+      pk("lads-6480", 6480, null, { en: "6480 Crystals + 1600 Diamonds", ar: "6480 كريستالة + 1600 ماسة" }),
+      namedPk("lads-aurum-pass", { en: "Aurum Pass", ar: "تذكرة أوروم" }),
+      namedPk("lads-companionship-pack", { en: "Companionship Pack", ar: "حزمة الرفقة" }),
+      namedPk("lads-all-in-one-bundle", { en: "All-In-One Bundle", ar: "الحزمة الشاملة" }),
+      namedPk("lads-10-draws-guaranteed", { en: "10 Draws Guaranteed Pack", ar: "حزمة 10 سحوبات مضمونة" }),
+      namedPk("lads-140-draws-guaranteed", { en: "140 Draws Guaranteed Pack", ar: "حزمة 140 سحوبة مضمونة" }),
+    ],
   },
   {
     slug: "pubg-mobile", name: "PUBG Mobile", nameAr: "ببجي موبايل", aliases: ["pubg", "uc", "ببجي", "شدات", "يوسي"],

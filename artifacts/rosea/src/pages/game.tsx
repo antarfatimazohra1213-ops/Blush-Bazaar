@@ -23,7 +23,7 @@ function PackageCard({ game, pkg }: { game: Game; pkg: Package }) {
         <img src={img(game.image)} alt="" loading="lazy" className="h-full w-full object-cover" />
         <div className="absolute inset-0 bg-[linear-gradient(180deg,transparent_30%,hsl(343_50%_20%/.65))]" />
         <Sparkle className="absolute end-2 top-2 h-4 w-4 text-[hsl(30_60%_98%)]" />
-        <p className="absolute bottom-2 start-3 text-xl font-extrabold text-[hsl(30_60%_98%)] md:text-2xl"><bdi dir="ltr">{pkg.amount.toLocaleString("en-US")}</bdi></p>
+        {pkg.amount !== null && <p className="absolute bottom-2 start-3 text-xl font-extrabold text-[hsl(30_60%_98%)] md:text-2xl"><bdi dir="ltr">{pkg.amount.toLocaleString("en-US")}</bdi></p>}
       </div>
       <div className="flex flex-1 flex-col gap-2 px-1.5 pb-1.5 pt-2.5">
         <p className="text-sm font-bold text-[hsl(var(--wine))]">{name}</p>
@@ -73,7 +73,7 @@ export default function GamePage() {
       <section className="mx-auto max-w-6xl px-5 pt-10">
         <h2 className="text-3xl">{t.game.packages}</h2>
         <p className="mt-2 flex max-w-2xl items-start gap-2 rounded-2xl bg-secondary/70 p-3 text-xs text-[hsl(var(--wine))]" data-testid="text-illustrative-note">
-          <Info className="mt-0.5 h-4 w-4 shrink-0" />{t.game.illustrative}
+          <Info className="mt-0.5 h-4 w-4 shrink-0" />{game.packageNote ? l(game.packageNote) : t.game.illustrative}
         </p>
         <div className="mt-5 grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-3 lg:grid-cols-4">
           {game.packages.map((p) => <PackageCard key={p.id} game={game} pkg={p} />)}
