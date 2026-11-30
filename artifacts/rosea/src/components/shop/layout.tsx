@@ -160,6 +160,12 @@ function Drawer({ open, onClose }: { open: boolean; onClose: () => void }) {
                   </Link>
                 </motion.div>
               ))}
+              <motion.div initial={{ opacity: 0, x: dir === "rtl" ? -16 : 16 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: 0.04 * (nav.length + 1) + 0.08 }}>
+                <Link href="/order-tracking" onClick={onClose} data-testid="link-mobile-order-tracking" aria-current={isActive("/order-tracking") ? "page" : undefined}
+                  className={`flex items-center justify-between rounded-2xl px-4 py-3.5 text-lg font-semibold transition ${isActive("/order-tracking") ? "bg-primary text-[hsl(var(--primary-foreground))]" : "text-[hsl(var(--wine))] hover:bg-secondary"}`}>
+                  {t.orders.trackingMenu}<Sparkle className={`h-3 w-3 ${isActive("/order-tracking") ? "opacity-100" : "opacity-0"}`} />
+                </Link>
+              </motion.div>
             </nav>
             <AccountNavigation mobile onDone={onClose} />
             <div className="mt-5 flex items-center justify-between rounded-2xl bg-secondary/70 p-3">
@@ -234,6 +240,10 @@ function Header() {
                 {n.label}
               </Link>
             ))}
+            <Link href="/order-tracking" data-testid="link-nav-order-tracking" aria-current={isActive("/order-tracking") ? "page" : undefined}
+              className={`rounded-full border px-3.5 py-1.5 text-[13px] font-semibold transition ${isActive("/order-tracking") ? "border-transparent bg-primary text-[hsl(var(--primary-foreground))] shadow-sm" : "border-border bg-card text-[hsl(var(--wine))] hover:bg-secondary"}`}>
+              {t.orders.trackingMenu}
+            </Link>
           </nav>
           <AccountNavigation />
           <div className="flex shrink-0 items-center gap-1 sm:gap-2">
