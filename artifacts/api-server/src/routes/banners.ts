@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { Router, type IRouter, type RequestHandler } from "express";
-import { and, asc, eq, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, sql } from "drizzle-orm";
 import { db } from "@workspace/db";
 import { promotionalBannerImages, promotionalBanners, promotionalBannerState } from "@workspace/db/schema";
 import {
@@ -12,26 +12,36 @@ import {
   UpdateAdminBannerBody, UpdateAdminBannerParams, UpdateAdminBannerResponse,
 } from "@workspace/api-zod";
 import { requireStoreAdmin } from "../middlewares/storeAdmin";
+import { HERO_BANNER_ARTWORK } from "../lib/hero-banner-artwork";
 import {
   bannerStorage, isSafeBannerDestination, optimizeBannerImage, readBannerObject, writeBannerObject,
 } from "../lib/promotional-banner-images";
 
-const BUILTINS: Record<string, { width: number; height: number }> = {
+const BUILTINS: Record<string, { width: number; height: number; objectPath?: string }> = {
   "genshin.jpg": { width: 720, height: 716 },
   "mlbb.jpg": { width: 500, height: 500 },
   "hsr.jpg": { width: 512, height: 512 },
+  ...Object.fromEntries(HERO_BANNER_ARTWORK.map((art) => [art.key, art])),
 };
 
 async function ensureInitialBanners() {
   await db.transaction(async (tx) => {
     const initialized = await tx.insert(promotionalBannerState).values({ id: 1 })
       .onConflictDoNothing().returning({ id: promotionalBannerState.id });
-    if (!initialized.length) return;
-    await tx.insert(promotionalBanners).values([
-      { titleEn: "Genshin Impact", titleAr: "جينشن إمباكت", builtinImage: "genshin.jpg", destination: "/game/genshin-impact", position: 0, active: true },
-      { titleEn: "Mobile Legends: Bang Bang", titleAr: "موبايل ليجندز", builtinImage: "mlbb.jpg", destination: "/game/mobile-legends", position: 1, active: true },
-      { titleEn: "Honkai: Star Rail", titleAr: "هونكاي: ستار ريل", builtinImage: "hsr.jpg", destination: "/game/honkai-star-rail", position: 2, active: true },
-    ]);
+    const [state] = await tx.select().from(promotionalBannerState).where(eq(promotionalBannerState.id, 1)).for("update");
+    if (state!.heroArtworkConfigured) return;
+    const legacy = await tx.select({ id: promotionalBanners.id }).from(promotionalBanners)
+      .where(inArray(promotionalBanners.builtinImage, ["genshin.jpg", "mlbb.jpg", "hsr.jpg"]));
+    // Upgrade the original starter slides once. Never repopulate an intentionally cleared collection.
+    if (initialized.length || legacy.length) {
+      if (legacy.length) await tx.delete(promotionalBanners).where(inArray(promotionalBanners.id, legacy.map((b) => b.id)));
+      await tx.update(promotionalBanners).set({ position: sql`${promotionalBanners.position} + 6` });
+      await tx.insert(promotionalBanners).values(HERO_BANNER_ARTWORK.map((art, position) => ({
+        titleEn: art.titleEn, titleAr: art.titleAr, destination: art.destination,
+        builtinImage: art.key, position, active: true,
+      })));
+    }
+    await tx.update(promotionalBannerState).set({ heroArtworkConfigured: true }).where(eq(promotionalBannerState.id, 1));
   });
 }
 
@@ -50,22 +60,24 @@ async function listBanners(admin: boolean) {
     isBuiltin: Boolean(banner.builtinImage),
     width: width ?? BUILTINS[banner.builtinImage ?? ""]?.width ?? 1920,
     height: height ?? BUILTINS[banner.builtinImage ?? ""]?.height ?? 720,
-    imageUrl: banner.builtinImage ? `/images/${banner.builtinImage}`
+    imageUrl: banner.builtinImage && !BUILTINS[banner.builtinImage]?.objectPath ? `/images/${banner.builtinImage}`
       : `/api/banners/${banner.id}/image?v=${banner.updatedAt.getTime()}`,
   }));
 }
 
 async function serveImage(id: string, admin: boolean, res: import("express").Response) {
-  const [row] = await db.select({ path: promotionalBannerImages.objectPath })
+  const [row] = await db.select({ path: promotionalBannerImages.objectPath, builtin: promotionalBanners.builtinImage })
     .from(promotionalBanners)
-    .innerJoin(promotionalBannerImages, eq(promotionalBannerImages.id, promotionalBanners.imageId))
+    .leftJoin(promotionalBannerImages, eq(promotionalBannerImages.id, promotionalBanners.imageId))
     .where(admin
       ? eq(promotionalBanners.id, id)
       : and(eq(promotionalBanners.id, id), eq(promotionalBanners.active, true)))
     .limit(1);
-  if (!row?.path) { res.status(404).end(); return; }
-  const bytes = await readBannerObject(row.path);
-  res.setHeader("Content-Type", "image/webp");
+  const artwork = BUILTINS[row?.builtin ?? ""];
+  const path = row?.path ?? artwork?.objectPath;
+  if (!path) { res.status(404).end(); return; }
+  const bytes = await readBannerObject(path);
+  res.setHeader("Content-Type", artwork?.objectPath ? "image/jpeg" : "image/webp");
   res.setHeader("X-Content-Type-Options", "nosniff");
   res.setHeader("Cache-Control", admin ? "private, no-store" : "public, max-age=0, must-revalidate");
   res.send(bytes);

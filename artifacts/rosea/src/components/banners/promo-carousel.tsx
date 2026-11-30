@@ -1,10 +1,9 @@
 import { useCallback, useEffect, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from "react";
 import { Link } from "wouter";
 import { AnimatePresence, motion, useIsPresent, useReducedMotion } from "framer-motion";
-import { ArrowRight, ChevronLeft, ChevronRight, ExternalLink, Pause, Play } from "lucide-react";
+import { ChevronLeft, ChevronRight, Pause, Play } from "lucide-react";
 import { getGetPromotionalBannersQueryKey, useGetPromotionalBanners, type PromotionalBanner } from "@workspace/api-client-react";
 import { useI18n } from "@/lib/i18n";
-import { Sparkle } from "@/components/shop/logo";
 import { BANNER_TEXT, bannerAssetUrl, bannerTarget } from "./banner-utils";
 
 const INTERVAL = 4500;
@@ -20,11 +19,9 @@ function SlideLink({ banner, children, suppress }: { banner: PromotionalBanner; 
 
 function Slide({ banner, dirSign, reduced, suppress }: { banner: PromotionalBanner; dirSign: number; reduced: boolean; suppress: () => boolean }) {
   const { lang } = useI18n();
-  const tx = BANNER_TEXT[lang];
   const present = useIsPresent();
   const title = lang === "ar" ? banner.titleAr : banner.titleEn;
   const src = bannerAssetUrl(banner.imageUrl);
-  const target = bannerTarget(banner.destination);
   const offset = reduced ? 0 : 36 * dirSign;
   return (
     <motion.div
@@ -37,40 +34,8 @@ function Slide({ banner, dirSign, reduced, suppress }: { banner: PromotionalBann
       aria-hidden={!present}
     >
       <SlideLink banner={banner} suppress={suppress}>
-        <img src={src} alt="" aria-hidden="true" className="promo-slide-backdrop" draggable={false} />
-        {banner.isBuiltin ? (
-          <div className="relative grid h-full min-h-0 grid-cols-[minmax(0,1.1fr)_minmax(0,.9fr)] grid-rows-[minmax(0,1fr)] items-center gap-3 p-4 sm:gap-8 sm:p-8 md:p-12">
-            <div className="min-w-0">
-              <p className="inline-flex items-center gap-1.5 rounded-full bg-card/85 px-3 py-1 text-[11px] font-bold text-[hsl(var(--wine))] sm:text-xs">
-                <Sparkle className="h-3 w-3 text-[hsl(var(--primary))]" />{tx.eyebrow}
-              </p>
-              <h3 className="promo-slide-title mt-3 text-[1.45rem] italic leading-[1.1] sm:text-4xl md:text-5xl rtl:not-italic">{title}</h3>
-              <p className="mt-2 hidden max-w-md text-sm leading-relaxed text-foreground/75 sm:block md:text-[15px]">{tx.builtinBody}</p>
-              {target && (
-                <span className="btn-rose mt-4 inline-flex h-10 items-center gap-2 rounded-full px-4 text-xs font-bold sm:h-11 sm:px-5 sm:text-sm">
-                  {tx.cta}<ArrowRight className="h-4 w-4 rtl:-scale-x-100" />
-                </span>
-              )}
-            </div>
-            <div className="promo-art-frame flex h-full min-h-0 w-full items-center justify-center self-center">
-              <img src={src} alt={title} width={banner.width} height={banner.height} className="h-full w-full min-w-0 rounded-[1.1rem] object-contain" draggable={false} />
-            </div>
-          </div>
-        ) : (
-          <div className="relative flex h-full flex-col">
-            <div className="flex min-h-0 flex-1 items-center justify-center p-2 sm:p-4">
-              <img src={src} alt={title} width={banner.width} height={banner.height} className="max-h-full max-w-full rounded-[1.1rem] object-contain" draggable={false} />
-            </div>
-            <div className="flex items-center justify-between gap-3 px-4 pb-3 sm:px-6 sm:pb-4">
-              <h3 className="promo-slide-caption truncate text-base sm:text-xl">{title}</h3>
-              {target && (
-                <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-card/90 px-3 py-1.5 text-xs font-bold text-[hsl(var(--wine))]">
-                  {tx.open}{target.kind === "external" ? <ExternalLink className="h-3.5 w-3.5" /> : <ArrowRight className="h-3.5 w-3.5 rtl:-scale-x-100" />}
-                </span>
-              )}
-            </div>
-          </div>
-        )}
+        <img src={src} alt={title} width={banner.width} height={banner.height}
+          className="h-full w-full object-contain" draggable={false} fetchPriority="high" />
       </SlideLink>
     </motion.div>
   );
@@ -92,6 +57,16 @@ export function PromoCarousel() {
   const [hover, setHover] = useState(false);
   const [focusWithin, setFocusWithin] = useState(false);
   const [docHidden, setDocHidden] = useState(() => typeof document !== "undefined" && document.hidden);
+  const nextImage = banners[(index + 1) % n]?.imageUrl;
+  const preloaded = useRef<HTMLImageElement | null>(null);
+
+  useEffect(() => {
+    if (!nextImage) return;
+    const image = new Image();
+    image.src = bannerAssetUrl(nextImage);
+    preloaded.current = image;
+    return () => { preloaded.current = null; };
+  }, [nextImage]);
 
   useEffect(() => {
     const onVis = () => setDocHidden(document.hidden);
@@ -146,7 +121,7 @@ export function PromoCarousel() {
 
   if (query.isLoading) {
     return (
-      <section className="mx-auto max-w-6xl px-5 pt-10" aria-hidden="true">
+      <section className="w-full min-w-0" aria-hidden="true">
         <div className="promo-stage promo-skeleton" />
       </section>
     );
@@ -158,7 +133,7 @@ export function PromoCarousel() {
 
   return (
     <section
-      className="promo-carousel mx-auto max-w-6xl px-5 pt-10"
+      className="promo-carousel w-full min-w-0"
       role="region"
       aria-roledescription="carousel"
       aria-label={tx.region}

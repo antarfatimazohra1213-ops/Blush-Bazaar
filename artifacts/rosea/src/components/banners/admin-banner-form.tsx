@@ -12,7 +12,7 @@ const MAX = 8 * 1024 * 1024;
 
 export function adminBannerImage(b: PromotionalBanner) {
   const version = b.imageUrl.includes("?") ? `?${b.imageUrl.split("?")[1]}` : "";
-  return b.isBuiltin ? bannerAssetUrl(b.imageUrl) : bannerAssetUrl(`${getGetAdminBannerImageUrl(b.id)}${version}`);
+  return b.imageUrl.startsWith("/images/") ? bannerAssetUrl(b.imageUrl) : bannerAssetUrl(`${getGetAdminBannerImageUrl(b.id)}${version}`);
 }
 
 async function uploadImage(file: File): Promise<string> {
