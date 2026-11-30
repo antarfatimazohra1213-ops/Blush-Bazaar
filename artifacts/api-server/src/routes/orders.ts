@@ -50,6 +50,7 @@ const MAX_ORDER_REQUESTS_PER_HOUR = 10;
 const ADMIN_PAGE_SIZE = 50;
 const MAX_DZD = 2_147_483_647;
 const MAX_PROOF_BYTES = 10 * 1024 * 1024;
+const BARIDIMOB_PAYMENT_ID = "00799999004286915497";
 const PAYMENT_METHODS = ["baridimob", "ccp", "binance"] as const;
 const SECRET_LIKE_INPUT = /password|passcode|mot de passe|otp|one[- ]?time|verification code|login code|token|كلمة (?:ال)?(?:مرور|سر)|رمز التحقق|رمز الدخول/i;
 const paymentProofStorage = new ObjectStorageService();
@@ -150,7 +151,7 @@ function proofMetadataIsValid(name: string, contentType: string): boolean {
 
 async function ensureOrderPaymentSettings(): Promise<void> {
   await db.insert(customerOrderPaymentSettings).values([
-    { method: "baridimob", accountDetails: "", instructions: "" },
+    { method: "baridimob", accountDetails: BARIDIMOB_PAYMENT_ID, instructions: "" },
     { method: "ccp", accountDetails: "", instructions: "" },
     {
       method: "binance",
@@ -158,6 +159,12 @@ async function ensureOrderPaymentSettings(): Promise<void> {
       instructions: "Use the provided Binance ID. Confirm the asset and network before sending.",
     },
   ]).onConflictDoNothing();
+  await db.update(customerOrderPaymentSettings)
+    .set({ accountDetails: BARIDIMOB_PAYMENT_ID })
+    .where(and(
+      eq(customerOrderPaymentSettings.method, "baridimob"),
+      eq(customerOrderPaymentSettings.accountDetails, ""),
+    ));
 }
 
 async function getOrderPaymentSettings() {

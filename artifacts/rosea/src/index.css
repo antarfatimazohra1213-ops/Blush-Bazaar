@@ -450,6 +450,11 @@ body::after { content:''; position:fixed; inset:0; pointer-events:none; z-index:
 .drift { animation: drift 8s ease-in-out infinite; }
 @keyframes twinkle { 0%,100% { opacity:.35; transform: scale(.85);} 50% { opacity:1; transform: scale(1);} }
 .twinkle { animation: twinkle 4s ease-in-out infinite; }
+@keyframes review-card-float {
+  0%,100% { transform: translateY(0); }
+  50% { transform: translateY(-3px); }
+}
+.review-card-float { animation: review-card-float 6.8s ease-in-out infinite; }
 .home-background-star { fill: currentColor; }
 .home-background-star--twinkle { animation: home-background-star-twinkle 5.8s ease-in-out infinite; }
 @keyframes home-background-star-twinkle {

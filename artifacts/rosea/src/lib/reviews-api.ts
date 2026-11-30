@@ -37,7 +37,7 @@ async function jsonRequest<T>(path: string, init?: RequestInit): Promise<T> {
 }
 
 export function getPublicReviews() {
-  return jsonRequest<PublicReviewsResponse>("/api/reviews");
+  return jsonRequest<PublicReviewsResponse>("/api/reviews", { cache: "no-store" });
 }
 
 export function submitCustomerReview(input: {

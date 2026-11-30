@@ -189,6 +189,19 @@ test("saved customer orders expose private details and the full admin workflow",
   assert.deepEqual(paymentSettingsData.methods.map((entry) => entry.method).sort(), ["baridimob", "binance", "ccp"]);
   assert.equal(paymentSettingsData.methods.find((entry) => entry.method === "binance")?.editable, false);
 
+  const publicPaymentSettings = await fetch(`${baseUrl}/order-payment-methods`, {
+    headers: { connection: "close" },
+  });
+  assert.equal(publicPaymentSettings.status, 200);
+  const publicPaymentSettingsData = await publicPaymentSettings.json() as {
+    methods: Array<{ method: string; accountDetails: string }>;
+  };
+  assert.equal(
+    publicPaymentSettingsData.methods.find((entry) => entry.method === "baridimob")?.accountDetails,
+    "00799999004286915497",
+    "BaridiMob settings retain the supplied leading zeros",
+  );
+
   const privateProofDownload = await fetch(`${baseUrl}/admin/orders/${created.id}/payment-proof`, {
     headers: { connection: "close" },
   });
