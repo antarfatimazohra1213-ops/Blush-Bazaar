@@ -1,6 +1,7 @@
 import { Router, type IRouter, type RequestHandler } from "express";
 import healthRouter from "./health";
 import reviewsRouter from "./reviews";
+import { createOrdersRouter } from "./orders";
 import { requireStoreAdmin } from "../middlewares/storeAdmin";
 
 export function createApiRouter(adminGuard: RequestHandler = requireStoreAdmin): IRouter {
@@ -12,6 +13,7 @@ export function createApiRouter(adminGuard: RequestHandler = requireStoreAdmin):
     res.json({ authorized: true });
   });
   router.use(reviewsRouter);
+  router.use(createOrdersRouter(adminGuard));
 
   return router;
 }

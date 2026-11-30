@@ -20,3 +20,4 @@
 export * from "./reviews";
 export * from "./store-admin";
 export * from "./wallet";
+export * from "./customer-orders";

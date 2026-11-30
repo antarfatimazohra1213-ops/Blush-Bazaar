@@ -55,7 +55,7 @@ function AccountNavigation({ mobile = false, onDone, className = "" }: { mobile?
   if (!user) {
     return (
       <nav aria-label={t.auth.accountMenuLabel} className={`${mobile ? "mt-4 flex" : "items-center gap-2"} ${mobile ? "flex" : "hidden lg:flex"} ${className}`}>
-        <Link href="/sign-in?next=%2Fadmin%2Freviews" onClick={onDone} data-testid={`link-${mobile ? "mobile-" : ""}login`}
+        <Link href="/sign-in?next=%2Fadmin" onClick={onDone} data-testid={`link-${mobile ? "mobile-" : ""}login`}
           className={`${mobile ? "w-full justify-center rounded-2xl py-3.5" : "rounded-full px-3 py-2"} btn-outline inline-flex items-center text-sm font-bold`}>
           {t.auth.adminLogin}
         </Link>

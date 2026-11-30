@@ -3,3 +3,4 @@
 - [Game ID checks](celestia-player-ids.md) — Validate only documented identifier shape; avoid guessed length limits and state that no game-server lookup occurs.
 - [Regional top-up verification](celestia-regional-topups.md) — Separate a provider's customer-market storefront from explicit game-server compatibility before calling an ID route supported.
 - [Supplier item labels](celestia-supplier-item-labels.md) — Use exact supplier product names, including bonus currencies, and keep prices or uncertain items unconfirmed.
+- [Node runtime for code generation](node-codegen-runtime.md) — Run OpenAPI code generation on Node 24; the Zod generator uses `Map.groupBy`, unavailable in Node 20.

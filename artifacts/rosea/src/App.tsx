@@ -22,6 +22,9 @@ import Faq from "@/pages/faq";
 import Contact from "@/pages/contact";
 import ReviewsPage from "@/pages/reviews";
 import AdminReviewsPage from "@/pages/admin-reviews";
+import AdminDashboardPage from "@/pages/admin-dashboard";
+import AdminOrdersPage from "@/pages/admin-orders";
+import OrderStatusPage from "@/pages/order-status";
 import AccountPage from "@/pages/account";
 import NotFound from "@/pages/not-found";
 import { usePageMeta } from "@/lib/format";
@@ -148,14 +151,14 @@ function ClerkProviderWithRoutes({ children }: { children: ReactNode }) {
 
 function authRedirectTarget(search: string) {
   const next = new URLSearchParams(search).get("next");
-  return next === "/admin/reviews"
+  return next === "/admin" || next === "/admin/orders" || next === "/admin/reviews"
     ? `${basePath}${next}`
-    : `${basePath}/admin/reviews`;
+    : `${basePath}/admin`;
 }
 
 function authRedirectQuery(search: string) {
   const next = new URLSearchParams(search).get("next");
-  return next === "/admin/reviews"
+  return next === "/admin" || next === "/admin/orders" || next === "/admin/reviews"
     ? `?next=${encodeURIComponent(next)}`
     : "";
 }
@@ -203,7 +206,10 @@ function Router() {
           <Route path="/faq" component={Faq} />
           <Route path="/contact" component={Contact} />
           <Route path="/reviews" component={ReviewsPage} />
+          <Route path="/admin" component={AdminDashboardPage} />
+          <Route path="/admin/orders" component={AdminOrdersPage} />
           <Route path="/admin/reviews" component={AdminReviewsPage} />
+          <Route path="/order-status/:reference">{(p) => <OrderStatusPage reference={p.reference} />}</Route>
           <Route path="/admin/wallet"><Redirect to="/" replace /></Route>
           <Route path="/account" component={AccountPage} />
           <Route path="/wallet"><Redirect to="/" replace /></Route>

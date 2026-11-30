@@ -76,10 +76,15 @@ export default function AdminReviewsPage() {
           <h1 className="mt-2 text-4xl text-[hsl(var(--wine))] sm:text-5xl">{t.reviews.adminTitle}</h1>
           <p className="mt-3 text-sm text-muted-foreground">{t.reviews.adminSubtitle}</p>
         </div>
-        {user && <button type="button" onClick={() => void signOut({ redirectUrl: "/" })}
-          className="btn-outline self-start rounded-full px-5 py-2.5 text-sm font-bold sm:self-auto" data-testid="button-admin-signout">
-          {t.reviews.adminSignOut}
-        </button>}
+        {user && (
+          <div className="flex flex-wrap gap-2">
+            <Link href="/admin" className="btn-outline rounded-full px-5 py-2.5 text-sm font-bold">{t.orders.backToDashboard}</Link>
+            <button type="button" onClick={() => void signOut({ redirectUrl: "/" })}
+              className="btn-outline rounded-full px-5 py-2.5 text-sm font-bold" data-testid="button-admin-signout">
+              {t.reviews.adminSignOut}
+            </button>
+          </div>
+        )}
       </header>
 
       {!isLoaded ? (
