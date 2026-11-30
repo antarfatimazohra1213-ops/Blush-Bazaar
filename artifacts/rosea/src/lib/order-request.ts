@@ -52,3 +52,14 @@ export function buildCustomerOrderInput(
 export function buildOrderTrackingPath(reference: string, token: string): string {
   return `/order-status/${encodeURIComponent(reference)}#${encodeURIComponent(token)}`;
 }
+
+export function buildFacebookMessengerUrl(
+  message: string,
+  messengerLink: string | null,
+): string | null {
+  if (!messengerLink) return null;
+  const url = new URL(messengerLink);
+  if (url.protocol !== "https:" || url.hostname !== "m.me") return null;
+  url.searchParams.set("text", message);
+  return url.toString();
+}

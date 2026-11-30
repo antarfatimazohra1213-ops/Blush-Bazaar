@@ -21,8 +21,8 @@ English and Arabic are complete language options. Arabic must translate the whol
 
 **How to apply:** Include all forms, errors, empty states, labels and supporting pages in localization and mobile verification.
 
-Gaming packages and DZD prices remain clearly marked editable placeholders until provided. Reviews must be visibly identified as sample reviews, not genuine testimonials. WhatsApp, Facebook and Instagram order links must be configurable. No online payments.
+Gaming packages and DZD prices remain clearly marked editable placeholders until provided. Reviews must be visibly identified as sample reviews, not genuine testimonials. WhatsApp, Facebook Messenger and Instagram order destinations must be configurable. Keep checkout name-free and use the generic customer label. No online payments.
 
 **Why:** The user explicitly prohibited invented prices and genuine-looking fabricated testimonials.
 
-**How to apply:** Never treat an unquoted package as free or an incomplete total as final. Customer orders are recorded as pending before the prepared message is manually sent through the selected channel. Never claim a message was sent or a purchase confirmed automatically, and never request passwords or login codes.
+**How to apply:** Never treat an unquoted package as free or an incomplete total as final. WhatsApp and a valid Messenger m.me link can prefill text; Instagram uses open-and-copy because its supported link does not prefill arbitrary text. Customer orders are recorded as pending before the prepared message is manually sent. Never claim a message was sent or a purchase confirmed automatically, and never request passwords or login codes.

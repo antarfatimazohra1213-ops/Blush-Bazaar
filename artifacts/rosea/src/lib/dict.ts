@@ -168,6 +168,10 @@ export const en = {
     preparing: "Preparing your request…",
     requestSaved: "Your request is recorded as Pending.",
     readyWhatsApp: "WhatsApp should have opened with the prepared message. Review it and press Send; nothing is sent automatically.",
+    readyFacebook: "Messenger should open with your message ready. Review and send it yourself; if the text is missing, copy it below and paste it into the chat. Nothing is sent automatically.",
+    readyInstagram: (copied: boolean): string => copied
+      ? "Your Instagram profile opened and the message was copied. Open the chat, paste it, and press Send; nothing is sent automatically."
+      : "Your Instagram profile opened. Copy the message below, open the chat, paste it, and press Send.",
     readySocial: (x: string, copied: boolean) => copied
       ? `${x} opened. The prepared message was copied; paste it into your conversation and press Send. Nothing is sent automatically.`
       : `${x} opened. Use Copy message below, then paste it into your conversation and press Send. Nothing is sent automatically.`,
@@ -187,10 +191,11 @@ export const en = {
     errSummary: "Please check the highlighted fields.",
     msg: {
       hello: "Hello Celestia, I would like to request this top-up order:",
-      qty: "Qty", unit: "Unit", line: "Line", known: "Known subtotal", unpriced: (n: number) => `Price on request: ${n} package(s)`,
-      total: "Total", tbc: "To be confirmed", status: "Status: Pending — awaiting confirmation",
-      reference: "Order reference", contact: "Contact details", phone: "Phone", notes: "Notes",
-      outro: "Please confirm availability, account requirements and the final price before fulfillment. Thank you!",
+      qty: "Quantity", unit: "Unit price", line: "Line total", known: "Known subtotal", unpriced: (n: number) => `Price on request: ${n} package(s)`,
+      total: "Total", tbc: "To be confirmed", status: "Status: Request — awaiting confirmation.",
+      reference: "Order reference", customerInfo: "Customer Information", name: "Name", nameFallback: "Customer",
+      contact: "Contact details", phone: "Phone", notes: "Notes",
+      outro: "Please confirm my order. Thank you!",
     },
   },
   offers: {
@@ -394,6 +399,10 @@ export const ar: Dict = {
     preparing: "جارٍ تجهيز الطلب…",
     requestSaved: "تم تسجيل طلبك قيد الانتظار.",
     readyWhatsApp: "يفترض أن واتساب فتح الرسالة المجهزة. راجعها واضغط إرسال؛ لم تُرسل تلقائيًا.",
+    readyFacebook: "يفترض أن يفتح ماسنجر والرسالة جاهزة. راجعها وأرسلها بنفسك؛ إذا لم يظهر النص فانسخه من أدناه وألصقه في المحادثة. لم تُرسل تلقائيًا.",
+    readyInstagram: (copied: boolean): string => copied
+      ? "تم فتح حسابك على إنستغرام ونسخ الرسالة. افتح المحادثة وألصقها ثم اضغط إرسال؛ لم تُرسل تلقائيًا."
+      : "تم فتح حسابك على إنستغرام. انسخ الرسالة أدناه وافتح المحادثة وألصقها ثم اضغط إرسال.",
     readySocial: (x: string, copied: boolean) => copied
       ? `تم فتح ${x} ونسخ الرسالة. ألصقها في المحادثة واضغط إرسال؛ لم تُرسل تلقائيًا.`
       : `تم فتح ${x}. استخدم زر نسخ الرسالة أدناه، ثم ألصقها في المحادثة واضغط إرسال؛ لم تُرسل تلقائيًا.`,
@@ -412,11 +421,12 @@ export const ar: Dict = {
     errNote: "يرجى حذف أي كلمة مرور أو رمز. لا نحتاجها أبدًا.",
     errSummary: "يرجى مراجعة الحقول المحددة.",
     msg: {
-      hello: "مرحبًا سيليستيا، أود طلب الشحن التالي:",
-      qty: "الكمية", unit: "الوحدة", line: "المجموع", known: "المجموع المعروف", unpriced: (n: number) => `السعر عند الطلب: ${n} باقة/باقات`,
-      total: "الإجمالي", tbc: "سيُحدَّد لاحقًا", status: "الحالة: قيد الانتظار — بانتظار التأكيد",
-      reference: "مرجع الطلب", contact: "بيانات التواصل", phone: "الهاتف", notes: "ملاحظات",
-      outro: "يرجى تأكيد التوفر ومتطلبات الحساب والسعر النهائي قبل التنفيذ. شكرًا!",
+      hello: "مرحبًا Celestia، أود تقديم طلب الشحن التالي:",
+      qty: "الكمية", unit: "سعر الوحدة", line: "مجموع السطر", known: "المجموع المعروف", unpriced: (n: number) => `السعر عند الطلب: ${n} باقة/باقات`,
+      total: "الإجمالي", tbc: "سيُحدَّد لاحقًا", status: "حالة الطلب: طلب بانتظار التأكيد.",
+      reference: "مرجع الطلب", customerInfo: "بيانات العميل", name: "الاسم", nameFallback: "العميل",
+      contact: "بيانات التواصل", phone: "رقم الهاتف", notes: "ملاحظات",
+      outro: "يرجى تأكيد طلبي، شكرًا!",
     },
   },
   offers: {
