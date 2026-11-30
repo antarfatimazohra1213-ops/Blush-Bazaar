@@ -666,6 +666,106 @@ export const GetAdminOrderEmailSettingsResponse = zod.object({
 
 
 /**
+ * Returns the public VAPID key and active subscription count. Requires the verified, database-bound store administrator.
+ * @summary Get administrator web push setup
+ */
+export const getAdminPushNotificationSettingsResponsePublicKeyMax = 128;
+
+export const getAdminPushNotificationSettingsResponseSubscriptionCountMin = 0;
+
+
+
+export const GetAdminPushNotificationSettingsResponse = zod.object({
+  "publicKey": zod.string().max(getAdminPushNotificationSettingsResponsePublicKeyMax).nullable(),
+  "subscriptionCount": zod.int().min(getAdminPushNotificationSettingsResponseSubscriptionCountMin)
+})
+
+
+/**
+ * Checks only the current browser's endpoint and never returns stored subscription credentials.
+ * @summary Check whether this browser is subscribed
+ */
+export const getAdminPushSubscriptionStatusBodyEndpointMin = 40;
+export const getAdminPushSubscriptionStatusBodyEndpointMax = 2048;
+
+
+
+export const GetAdminPushSubscriptionStatusBody = zod.object({
+  "endpoint": zod.url().min(getAdminPushSubscriptionStatusBodyEndpointMin).max(getAdminPushSubscriptionStatusBodyEndpointMax)
+})
+
+export const GetAdminPushSubscriptionStatusResponse = zod.object({
+  "subscribed": zod.boolean()
+})
+
+
+/**
+ * Stores the subscription encrypted and associates it with the currently authorized administrator.
+ * @summary Save this administrator's browser subscription
+ */
+export const saveAdminPushSubscriptionBodyEndpointMin = 40;
+export const saveAdminPushSubscriptionBodyEndpointMax = 2048;
+
+export const saveAdminPushSubscriptionBodyKeysP256dhMin = 32;
+export const saveAdminPushSubscriptionBodyKeysP256dhMax = 256;
+
+export const saveAdminPushSubscriptionBodyKeysAuthMin = 16;
+export const saveAdminPushSubscriptionBodyKeysAuthMax = 128;
+
+export const saveAdminPushSubscriptionBodyUserAgentMax = 512;
+
+
+
+export const SaveAdminPushSubscriptionBody = zod.object({
+  "endpoint": zod.url().min(saveAdminPushSubscriptionBodyEndpointMin).max(saveAdminPushSubscriptionBodyEndpointMax),
+  "keys": zod.object({
+  "p256dh": zod.string().min(saveAdminPushSubscriptionBodyKeysP256dhMin).max(saveAdminPushSubscriptionBodyKeysP256dhMax),
+  "auth": zod.string().min(saveAdminPushSubscriptionBodyKeysAuthMin).max(saveAdminPushSubscriptionBodyKeysAuthMax)
+}),
+  "expirationTime": zod.int().nullish(),
+  "userAgent": zod.string().max(saveAdminPushSubscriptionBodyUserAgentMax).optional()
+})
+
+export const SaveAdminPushSubscriptionResponse = zod.object({
+  "subscribed": zod.boolean()
+})
+
+
+/**
+ * Deletes only the current administrator's matching browser subscription.
+ * @summary Remove this browser's push subscription
+ */
+export const deleteAdminPushSubscriptionBodyEndpointMin = 40;
+export const deleteAdminPushSubscriptionBodyEndpointMax = 2048;
+
+
+
+export const DeleteAdminPushSubscriptionBody = zod.object({
+  "endpoint": zod.url().min(deleteAdminPushSubscriptionBodyEndpointMin).max(deleteAdminPushSubscriptionBodyEndpointMax)
+})
+
+export const DeleteAdminPushSubscriptionResponse = zod.object({
+  "subscribed": zod.boolean()
+})
+
+
+/**
+ * Sends a test notification to this administrator's active subscriptions. The response means the push service accepted a request, not that a device displayed it.
+ * @summary Send a test push notification
+ */
+export const sendAdminPushTestResponsePushServiceAcceptedMin = 0;
+
+export const sendAdminPushTestResponseRemovedExpiredMin = 0;
+
+
+
+export const SendAdminPushTestResponse = zod.object({
+  "pushServiceAccepted": zod.int().min(sendAdminPushTestResponsePushServiceAcceptedMin),
+  "removedExpired": zod.int().min(sendAdminPushTestResponseRemovedExpiredMin)
+})
+
+
+/**
  * Retries a failed Accepted or Completed status email after Resend is configured. Requires the verified, database-bound store administrator.
  * @summary Retry an order status email
  */

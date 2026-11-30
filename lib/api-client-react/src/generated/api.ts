@@ -32,6 +32,11 @@ import type {
   AdminOrderResponse,
   AdminOrderSummary,
   AdminOrdersResponse,
+  AdminPushEndpointInput,
+  AdminPushNotificationSettings,
+  AdminPushSubscriptionInput,
+  AdminPushSubscriptionStatus,
+  AdminPushTestResponse,
   CustomerOrderCreated,
   CustomerOrderInput,
   CustomerOrderStatus,
@@ -1506,6 +1511,450 @@ export function useGetAdminOrderEmailSettings<TData = Awaited<ReturnType<typeof 
 
 
 
+
+export const getGetAdminPushNotificationSettingsUrl = () => {
+
+
+
+
+  return `/api/admin/push-notifications`
+}
+
+/**
+ * Returns the public VAPID key and active subscription count. Requires the verified, database-bound store administrator.
+ * @summary Get administrator web push setup
+ */
+export const getAdminPushNotificationSettings = async ( options?: Parameters<typeof customFetch>[1]): Promise<AdminPushNotificationSettings> => {
+
+  return customFetch<AdminPushNotificationSettings>(getGetAdminPushNotificationSettingsUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetAdminPushNotificationSettingsQueryKey = () => {
+    return [
+    `/api/admin/push-notifications`
+    ] as const;
+    }
+
+
+export const getGetAdminPushNotificationSettingsQueryOptions = <TData = Awaited<ReturnType<typeof getAdminPushNotificationSettings>>, TError = ErrorType<void>>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAdminPushNotificationSettings>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetAdminPushNotificationSettingsQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getAdminPushNotificationSettings>>> = ({ signal }) => getAdminPushNotificationSettings({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getAdminPushNotificationSettings>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetAdminPushNotificationSettingsQueryResult = NonNullable<Awaited<ReturnType<typeof getAdminPushNotificationSettings>>>
+export type GetAdminPushNotificationSettingsQueryError = ErrorType<void>
+
+
+export function useGetAdminPushNotificationSettings<TData = Awaited<ReturnType<typeof getAdminPushNotificationSettings>>, TError = ErrorType<void>>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAdminPushNotificationSettings>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getAdminPushNotificationSettings>>,
+          TError,
+          Awaited<ReturnType<typeof getAdminPushNotificationSettings>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetAdminPushNotificationSettings<TData = Awaited<ReturnType<typeof getAdminPushNotificationSettings>>, TError = ErrorType<void>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAdminPushNotificationSettings>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getAdminPushNotificationSettings>>,
+          TError,
+          Awaited<ReturnType<typeof getAdminPushNotificationSettings>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetAdminPushNotificationSettings<TData = Awaited<ReturnType<typeof getAdminPushNotificationSettings>>, TError = ErrorType<void>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAdminPushNotificationSettings>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary Get administrator web push setup
+ */
+
+export function useGetAdminPushNotificationSettings<TData = Awaited<ReturnType<typeof getAdminPushNotificationSettings>>, TError = ErrorType<void>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAdminPushNotificationSettings>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetAdminPushNotificationSettingsQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getGetAdminPushSubscriptionStatusUrl = () => {
+
+
+
+
+  return `/api/admin/push-notifications/subscription-status`
+}
+
+/**
+ * Checks only the current browser's endpoint and never returns stored subscription credentials.
+ * @summary Check whether this browser is subscribed
+ */
+export const getAdminPushSubscriptionStatus = async (adminPushEndpointInput: AdminPushEndpointInput, options?: Parameters<typeof customFetch>[1]): Promise<AdminPushSubscriptionStatus> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<AdminPushSubscriptionStatus>(getGetAdminPushSubscriptionStatusUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(adminPushEndpointInput)
+  }
+);}
+
+
+
+
+
+export const getGetAdminPushSubscriptionStatusMutationKey = () => ['getAdminPushSubscriptionStatus'] as const;
+
+export const getGetAdminPushSubscriptionStatusMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof getAdminPushSubscriptionStatus>>, TError,GetAdminPushSubscriptionStatusMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof getAdminPushSubscriptionStatus>>, TError,GetAdminPushSubscriptionStatusMutationVariables, TContext> => {
+
+const mutationKey = getGetAdminPushSubscriptionStatusMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof getAdminPushSubscriptionStatus>>, GetAdminPushSubscriptionStatusMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  getAdminPushSubscriptionStatus(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type GetAdminPushSubscriptionStatusMutationResult = NonNullable<Awaited<ReturnType<typeof getAdminPushSubscriptionStatus>>>
+    export type GetAdminPushSubscriptionStatusMutationBody = BodyType<AdminPushEndpointInput>
+    export type GetAdminPushSubscriptionStatusMutationError = ErrorType<void>
+    export type GetAdminPushSubscriptionStatusMutationVariables = {data: BodyType<AdminPushEndpointInput>}
+
+    /**
+ * @summary Check whether this browser is subscribed
+ */
+export const useGetAdminPushSubscriptionStatus = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof getAdminPushSubscriptionStatus>>, TError,GetAdminPushSubscriptionStatusMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof getAdminPushSubscriptionStatus>>,
+        TError,
+        GetAdminPushSubscriptionStatusMutationVariables,
+        TContext
+      > => {
+      return useMutation(getGetAdminPushSubscriptionStatusMutationOptions(options), queryClient);
+    }
+
+export const getSaveAdminPushSubscriptionUrl = () => {
+
+
+
+
+  return `/api/admin/push-notifications/subscriptions`
+}
+
+/**
+ * Stores the subscription encrypted and associates it with the currently authorized administrator.
+ * @summary Save this administrator's browser subscription
+ */
+export const saveAdminPushSubscription = async (adminPushSubscriptionInput: AdminPushSubscriptionInput, options?: Parameters<typeof customFetch>[1]): Promise<AdminPushSubscriptionStatus> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<AdminPushSubscriptionStatus>(getSaveAdminPushSubscriptionUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(adminPushSubscriptionInput)
+  }
+);}
+
+
+
+
+
+export const getSaveAdminPushSubscriptionMutationKey = () => ['saveAdminPushSubscription'] as const;
+
+export const getSaveAdminPushSubscriptionMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof saveAdminPushSubscription>>, TError,SaveAdminPushSubscriptionMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof saveAdminPushSubscription>>, TError,SaveAdminPushSubscriptionMutationVariables, TContext> => {
+
+const mutationKey = getSaveAdminPushSubscriptionMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof saveAdminPushSubscription>>, SaveAdminPushSubscriptionMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  saveAdminPushSubscription(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type SaveAdminPushSubscriptionMutationResult = NonNullable<Awaited<ReturnType<typeof saveAdminPushSubscription>>>
+    export type SaveAdminPushSubscriptionMutationBody = BodyType<AdminPushSubscriptionInput>
+    export type SaveAdminPushSubscriptionMutationError = ErrorType<void>
+    export type SaveAdminPushSubscriptionMutationVariables = {data: BodyType<AdminPushSubscriptionInput>}
+
+    /**
+ * @summary Save this administrator's browser subscription
+ */
+export const useSaveAdminPushSubscription = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof saveAdminPushSubscription>>, TError,SaveAdminPushSubscriptionMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof saveAdminPushSubscription>>,
+        TError,
+        SaveAdminPushSubscriptionMutationVariables,
+        TContext
+      > => {
+      return useMutation(getSaveAdminPushSubscriptionMutationOptions(options), queryClient);
+    }
+
+export const getDeleteAdminPushSubscriptionUrl = () => {
+
+
+
+
+  return `/api/admin/push-notifications/subscriptions`
+}
+
+/**
+ * Deletes only the current administrator's matching browser subscription.
+ * @summary Remove this browser's push subscription
+ */
+export const deleteAdminPushSubscription = async (adminPushEndpointInput: AdminPushEndpointInput, options?: Parameters<typeof customFetch>[1]): Promise<AdminPushSubscriptionStatus> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<AdminPushSubscriptionStatus>(getDeleteAdminPushSubscriptionUrl(),
+  {
+    ...options,
+    method: 'DELETE',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(adminPushEndpointInput)
+  }
+);}
+
+
+
+
+
+export const getDeleteAdminPushSubscriptionMutationKey = () => ['deleteAdminPushSubscription'] as const;
+
+export const getDeleteAdminPushSubscriptionMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteAdminPushSubscription>>, TError,DeleteAdminPushSubscriptionMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof deleteAdminPushSubscription>>, TError,DeleteAdminPushSubscriptionMutationVariables, TContext> => {
+
+const mutationKey = getDeleteAdminPushSubscriptionMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof deleteAdminPushSubscription>>, DeleteAdminPushSubscriptionMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  deleteAdminPushSubscription(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type DeleteAdminPushSubscriptionMutationResult = NonNullable<Awaited<ReturnType<typeof deleteAdminPushSubscription>>>
+    export type DeleteAdminPushSubscriptionMutationBody = BodyType<AdminPushEndpointInput>
+    export type DeleteAdminPushSubscriptionMutationError = ErrorType<void>
+    export type DeleteAdminPushSubscriptionMutationVariables = {data: BodyType<AdminPushEndpointInput>}
+
+    /**
+ * @summary Remove this browser's push subscription
+ */
+export const useDeleteAdminPushSubscription = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteAdminPushSubscription>>, TError,DeleteAdminPushSubscriptionMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof deleteAdminPushSubscription>>,
+        TError,
+        DeleteAdminPushSubscriptionMutationVariables,
+        TContext
+      > => {
+      return useMutation(getDeleteAdminPushSubscriptionMutationOptions(options), queryClient);
+    }
+
+export const getSendAdminPushTestUrl = () => {
+
+
+
+
+  return `/api/admin/push-notifications/test`
+}
+
+/**
+ * Sends a test notification to this administrator's active subscriptions. The response means the push service accepted a request, not that a device displayed it.
+ * @summary Send a test push notification
+ */
+export const sendAdminPushTest = async ( options?: Parameters<typeof customFetch>[1]): Promise<AdminPushTestResponse> => {
+
+  return customFetch<AdminPushTestResponse>(getSendAdminPushTestUrl(),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+
+export const getSendAdminPushTestMutationKey = () => ['sendAdminPushTest'] as const;
+
+export const getSendAdminPushTestMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof sendAdminPushTest>>, TError,void, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof sendAdminPushTest>>, TError,void, TContext> => {
+
+const mutationKey = getSendAdminPushTestMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof sendAdminPushTest>>, void> = () => {
+
+
+          return  sendAdminPushTest(requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type SendAdminPushTestMutationResult = NonNullable<Awaited<ReturnType<typeof sendAdminPushTest>>>
+
+    export type SendAdminPushTestMutationError = ErrorType<void>
+
+
+    /**
+ * @summary Send a test push notification
+ */
+export const useSendAdminPushTest = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof sendAdminPushTest>>, TError,void, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof sendAdminPushTest>>,
+        TError,
+        void,
+        TContext
+      > => {
+      return useMutation(getSendAdminPushTestMutationOptions(options), queryClient);
+    }
 
 export const getRetryAdminOrderEmailUrl = (id: string,) => {
 

@@ -301,6 +301,61 @@ export interface AdminOrderEmailRetry {
   event: AdminOrderEmailRetryEvent;
 }
 
+export interface AdminPushNotificationSettings {
+  /**
+     * @maxLength 128
+     * @nullable
+     */
+  publicKey: string | null;
+  /** @minimum 0 */
+  subscriptionCount: number;
+}
+
+export interface AdminPushEndpointInput {
+  /**
+     * @minLength 40
+     * @maxLength 2048
+     */
+  endpoint: string;
+}
+
+export type AdminPushSubscriptionInputKeys = {
+  /**
+     * @minLength 32
+     * @maxLength 256
+     */
+  p256dh: string;
+  /**
+     * @minLength 16
+     * @maxLength 128
+     */
+  auth: string;
+};
+
+export interface AdminPushSubscriptionInput {
+  /**
+     * @minLength 40
+     * @maxLength 2048
+     */
+  endpoint: string;
+  keys: AdminPushSubscriptionInputKeys;
+  /** @nullable */
+  expirationTime?: number | null;
+  /** @maxLength 512 */
+  userAgent?: string;
+}
+
+export interface AdminPushSubscriptionStatus {
+  subscribed: boolean;
+}
+
+export interface AdminPushTestResponse {
+  /** @minimum 0 */
+  pushServiceAccepted: number;
+  /** @minimum 0 */
+  removedExpired: number;
+}
+
 export type PaymentProofUploadRequestContentType = typeof PaymentProofUploadRequestContentType[keyof typeof PaymentProofUploadRequestContentType];
 
 

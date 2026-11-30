@@ -402,6 +402,118 @@ paths:
           description: Sign-in required
         "403":
           description: Administrator access required
+  /admin/push-notifications:
+    get:
+      operationId: getAdminPushNotificationSettings
+      tags: [admin]
+      summary: Get administrator web push setup
+      description: Returns the public VAPID key and active subscription count. Requires the verified, database-bound store administrator.
+      responses:
+        "200":
+          description: Push readiness and public subscription key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminPushNotificationSettings"
+        "401":
+          description: Sign-in required
+        "403":
+          description: Administrator access required
+        "503":
+          description: Push configuration storage unavailable
+  /admin/push-notifications/subscription-status:
+    post:
+      operationId: getAdminPushSubscriptionStatus
+      tags: [admin]
+      summary: Check whether this browser is subscribed
+      description: Checks only the current browser's endpoint and never returns stored subscription credentials.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AdminPushEndpointInput"
+      responses:
+        "200":
+          description: Whether this browser has an active subscription
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminPushSubscriptionStatus"
+        "401":
+          description: Sign-in required
+        "403":
+          description: Administrator access required
+  /admin/push-notifications/subscriptions:
+    post:
+      operationId: saveAdminPushSubscription
+      tags: [admin]
+      summary: Save this administrator's browser subscription
+      description: Stores the subscription encrypted and associates it with the currently authorized administrator.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AdminPushSubscriptionInput"
+      responses:
+        "200":
+          description: Subscription saved
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminPushSubscriptionStatus"
+        "400":
+          description: Invalid browser subscription
+        "401":
+          description: Sign-in required
+        "403":
+          description: Administrator access required
+    delete:
+      operationId: deleteAdminPushSubscription
+      tags: [admin]
+      summary: Remove this browser's push subscription
+      description: Deletes only the current administrator's matching browser subscription.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AdminPushEndpointInput"
+      responses:
+        "200":
+          description: Subscription removed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminPushSubscriptionStatus"
+        "400":
+          description: Invalid browser endpoint
+        "401":
+          description: Sign-in required
+        "403":
+          description: Administrator access required
+  /admin/push-notifications/test:
+    post:
+      operationId: sendAdminPushTest
+      tags: [admin]
+      summary: Send a test push notification
+      description: Sends a test notification to this administrator's active subscriptions. The response means the push service accepted a request, not that a device displayed it.
+      responses:
+        "200":
+          description: Push service accepted the test notification
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminPushTestResponse"
+        "401":
+          description: Sign-in required
+        "403":
+          description: Administrator access required
+        "409":
+          description: No active subscriptions are registered
+        "503":
+          description: Push service unavailable
   /admin/orders/{id}/email/retry:
     post:
       operationId: retryAdminOrderEmail
@@ -801,6 +913,67 @@ components:
           type: string
           enum: [accepted, completed]
       required: [event]
+    AdminPushNotificationSettings:
+      type: object
+      properties:
+        publicKey:
+          type: [string, "null"]
+          maxLength: 128
+        subscriptionCount:
+          type: integer
+          minimum: 0
+      required: [publicKey, subscriptionCount]
+    AdminPushEndpointInput:
+      type: object
+      properties:
+        endpoint:
+          type: string
+          format: uri
+          minLength: 40
+          maxLength: 2048
+      required: [endpoint]
+    AdminPushSubscriptionInput:
+      type: object
+      properties:
+        endpoint:
+          type: string
+          format: uri
+          minLength: 40
+          maxLength: 2048
+        keys:
+          type: object
+          properties:
+            p256dh:
+              type: string
+              minLength: 32
+              maxLength: 256
+            auth:
+              type: string
+              minLength: 16
+              maxLength: 128
+          required: [p256dh, auth]
+        expirationTime:
+          type: [integer, "null"]
+        userAgent:
+          type: string
+          maxLength: 512
+      required: [endpoint, keys]
+    AdminPushSubscriptionStatus:
+      type: object
+      properties:
+        subscribed:
+          type: boolean
+      required: [subscribed]
+    AdminPushTestResponse:
+      type: object
+      properties:
+        pushServiceAccepted:
+          type: integer
+          minimum: 0
+        removedExpired:
+          type: integer
+          minimum: 0
+      required: [pushServiceAccepted, removedExpired]
     PaymentProofUploadRequest:
       type: object
       properties:

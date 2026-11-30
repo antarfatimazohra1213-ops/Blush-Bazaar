@@ -14,6 +14,9 @@ import {
   GetAdminOrderNotificationsResponse,
   GetAdminOrderPaymentMethodsResponse,
   GetAdminOrderEmailSettingsResponse,
+  GetAdminPushNotificationSettingsResponse,
+  GetAdminPushSubscriptionStatusBody,
+  GetAdminPushSubscriptionStatusResponse,
   GetAdminOrdersQueryParams,
   GetAdminOrdersResponse,
   GetAdminOrderSummaryResponse,
@@ -29,6 +32,11 @@ import {
   RequestCustomerOrderProofUploadResponse,
   RetryAdminOrderEmailBody,
   RetryAdminOrderEmailParams,
+  SaveAdminPushSubscriptionBody,
+  SaveAdminPushSubscriptionResponse,
+  DeleteAdminPushSubscriptionBody,
+  DeleteAdminPushSubscriptionResponse,
+  SendAdminPushTestResponse,
   UpdateAdminOrderPaymentMethodBody,
   UpdateAdminOrderPaymentMethodParams,
   UpdateAdminOrderPaymentMethodResponse,
@@ -53,6 +61,14 @@ import {
   type OrderEmailEvent,
   type OrderStatusEmailData,
 } from "../lib/order-status-email";
+import {
+  adminPushNotificationDependencies,
+  deleteAdminPushSubscription,
+  getAdminPushSettings,
+  getAdminPushSubscriptionStatus,
+  saveAdminPushSubscription,
+  type AdminPushNotificationDependencies,
+} from "../lib/admin-push-notifications";
 
 const HOUR_MS = 60 * 60 * 1000;
 const MAX_ORDER_REQUESTS_PER_HOUR = 10;
@@ -263,6 +279,7 @@ function inputHasConsistentEstimate(input: ReturnType<typeof CreateCustomerOrder
 export function createOrdersRouter(
   adminGuard: RequestHandler = requireStoreAdmin,
   emailSender: (order: OrderStatusEmailData, event: OrderEmailEvent) => Promise<void> = sendOrderStatusEmail,
+  pushNotifications: AdminPushNotificationDependencies = adminPushNotificationDependencies,
 ): IRouter {
   const router: IRouter = Router();
 
@@ -533,6 +550,21 @@ export function createOrdersRouter(
         res.status(503).json({ error: "orders_unavailable" });
         return;
       }
+
+      void pushNotifications.notifyNewOrder({
+        id: created.order.id,
+        reference: created.order.reference,
+        customerName: created.order.customerName,
+        items: created.order.items.map((item) => ({
+          gameName: item.gameName,
+          itemLabel: item.itemLabel,
+          quantity: item.quantity,
+        })),
+      }).catch((error) => {
+        req.log?.error({
+          errorName: error instanceof Error ? error.name : typeof error,
+        }, "Failed to send administrator new-order push notification");
+      });
 
       res.setHeader("Cache-Control", "no-store");
       res.status(201).json(CreateCustomerOrderResponse.parse({
@@ -994,6 +1026,92 @@ export function createOrdersRouter(
     res.json(GetAdminOrderEmailSettingsResponse.parse({
       enabled: isOrderEmailDeliveryEnabled(),
     }));
+  });
+
+  router.get("/admin/push-notifications", async (_req, res): Promise<void> => {
+    res.setHeader("Cache-Control", "no-store");
+    try {
+      const settings = await getAdminPushSettings(res.locals.storeAdminUserId as string);
+      res.json(GetAdminPushNotificationSettingsResponse.parse(settings));
+    } catch {
+      res.status(503).json({ error: "push_configuration_unavailable" });
+    }
+  });
+
+  router.post("/admin/push-notifications/subscription-status", async (req, res): Promise<void> => {
+    res.setHeader("Cache-Control", "no-store");
+    const body = GetAdminPushSubscriptionStatusBody.safeParse(req.body);
+    if (!body.success) {
+      res.status(400).json({ error: "invalid_push_endpoint" });
+      return;
+    }
+    try {
+      res.json(GetAdminPushSubscriptionStatusResponse.parse({
+        subscribed: await getAdminPushSubscriptionStatus(
+          res.locals.storeAdminUserId as string,
+          body.data.endpoint,
+        ),
+      }));
+    } catch {
+      res.status(503).json({ error: "push_subscription_unavailable" });
+    }
+  });
+
+  router.post("/admin/push-notifications/subscriptions", async (req, res): Promise<void> => {
+    res.setHeader("Cache-Control", "no-store");
+    const body = SaveAdminPushSubscriptionBody.safeParse(req.body);
+    if (!body.success || !body.data.endpoint.startsWith("https://")) {
+      res.status(400).json({ error: "invalid_push_subscription" });
+      return;
+    }
+    try {
+      await saveAdminPushSubscription(
+        res.locals.storeAdminUserId as string,
+        {
+          endpoint: body.data.endpoint,
+          keys: body.data.keys,
+          expirationTime: body.data.expirationTime,
+        },
+        body.data.userAgent || req.get("user-agent") || null,
+      );
+      res.json(SaveAdminPushSubscriptionResponse.parse({ subscribed: true }));
+    } catch {
+      res.status(503).json({ error: "push_subscription_unavailable" });
+    }
+  });
+
+  router.delete("/admin/push-notifications/subscriptions", async (req, res): Promise<void> => {
+    res.setHeader("Cache-Control", "no-store");
+    const body = DeleteAdminPushSubscriptionBody.safeParse(req.body);
+    if (!body.success || !body.data.endpoint.startsWith("https://")) {
+      res.status(400).json({ error: "invalid_push_endpoint" });
+      return;
+    }
+    try {
+      await deleteAdminPushSubscription(res.locals.storeAdminUserId as string, body.data.endpoint);
+      res.json(DeleteAdminPushSubscriptionResponse.parse({ subscribed: false }));
+    } catch {
+      res.status(503).json({ error: "push_subscription_unavailable" });
+    }
+  });
+
+  router.post("/admin/push-notifications/test", async (_req, res): Promise<void> => {
+    res.setHeader("Cache-Control", "no-store");
+    try {
+      const result = await pushNotifications.sendTest(res.locals.storeAdminUserId as string);
+      if (result.pushServiceAccepted === 0) {
+        res.status(result.removedExpired > 0 ? 409 : 503).json({
+          error: result.removedExpired > 0 ? "no_active_push_subscriptions" : "push_test_delivery_failed",
+        });
+        return;
+      }
+      res.json(SendAdminPushTestResponse.parse({
+        pushServiceAccepted: result.pushServiceAccepted,
+        removedExpired: result.removedExpired,
+      }));
+    } catch {
+      res.status(503).json({ error: "push_test_unavailable" });
+    }
   });
 
   router.get("/admin/orders", async (req, res): Promise<void> => {
