@@ -1,31 +1,12 @@
 import assert from "node:assert/strict";
 import { once } from "node:events";
 import { readFile } from "node:fs/promises";
-import { createHash, randomUUID } from "node:crypto";
+import { randomUUID } from "node:crypto";
 import express, { type RequestHandler } from "express";
 import test from "node:test";
 import sharp from "sharp";
 import { createBannersRouter } from "./banners";
-import { isSafeBannerDestination, optimizeBannerImage, bannerStorage, readBannerObject } from "../lib/promotional-banner-images";
-import { HERO_BANNER_ARTWORK } from "../lib/hero-banner-artwork";
-
-test("the six supplied hero banners retain their original bytes and requested sequence", {
-  skip: !process.env.DATABASE_URL,
-}, async () => {
-  assert.deepEqual(HERO_BANNER_ARTWORK.map((art) => art.titleEn), [
-    "Mobile Legends", "Genshin Impact", "Honkai: Star Rail", "Zenless Zone Zero",
-    "Wuthering Waves", "Neverness to Ever (NTE)",
-  ]);
-  for (const art of HERO_BANNER_ARTWORK) {
-    const bytes = await readBannerObject(art.objectPath);
-    const hash = createHash("sha256").update(bytes).digest("hex").slice(0, 32);
-    assert.equal(hash, art.objectPath.split("/").at(-1)!.replaceAll("-", ""));
-    const metadata = await sharp(bytes).metadata();
-    assert.equal(metadata.format, "jpeg");
-    assert.equal(metadata.width, art.width);
-    assert.equal(metadata.height, art.height);
-  }
-});
+import { isSafeBannerDestination, optimizeBannerImage, bannerStorage } from "../lib/promotional-banner-images";
 
 test("banner links reject unsafe protocols and images are verified and optimized", async () => {
   for (const link of [null, "", "/game/genshin-impact", "/games?popular=1", "https://example.com/offers"]) {

@@ -4,7 +4,6 @@ import { boolean, check, integer, pgTable, text, timestamp, uniqueIndex, uuid, v
 export const promotionalBannerState = pgTable("promotional_banner_state", {
   id: integer("id").primaryKey().default(1),
   initializedAt: timestamp("initialized_at", { withTimezone: true }).notNull().defaultNow(),
-  heroArtworkConfigured: boolean("hero_artwork_configured").notNull().default(false),
 }, (table) => [check("promotional_banner_state_singleton", sql`${table.id} = 1`)]);
 
 export const promotionalBannerImages = pgTable("promotional_banner_images", {

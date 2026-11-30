@@ -482,9 +482,11 @@ body::after { content:''; position:fixed; inset:0; pointer-events:none; z-index:
 
 /* Promotional banner carousel (scoped) */
 .promo-stage { position: relative; border-radius: 2rem; padding: 6px; background: linear-gradient(135deg, hsl(346 72% 90%), hsl(30 60% 98%) 55%, hsl(346 60% 92%)); box-shadow: 0 1px 0 hsl(345 40% 92%), 0 24px 50px -30px hsl(343 50% 30% / .55); }
-.promo-viewport { position: relative; overflow: hidden; border-radius: 1.65rem; aspect-ratio: 16 / 9; background: hsl(var(--card)); touch-action: pan-y; user-select: none; -webkit-user-select: none; }
+.promo-viewport { position: relative; overflow: hidden; border-radius: 1.65rem; aspect-ratio: 16 / 10; background: hsl(var(--card)); touch-action: pan-y; user-select: none; -webkit-user-select: none; }
+@media (min-width: 640px) { .promo-viewport { aspect-ratio: 2 / 1; } }
+@media (min-width: 1024px) { .promo-viewport { aspect-ratio: 8 / 3; } }
 .promo-skeleton { height: auto; }
-.promo-skeleton::after { content: ''; display: block; aspect-ratio: 16 / 9; border-radius: 1.65rem; background: linear-gradient(100deg, hsl(346 60% 94%), hsl(30 60% 98%), hsl(346 60% 94%)); }
+.promo-skeleton::after { content: ''; display: block; aspect-ratio: 8 / 3; border-radius: 1.65rem; background: linear-gradient(100deg, hsl(346 60% 94%), hsl(30 60% 98%), hsl(346 60% 94%)); }
 .promo-slide-backdrop { position: absolute; inset: -12%; width: 124%; height: 124%; object-fit: cover; filter: blur(28px) saturate(1.05); opacity: .42; pointer-events: none; }
 .promo-slide::before { content: ''; position: absolute; inset: 0; z-index: 0; background: linear-gradient(90deg, hsl(30 60% 98% / .9), hsl(346 70% 95% / .55) 55%, hsl(346 70% 92% / .25)); pointer-events: none; }
 [dir="rtl"] .promo-slide::before { background: linear-gradient(270deg, hsl(30 60% 98% / .9), hsl(346 70% 95% / .55) 55%, hsl(346 70% 92% / .25)); }

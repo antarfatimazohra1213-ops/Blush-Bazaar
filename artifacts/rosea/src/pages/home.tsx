@@ -1,5 +1,6 @@
 import { Link } from "wouter";
 import { ArrowRight, Gift, Heart, KeyRound, MessageCircleHeart, ShieldCheck } from "lucide-react";
+import { motion } from "framer-motion";
 import { CATEGORIES, GAMES, OFFERS, getGame } from "@/data/catalog";
 import { img } from "@/config";
 import { useI18n } from "@/lib/i18n";
@@ -46,6 +47,11 @@ function ViewAll({ href, label, id }: { href: string; label: string; id: string 
 
 function Hero() {
   const { t } = useI18n();
+  const cards = [
+    { src: "genshin.jpg", cls: "start-0 top-6 w-[52%] -rotate-6 z-10" },
+    { src: "lads.jpg", cls: "start-[30%] top-0 w-[46%] rotate-3 z-20" },
+    { src: "hsr.jpg", cls: "end-0 top-[34%] w-[42%] rotate-[8deg] z-30" },
+  ];
   return (
     <section className="hero-wash relative overflow-hidden">
       <svg aria-hidden="true" viewBox="0 0 600 600" className="pointer-events-none absolute -end-40 -top-32 z-0 h-[560px] w-[560px] text-[hsl(346_70%_86%)]">
@@ -97,7 +103,16 @@ function Hero() {
             <span className="inline-flex items-center gap-1.5 rounded-full bg-card/70 px-3 py-1.5"><KeyRound className="h-3.5 w-3.5" />{t.hero.chip2}</span>
           </div>
         </div>
-        <PromoCarousel />
+        <div className="relative mx-auto aspect-[1/0.92] w-full max-w-[460px]" aria-hidden="true">
+          {cards.map((c, i) => (
+            <motion.div key={c.src} initial={{ opacity: 0, y: 24 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.15 + i * 0.12, duration: 0.7, ease: [0.2, 0.7, 0.2, 1] }}
+              className={`absolute ${c.cls}`}>
+              <div className={i === 1 ? "drift" : ""}>
+                <img src={img(c.src)} alt="" className="aspect-[4/5] w-full rounded-[1.6rem] border-[6px] border-[hsl(30_60%_99%)] object-cover shadow-[0_24px_50px_-24px_hsl(343_50%_30%/.55)]" />
+              </div>
+            </motion.div>
+          ))}
+        </div>
       </div>
     </section>
   );
@@ -116,6 +131,7 @@ export default function Home() {
   return (
     <>
       <Hero />
+      <PromoCarousel />
 
       <section className="mx-auto max-w-6xl px-5 pt-14" aria-labelledby="h-featured">
         <SectionHead title={t.home.featuredTitle} sub={t.home.featuredSub} action={<ViewAll href="/games" label={t.home.viewAll} id="featured" />} />
