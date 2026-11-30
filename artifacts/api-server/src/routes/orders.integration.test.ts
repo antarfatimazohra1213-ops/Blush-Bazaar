@@ -18,25 +18,51 @@ test("saved customer orders expose private details and the full admin workflow",
     res.locals.storeAdminUserId = "celestia-order-integration-test";
     next();
   };
+  const previousEmailEnabled = process.env.RESEND_EMAIL_NOTIFICATIONS_ENABLED;
+  const previousFromEmail = process.env.RESEND_FROM_EMAIL;
+  process.env.RESEND_EMAIL_NOTIFICATIONS_ENABLED = "true";
+  process.env.RESEND_FROM_EMAIL = "orders@example.test";
+  const emailSendEvents: string[] = [];
   const app = express();
   app.use(express.json());
-  app.use(createApiRouter(adminGuard));
+  app.use(createApiRouter(adminGuard, async (order, event) => {
+    emailSendEvents.push(event);
+    assert.equal(order.customerEmail, "customer@example.com");
+    assert.equal(order.customerLanguage, "ar");
+    assert.equal(order.reference.startsWith("CEL-"), true);
+    if (event === "accepted" && emailSendEvents.filter((entry) => entry === "accepted").length === 1) {
+      throw new Error("simulated_delivery_failure");
+    }
+    if (event === "completed" && emailSendEvents.filter((entry) => entry === "completed").length === 1) {
+      throw new Error("simulated_delivery_failure");
+    }
+  }));
   const server = app.listen(0);
   await once(server, "listening");
 
   const address = server.address();
   assert.ok(address && typeof address !== "string");
   const baseUrl = `http://127.0.0.1:${address.port}`;
-  let createdReference = "";
+  const createdReferences: string[] = [];
   let createdProofPath = "";
 
+  const emailSettingsAtStart = await fetch(`${baseUrl}/admin/order-email-settings`, {
+    headers: { connection: "close" },
+  });
+  assert.equal(emailSettingsAtStart.status, 200);
+  assert.deepEqual(await emailSettingsAtStart.json(), { enabled: true }, "admin settings reveal only the enabled state");
+
   t.after(async () => {
-    if (createdReference) {
-      await db.delete(customerOrders).where(eq(customerOrders.reference, createdReference));
+    for (const reference of createdReferences) {
+      await db.delete(customerOrders).where(eq(customerOrders.reference, reference));
     }
     if (createdProofPath) {
       await proofStorage.deleteObjectEntity(createdProofPath).catch(() => undefined);
     }
+    if (previousEmailEnabled === undefined) delete process.env.RESEND_EMAIL_NOTIFICATIONS_ENABLED;
+    else process.env.RESEND_EMAIL_NOTIFICATIONS_ENABLED = previousEmailEnabled;
+    if (previousFromEmail === undefined) delete process.env.RESEND_FROM_EMAIL;
+    else process.env.RESEND_FROM_EMAIL = previousFromEmail;
     await new Promise<void>((resolve, reject) => {
       server.close((error) => error ? reject(error) : resolve());
     });
@@ -45,6 +71,8 @@ test("saved customer orders expose private details and the full admin workflow",
   const orderPayload = {
     customerName: "  Moonlight  ",
     customerPhone: "",
+    customerEmail: "customer@example.com",
+    customerLanguage: "ar",
     items: [{
       gameSlug: "genshin-impact",
       gameName: "Genshin Impact",
@@ -83,7 +111,7 @@ test("saved customer orders expose private details and the full admin workflow",
     status: string;
     trackingToken: string;
   };
-  createdReference = created.reference;
+  createdReferences.push(created.reference);
   assert.match(created.reference, /^CEL-[A-F0-9]{20}$/);
   assert.equal(created.status, "pending");
   assert.ok(created.trackingToken.length >= 40);
@@ -103,6 +131,9 @@ test("saved customer orders expose private details and the full admin workflow",
     requestedTotalDzd: number | null;
     statusHistory: Array<{ status: string; changedAt: string }>;
   };
+  assert.equal("customerEmail" in pending, false, "private tracking does not reveal customer email");
+  assert.equal("customerLanguage" in pending, false, "private tracking does not expose the customer's email language");
+  assert.equal("acceptanceEmailStatus" in pending, false, "private tracking does not expose email delivery logs");
   assert.equal(pending.reference, created.reference);
   assert.equal(pending.items[0]?.playerId, "712345678");
   assert.equal(pending.items[0]?.quantity, 2);
@@ -229,9 +260,76 @@ test("saved customer orders expose private details and the full admin workflow",
       body: JSON.stringify({ status }),
     });
     assert.equal(response.status, 200);
-    const result = await response.json() as { order: { status: string; statusHistory: Array<{ status: string }> } };
+    const result = await response.json() as {
+      order: {
+        status: string;
+        statusHistory: Array<{ status: string }>;
+        customerEmail: string | null;
+        customerLanguage: string;
+        acceptanceEmailStatus: string;
+        acceptanceEmailAttempts: number;
+        completionEmailStatus: string;
+        completionEmailAttempts: number;
+      };
+    };
     assert.equal(result.order.status, status);
+    if (status === "accepted") {
+      assert.equal(result.order.customerEmail, "customer@example.com");
+      assert.equal(result.order.customerLanguage, "ar");
+      assert.equal(result.order.acceptanceEmailStatus, "failed");
+      assert.equal(result.order.acceptanceEmailAttempts, 1);
+      assert.equal(result.order.completionEmailStatus, "not_started");
+    }
+    if (status === "completed") {
+      assert.equal(result.order.customerEmail, "customer@example.com");
+      assert.equal(result.order.acceptanceEmailStatus, "failed");
+      assert.equal(result.order.completionEmailStatus, "failed");
+      assert.equal(result.order.completionEmailAttempts, 1);
+    }
   }
+
+  assert.deepEqual(emailSendEvents, ["accepted", "completed"], "only the first Accepted and Completed transitions send emails");
+  const repeatedCompletedStatus = await fetch(`${baseUrl}/admin/orders/${created.id}`, {
+    method: "PATCH",
+    headers: adminHeaders,
+    body: JSON.stringify({ status: "completed" }),
+  });
+  assert.equal(repeatedCompletedStatus.status, 200);
+  assert.deepEqual(emailSendEvents, ["accepted", "completed"], "repeating a status does not send a duplicate");
+
+  const retriedAcceptanceEmail = await fetch(`${baseUrl}/admin/orders/${created.id}/email/retry`, {
+    method: "POST",
+    headers: { "content-type": "application/json", connection: "close" },
+    body: JSON.stringify({ event: "accepted" }),
+  });
+  assert.equal(retriedAcceptanceEmail.status, 200);
+  const retriedAcceptanceData = await retriedAcceptanceEmail.json() as {
+    order: { acceptanceEmailStatus: string; acceptanceEmailAttempts: number };
+  };
+  assert.equal(retriedAcceptanceData.order.acceptanceEmailStatus, "sent");
+  assert.equal(retriedAcceptanceData.order.acceptanceEmailAttempts, 2);
+  assert.deepEqual(emailSendEvents, ["accepted", "completed", "accepted"], "admin can retry a failed Accepted notice");
+
+  const retriedCompletionEmail = await fetch(`${baseUrl}/admin/orders/${created.id}/email/retry`, {
+    method: "POST",
+    headers: { "content-type": "application/json", connection: "close" },
+    body: JSON.stringify({ event: "completed" }),
+  });
+  assert.equal(retriedCompletionEmail.status, 200);
+  const retriedCompletionData = await retriedCompletionEmail.json() as {
+    order: { completionEmailStatus: string; completionEmailAttempts: number };
+  };
+  assert.equal(retriedCompletionData.order.completionEmailStatus, "sent");
+  assert.equal(retriedCompletionData.order.completionEmailAttempts, 2);
+  assert.deepEqual(emailSendEvents, ["accepted", "completed", "accepted", "completed"], "admin can retry a failed Completed notice");
+
+  const retrySentCompleted = await fetch(`${baseUrl}/admin/orders/${created.id}/email/retry`, {
+    method: "POST",
+    headers: { "content-type": "application/json", connection: "close" },
+    body: JSON.stringify({ event: "completed" }),
+  });
+  assert.equal(retrySentCompleted.status, 409, "a delivered status email cannot be sent again");
+  assert.deepEqual(emailSendEvents, ["accepted", "completed", "accepted", "completed"]);
 
   const updated = await fetch(statusUrl, { headers: privateHeaders });
   assert.equal(updated.status, 200);
@@ -248,11 +346,24 @@ test("saved customer orders expose private details and the full admin workflow",
     headers: { connection: "close" },
   });
   assert.equal(adminSearch.status, 200);
-  const searchResults = await adminSearch.json() as { orders: Array<{ reference: string; status: string; customerName: string; paymentMethod: string | null; hasPaymentProof: boolean; paymentProofFileName: string | null }> };
+  const searchResults = await adminSearch.json() as { orders: Array<{
+    reference: string;
+    status: string;
+    customerName: string;
+    customerEmail: string | null;
+    paymentMethod: string | null;
+    hasPaymentProof: boolean;
+    paymentProofFileName: string | null;
+    completionEmailStatus: string;
+    acceptanceEmailStatus: string;
+  }> };
   assert.equal(searchResults.orders.length, 1);
   assert.equal(searchResults.orders[0]?.reference, created.reference);
   assert.equal(searchResults.orders[0]?.status, "completed");
   assert.equal(searchResults.orders[0]?.customerName, "Moonlight");
+  assert.equal(searchResults.orders[0]?.customerEmail, "customer@example.com");
+  assert.equal(searchResults.orders[0]?.completionEmailStatus, "sent");
+  assert.equal(searchResults.orders[0]?.acceptanceEmailStatus, "sent");
   assert.equal(searchResults.orders[0]?.paymentMethod, "binance");
   assert.equal(searchResults.orders[0]?.hasPaymentProof, true);
   assert.equal(searchResults.orders[0]?.paymentProofFileName, "receipt.pdf");
@@ -263,4 +374,45 @@ test("saved customer orders expose private details and the full admin workflow",
   assert.equal(adminList.status, 200, "the full admin response remains valid for legacy orders without a payment method");
   const allOrders = await adminList.json() as { orders: Array<{ reference: string; paymentMethod: string | null }> };
   assert.ok(allOrders.orders.some((order) => order.reference === created.reference && order.paymentMethod === "binance"));
+
+  process.env.RESEND_EMAIL_NOTIFICATIONS_ENABLED = "false";
+  const disabledCreateResponse = await fetch(`${baseUrl}/orders`, {
+    method: "POST",
+    headers: { "content-type": "application/json", connection: "close" },
+    body: JSON.stringify({ ...orderPayload, customerName: "No Email Yet" }),
+  });
+  assert.equal(disabledCreateResponse.status, 201);
+  const disabledCreated = await disabledCreateResponse.json() as { id: string; reference: string };
+  createdReferences.push(disabledCreated.reference);
+  const disabledSettings = await fetch(`${baseUrl}/admin/order-email-settings`, {
+    headers: { connection: "close" },
+  });
+  assert.equal(disabledSettings.status, 200);
+  assert.deepEqual(await disabledSettings.json(), { enabled: false });
+  const acceptedWhileDisabled = await fetch(`${baseUrl}/admin/orders/${disabledCreated.id}`, {
+    method: "PATCH",
+    headers: adminHeaders,
+    body: JSON.stringify({ status: "accepted" }),
+  });
+  assert.equal(acceptedWhileDisabled.status, 200);
+  const disabledEmailState = await acceptedWhileDisabled.json() as {
+    order: { acceptanceEmailStatus: string; acceptanceEmailAttempts: number };
+  };
+  assert.equal(disabledEmailState.order.acceptanceEmailStatus, "not_configured");
+  assert.equal(disabledEmailState.order.acceptanceEmailAttempts, 0);
+  assert.deepEqual(emailSendEvents, ["accepted", "completed", "accepted", "completed"], "no sender is called while email delivery is disabled");
+
+  process.env.RESEND_EMAIL_NOTIFICATIONS_ENABLED = "true";
+  const retryAfterConfiguration = await fetch(`${baseUrl}/admin/orders/${disabledCreated.id}/email/retry`, {
+    method: "POST",
+    headers: { "content-type": "application/json", connection: "close" },
+    body: JSON.stringify({ event: "accepted" }),
+  });
+  assert.equal(retryAfterConfiguration.status, 200);
+  const configuredRetryState = await retryAfterConfiguration.json() as {
+    order: { acceptanceEmailStatus: string; acceptanceEmailAttempts: number };
+  };
+  assert.equal(configuredRetryState.order.acceptanceEmailStatus, "sent");
+  assert.equal(configuredRetryState.order.acceptanceEmailAttempts, 1);
+  assert.deepEqual(emailSendEvents, ["accepted", "completed", "accepted", "completed", "accepted"]);
 });

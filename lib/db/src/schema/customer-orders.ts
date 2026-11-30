@@ -27,6 +27,15 @@ export const customerOrderPaymentMethod = pgEnum("customer_order_payment_method"
   "binance",
 ]);
 
+export const customerOrderCompletionEmailStatus = pgEnum("customer_order_completion_email_status", [
+  "not_started",
+  "not_configured",
+  "sending",
+  "sent",
+  "failed",
+  "skipped",
+]);
+
 export type CustomerOrderLine = {
   gameSlug: string;
   gameName: string;
@@ -48,6 +57,8 @@ export const customerOrders = pgTable(
     reference: varchar("reference", { length: 24 }).notNull(),
     customerName: varchar("customer_name", { length: 80 }).notNull(),
     customerPhone: varchar("customer_phone", { length: 24 }).notNull(),
+    customerEmail: varchar("customer_email", { length: 254 }),
+    customerLanguage: varchar("customer_language", { length: 2 }).notNull().default("en"),
     items: jsonb("items").$type<CustomerOrderLine[]>().notNull(),
     knownSubtotalDzd: integer("known_subtotal_dzd").notNull().default(0),
     requestedTotalDzd: integer("requested_total_dzd"),
@@ -56,6 +67,20 @@ export const customerOrders = pgTable(
     status: customerOrderStatus("status").notNull().default("pending"),
     paymentMethod: customerOrderPaymentMethod("payment_method"),
     paymentTime: varchar("payment_time", { length: 5 }),
+    acceptanceEmailStatus: customerOrderCompletionEmailStatus("acceptance_email_status")
+      .notNull()
+      .default("not_started"),
+    acceptanceEmailAttempts: integer("acceptance_email_attempts").notNull().default(0),
+    acceptanceEmailAttemptedAt: timestamp("acceptance_email_attempted_at", { withTimezone: true, mode: "date" }),
+    acceptanceEmailSentAt: timestamp("acceptance_email_sent_at", { withTimezone: true, mode: "date" }),
+    acceptanceEmailLastError: varchar("acceptance_email_last_error", { length: 500 }),
+    completionEmailStatus: customerOrderCompletionEmailStatus("completion_email_status")
+      .notNull()
+      .default("not_started"),
+    completionEmailAttempts: integer("completion_email_attempts").notNull().default(0),
+    completionEmailAttemptedAt: timestamp("completion_email_attempted_at", { withTimezone: true, mode: "date" }),
+    completionEmailSentAt: timestamp("completion_email_sent_at", { withTimezone: true, mode: "date" }),
+    completionEmailLastError: varchar("completion_email_last_error", { length: 500 }),
     trackingTokenHash: varchar("tracking_token_hash", { length: 64 }).notNull(),
     clientHash: varchar("client_hash", { length: 64 }).notNull(),
     createdAt: timestamp("created_at", { withTimezone: true, mode: "date" })
@@ -74,6 +99,9 @@ export const customerOrders = pgTable(
     check("customer_orders_known_subtotal_nonnegative", sql`${table.knownSubtotalDzd} >= 0`),
     check("customer_orders_requested_total_nonnegative", sql`${table.requestedTotalDzd} IS NULL OR ${table.requestedTotalDzd} >= 0`),
     check("customer_orders_unpriced_count_nonnegative", sql`${table.unpricedCount} >= 0`),
+    check("customer_orders_language_valid", sql`${table.customerLanguage} IN ('en', 'ar')`),
+    check("customer_orders_acceptance_email_attempts_nonnegative", sql`${table.acceptanceEmailAttempts} >= 0`),
+    check("customer_orders_completion_email_attempts_nonnegative", sql`${table.completionEmailAttempts} >= 0`),
     check(
       "customer_orders_payment_time_format",
       sql`${table.paymentTime} IS NULL OR ${table.paymentTime} ~ '^(?:[01][0-9]|2[0-3]):[0-5][0-9]$'`,

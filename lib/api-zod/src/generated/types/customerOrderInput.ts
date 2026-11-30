@@ -5,6 +5,7 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
+import type { CustomerLanguageValue } from './customerLanguageValue';
 import type { CustomerOrderLine } from './customerOrderLine';
 import type { OrderPaymentMethodValue } from './orderPaymentMethodValue';
 
@@ -19,6 +20,12 @@ export interface CustomerOrderInput {
      * @maxLength 24
      */
   customerPhone: string;
+  /**
+     * @maxLength 254
+     * @nullable
+     */
+  customerEmail?: string | null;
+  customerLanguage?: CustomerLanguageValue;
   /**
      * @minItems 1
      * @maxItems 50

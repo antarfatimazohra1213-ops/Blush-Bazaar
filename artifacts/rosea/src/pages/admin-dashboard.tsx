@@ -2,6 +2,7 @@ import { Link } from "wouter";
 import { useClerk, useUser } from "@clerk/react";
 import { useGetAdminOrderSummary } from "@workspace/api-client-react";
 import AdminOrderNotifications from "@/components/admin-order-notifications";
+import AdminOrderEmailSettings from "@/components/admin-order-email-settings";
 import AdminOrderPaymentSettings from "@/components/admin-order-payment-settings";
 import { useI18n } from "@/lib/i18n";
 import { usePageMeta } from "@/lib/format";
@@ -90,6 +91,7 @@ export default function AdminDashboardPage() {
             </Link>
           </div>
           <AdminOrderNotifications />
+          <AdminOrderEmailSettings />
           <AdminOrderPaymentSettings />
         </>
       )}

@@ -29,6 +29,26 @@ export const OrderPaymentMethodValue = {
   binance: 'binance',
 } as const;
 
+export type CompletionEmailDeliveryStatus = typeof CompletionEmailDeliveryStatus[keyof typeof CompletionEmailDeliveryStatus];
+
+
+export const CompletionEmailDeliveryStatus = {
+  not_started: 'not_started',
+  not_configured: 'not_configured',
+  sending: 'sending',
+  sent: 'sent',
+  failed: 'failed',
+  skipped: 'skipped',
+} as const;
+
+export type CustomerLanguageValue = typeof CustomerLanguageValue[keyof typeof CustomerLanguageValue];
+
+
+export const CustomerLanguageValue = {
+  en: 'en',
+  ar: 'ar',
+} as const;
+
 export interface OrderStatusEvent {
   status: CustomerOrderStatusValue;
   changedAt: string;
@@ -105,6 +125,12 @@ export interface CustomerOrderInput {
      * @maxLength 24
      */
   customerPhone: string;
+  /**
+     * @maxLength 254
+     * @nullable
+     */
+  customerEmail?: string | null;
+  customerLanguage?: CustomerLanguageValue;
   /**
      * @minItems 1
      * @maxItems 50
@@ -184,6 +210,9 @@ export interface AdminOrder {
   reference: string;
   customerName: string;
   customerPhone: string;
+  /** @nullable */
+  customerEmail: string | null;
+  customerLanguage: CustomerLanguageValue;
   items: CustomerOrderLine[];
   knownSubtotalDzd: number;
   /** @nullable */
@@ -206,6 +235,30 @@ export interface AdminOrder {
   /** @nullable */
   note: string | null;
   status: CustomerOrderStatusValue;
+  acceptanceEmailStatus: CompletionEmailDeliveryStatus;
+  /** @minimum 0 */
+  acceptanceEmailAttempts: number;
+  /** @nullable */
+  acceptanceEmailAttemptedAt: string | null;
+  /** @nullable */
+  acceptanceEmailSentAt: string | null;
+  /**
+     * @maxLength 500
+     * @nullable
+     */
+  acceptanceEmailLastError: string | null;
+  completionEmailStatus: CompletionEmailDeliveryStatus;
+  /** @minimum 0 */
+  completionEmailAttempts: number;
+  /** @nullable */
+  completionEmailAttemptedAt: string | null;
+  /** @nullable */
+  completionEmailSentAt: string | null;
+  /**
+     * @maxLength 500
+     * @nullable
+     */
+  completionEmailLastError: string | null;
   createdAt: string;
   updatedAt: string;
   statusHistory: OrderStatusEvent[];
@@ -230,6 +283,22 @@ export interface AdminOrderSummary {
 
 export interface AdminOrderResponse {
   order: AdminOrder;
+}
+
+export interface AdminOrderEmailSettings {
+  enabled: boolean;
+}
+
+export type AdminOrderEmailRetryEvent = typeof AdminOrderEmailRetryEvent[keyof typeof AdminOrderEmailRetryEvent];
+
+
+export const AdminOrderEmailRetryEvent = {
+  accepted: 'accepted',
+  completed: 'completed',
+} as const;
+
+export interface AdminOrderEmailRetry {
+  event: AdminOrderEmailRetryEvent;
 }
 
 export type PaymentProofUploadRequestContentType = typeof PaymentProofUploadRequestContentType[keyof typeof PaymentProofUploadRequestContentType];

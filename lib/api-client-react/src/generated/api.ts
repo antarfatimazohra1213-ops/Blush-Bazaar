@@ -25,6 +25,8 @@ import type {
 } from '@tanstack/react-query';
 
 import type {
+  AdminOrderEmailRetry,
+  AdminOrderEmailSettings,
   AdminOrderNotificationRead,
   AdminOrderNotificationsResponse,
   AdminOrderResponse,
@@ -1401,5 +1403,197 @@ export const useUpdateAdminOrderStatus = <TError = ErrorType<void>,
         TContext
       > => {
       return useMutation(getUpdateAdminOrderStatusMutationOptions(options), queryClient);
+    }
+
+export const getGetAdminOrderEmailSettingsUrl = () => {
+
+
+
+
+  return `/api/admin/order-email-settings`
+}
+
+/**
+ * Reports whether transactional order emails are enabled. Requires the verified, database-bound store administrator.
+ * @summary Get completion and acceptance email configuration state
+ */
+export const getAdminOrderEmailSettings = async ( options?: Parameters<typeof customFetch>[1]): Promise<AdminOrderEmailSettings> => {
+
+  return customFetch<AdminOrderEmailSettings>(getGetAdminOrderEmailSettingsUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetAdminOrderEmailSettingsQueryKey = () => {
+    return [
+    `/api/admin/order-email-settings`
+    ] as const;
+    }
+
+
+export const getGetAdminOrderEmailSettingsQueryOptions = <TData = Awaited<ReturnType<typeof getAdminOrderEmailSettings>>, TError = ErrorType<void>>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAdminOrderEmailSettings>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetAdminOrderEmailSettingsQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getAdminOrderEmailSettings>>> = ({ signal }) => getAdminOrderEmailSettings({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getAdminOrderEmailSettings>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetAdminOrderEmailSettingsQueryResult = NonNullable<Awaited<ReturnType<typeof getAdminOrderEmailSettings>>>
+export type GetAdminOrderEmailSettingsQueryError = ErrorType<void>
+
+
+export function useGetAdminOrderEmailSettings<TData = Awaited<ReturnType<typeof getAdminOrderEmailSettings>>, TError = ErrorType<void>>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAdminOrderEmailSettings>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getAdminOrderEmailSettings>>,
+          TError,
+          Awaited<ReturnType<typeof getAdminOrderEmailSettings>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetAdminOrderEmailSettings<TData = Awaited<ReturnType<typeof getAdminOrderEmailSettings>>, TError = ErrorType<void>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAdminOrderEmailSettings>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getAdminOrderEmailSettings>>,
+          TError,
+          Awaited<ReturnType<typeof getAdminOrderEmailSettings>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetAdminOrderEmailSettings<TData = Awaited<ReturnType<typeof getAdminOrderEmailSettings>>, TError = ErrorType<void>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAdminOrderEmailSettings>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary Get completion and acceptance email configuration state
+ */
+
+export function useGetAdminOrderEmailSettings<TData = Awaited<ReturnType<typeof getAdminOrderEmailSettings>>, TError = ErrorType<void>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAdminOrderEmailSettings>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetAdminOrderEmailSettingsQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getRetryAdminOrderEmailUrl = (id: string,) => {
+
+
+
+
+  return `/api/admin/orders/${id}/email/retry`
+}
+
+/**
+ * Retries a failed Accepted or Completed status email after Resend is configured. Requires the verified, database-bound store administrator.
+ * @summary Retry an order status email
+ */
+export const retryAdminOrderEmail = async (id: string,
+    adminOrderEmailRetry: AdminOrderEmailRetry, options?: Parameters<typeof customFetch>[1]): Promise<AdminOrderResponse> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<AdminOrderResponse>(getRetryAdminOrderEmailUrl(id),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(adminOrderEmailRetry)
+  }
+);}
+
+
+
+
+
+export const getRetryAdminOrderEmailMutationKey = () => ['retryAdminOrderEmail'] as const;
+
+export const getRetryAdminOrderEmailMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof retryAdminOrderEmail>>, TError,RetryAdminOrderEmailMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof retryAdminOrderEmail>>, TError,RetryAdminOrderEmailMutationVariables, TContext> => {
+
+const mutationKey = getRetryAdminOrderEmailMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof retryAdminOrderEmail>>, RetryAdminOrderEmailMutationVariables> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  retryAdminOrderEmail(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type RetryAdminOrderEmailMutationResult = NonNullable<Awaited<ReturnType<typeof retryAdminOrderEmail>>>
+    export type RetryAdminOrderEmailMutationBody = BodyType<AdminOrderEmailRetry>
+    export type RetryAdminOrderEmailMutationError = ErrorType<void>
+    export type RetryAdminOrderEmailMutationVariables = {id: string;data: BodyType<AdminOrderEmailRetry>}
+
+    /**
+ * @summary Retry an order status email
+ */
+export const useRetryAdminOrderEmail = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof retryAdminOrderEmail>>, TError,RetryAdminOrderEmailMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof retryAdminOrderEmail>>,
+        TError,
+        RetryAdminOrderEmailMutationVariables,
+        TContext
+      > => {
+      return useMutation(getRetryAdminOrderEmailMutationOptions(options), queryClient);
     }
 

@@ -5,6 +5,8 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
+import type { CompletionEmailDeliveryStatus } from './completionEmailDeliveryStatus';
+import type { CustomerLanguageValue } from './customerLanguageValue';
 import type { CustomerOrderLine } from './customerOrderLine';
 import type { CustomerOrderStatusValue } from './customerOrderStatusValue';
 import type { OrderPaymentMethodValue } from './orderPaymentMethodValue';
@@ -15,6 +17,9 @@ export interface AdminOrder {
   reference: string;
   customerName: string;
   customerPhone: string;
+  /** @nullable */
+  customerEmail: string | null;
+  customerLanguage: CustomerLanguageValue;
   items: CustomerOrderLine[];
   knownSubtotalDzd: number;
   /** @nullable */
@@ -37,6 +42,30 @@ export interface AdminOrder {
   /** @nullable */
   note: string | null;
   status: CustomerOrderStatusValue;
+  acceptanceEmailStatus: CompletionEmailDeliveryStatus;
+  /** @minimum 0 */
+  acceptanceEmailAttempts: number;
+  /** @nullable */
+  acceptanceEmailAttemptedAt: Date | null;
+  /** @nullable */
+  acceptanceEmailSentAt: Date | null;
+  /**
+     * @maxLength 500
+     * @nullable
+     */
+  acceptanceEmailLastError: string | null;
+  completionEmailStatus: CompletionEmailDeliveryStatus;
+  /** @minimum 0 */
+  completionEmailAttempts: number;
+  /** @nullable */
+  completionEmailAttemptedAt: Date | null;
+  /** @nullable */
+  completionEmailSentAt: Date | null;
+  /**
+     * @maxLength 500
+     * @nullable
+     */
+  completionEmailLastError: string | null;
   createdAt: Date;
   updatedAt: Date;
   statusHistory: OrderStatusEvent[];

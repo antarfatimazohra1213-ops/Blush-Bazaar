@@ -31,7 +31,7 @@ import {
   normalizeServerValue,
 } from "@/lib/player-id-validation";
 
-type Fields = { name: string; phone: string; note: string; paymentTime: string };
+type Fields = { name: string; phone: string; email: string; note: string; paymentTime: string };
 type Acct = { id: string; server: string; platform: string };
 type Errors = Record<string, string | undefined>;
 type CreatedRequest = { reference: string; trackingPath: string; trackingToken: string; proofUploaded: boolean };
@@ -97,6 +97,11 @@ function validate(
   const customerName = f.name.trim();
   if (SECRET.test(customerName)) e.name = t.checkout.errNameSecret;
   else if (customerName.length < 2 || customerName.length > 80) e.name = t.checkout.errName;
+  const customerEmail = (f.email ?? "").trim();
+  if (customerEmail && (
+    customerEmail.length > 254
+    || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(customerEmail)
+  )) e.email = t.checkout.errEmail;
   if (!paymentMethod) e.paymentMethod = t.checkout.errPaymentMethod;
   if (!/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(f.paymentTime)) e.paymentTime = t.checkout.errPaymentTime;
   if (f.phone.trim() && !normalizeDzPhone(f.phone)) e.phone = t.checkout.errPhone;
@@ -163,6 +168,8 @@ export function buildMessage(
   out.push(m.status, "", `${m.customerInfo}:`, `${m.name}: ${f.name.trim()}`);
   const phone = normalizeDzPhone(f.phone);
   if (phone) out.push(`${m.phone}: ${phone}`);
+  const email = (f.email ?? "").trim();
+  if (email) out.push(`${m.email}: ${email}`);
   if (f.note.trim()) out.push(`${m.notes}: ${f.note.trim()}`);
   out.push("", m.outro);
   return out.join("\n");
@@ -239,8 +246,8 @@ export default function Checkout() {
   const { t, lang } = useI18n();
   const [, setLocation] = useLocation();
   usePageMeta(t.meta.checkoutTitle, t.meta.checkoutDesc, t.meta.suffix);
-  const { lines, knownSubtotal, unpricedCount, total } = useCart();
-  const [f, setF] = useState<Fields>({ name: "", phone: "", note: "", paymentTime: "" });
+  const { lines, knownSubtotal, unpricedCount, total, removeMany } = useCart();
+  const [f, setF] = useState<Fields>({ name: "", phone: "", email: "", note: "", paymentTime: "" });
   const [paymentMethod, setPaymentMethod] = useState<OrderPaymentMethod | "">("");
   const [acct, setAcct] = useState<Record<string, Acct>>({});
   const [receipt, setReceipt] = useState<File | null>(null);
@@ -412,6 +419,7 @@ export default function Checkout() {
     setSubmissionError("");
     copyFeedback.current?.invalidate();
     setCopy("idle");
+    const submittedCartKeys = lines.map((line) => line.key);
     let savedOrder: CreatedRequest | null = null;
     try {
       const created = await createCustomerOrder(buildCustomerOrderInput(
@@ -431,6 +439,7 @@ export default function Checkout() {
       };
       setTracking(savedOrder);
       saveOrderTrackingLink(created.reference, created.trackingToken);
+      removeMany(submittedCartKeys);
 
       if (receipt) {
         await uploadReceiptForOrder(savedOrder, receipt);
@@ -524,6 +533,16 @@ export default function Checkout() {
                 <input {...ctl("phone")} dir="ltr" type="tel" inputMode="tel" autoComplete="tel" placeholder={t.checkout.phonePh} value={f.phone} onChange={set("phone")} style={{ textAlign: lang === "ar" ? "right" : "left" }} />
                 <p className="mt-1 text-xs text-muted-foreground">{t.checkout.phonePrivacyNote}</p>
                 {err("phone")}
+              </div>
+              <div>
+                <label htmlFor="co-email" className="text-sm font-bold">
+                  {t.checkout.email} <span className="font-normal text-muted-foreground">{t.checkout.optional}</span>
+                </label>
+                <input {...ctl("email")} type="email" autoComplete="email" maxLength={254}
+                  placeholder={t.checkout.emailPh} value={f.email} onChange={set("email")}
+                  aria-describedby={`co-email-hint${errors.email ? " co-email-err" : ""}`} />
+                <p id="co-email-hint" className="mt-1 text-xs text-muted-foreground">{t.checkout.emailHint}</p>
+                {err("email")}
               </div>
             </div>
           </section>

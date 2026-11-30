@@ -2,7 +2,7 @@ import { createHash, createHmac, randomBytes } from "node:crypto";
 import { basename, extname } from "node:path";
 import { Readable } from "node:stream";
 import { Router, type IRouter, type Request, type RequestHandler } from "express";
-import { and, asc, desc, eq, gte, ilike, inArray, isNull, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gte, ilike, inArray, isNull, lt, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import {
   CreateCustomerOrderBody,
@@ -13,6 +13,7 @@ import {
   DownloadAdminOrderPaymentProofParams,
   GetAdminOrderNotificationsResponse,
   GetAdminOrderPaymentMethodsResponse,
+  GetAdminOrderEmailSettingsResponse,
   GetAdminOrdersQueryParams,
   GetAdminOrdersResponse,
   GetAdminOrderSummaryResponse,
@@ -26,6 +27,8 @@ import {
   RequestCustomerOrderProofUploadHeader,
   RequestCustomerOrderProofUploadParams,
   RequestCustomerOrderProofUploadResponse,
+  RetryAdminOrderEmailBody,
+  RetryAdminOrderEmailParams,
   UpdateAdminOrderPaymentMethodBody,
   UpdateAdminOrderPaymentMethodParams,
   UpdateAdminOrderPaymentMethodResponse,
@@ -44,6 +47,12 @@ import {
 } from "@workspace/db/schema";
 import { requireStoreAdmin, sameOrigin } from "../middlewares/storeAdmin";
 import { ObjectNotFoundError, ObjectStorageService } from "../lib/objectStorage";
+import {
+  isOrderEmailDeliveryEnabled,
+  sendOrderStatusEmail,
+  type OrderEmailEvent,
+  type OrderStatusEmailData,
+} from "../lib/order-status-email";
 
 const HOUR_MS = 60 * 60 * 1000;
 const MAX_ORDER_REQUESTS_PER_HOUR = 10;
@@ -108,6 +117,28 @@ function responseOrder(
     createdAt: order.createdAt,
     updatedAt: order.updatedAt,
     statusHistory,
+  };
+}
+
+function responseAdminOrder(
+  order: typeof customerOrders.$inferSelect,
+  statusHistory: StatusHistoryItem[],
+  proof: OrderProofSummary | null = null,
+) {
+  return {
+    ...responseOrder(order, statusHistory, proof),
+    customerEmail: order.customerEmail,
+    customerLanguage: order.customerLanguage,
+    acceptanceEmailStatus: order.acceptanceEmailStatus,
+    acceptanceEmailAttempts: order.acceptanceEmailAttempts,
+    acceptanceEmailAttemptedAt: order.acceptanceEmailAttemptedAt,
+    acceptanceEmailSentAt: order.acceptanceEmailSentAt,
+    acceptanceEmailLastError: order.acceptanceEmailLastError,
+    completionEmailStatus: order.completionEmailStatus,
+    completionEmailAttempts: order.completionEmailAttempts,
+    completionEmailAttemptedAt: order.completionEmailAttemptedAt,
+    completionEmailSentAt: order.completionEmailSentAt,
+    completionEmailLastError: order.completionEmailLastError,
   };
 }
 
@@ -229,8 +260,165 @@ function inputHasConsistentEstimate(input: ReturnType<typeof CreateCustomerOrder
       : input.requestedTotalDzd === knownSubtotal);
 }
 
-export function createOrdersRouter(adminGuard: RequestHandler = requireStoreAdmin): IRouter {
+export function createOrdersRouter(
+  adminGuard: RequestHandler = requireStoreAdmin,
+  emailSender: (order: OrderStatusEmailData, event: OrderEmailEvent) => Promise<void> = sendOrderStatusEmail,
+): IRouter {
   const router: IRouter = Router();
+
+  const processOrderEmail = async (orderId: string, event: OrderEmailEvent): Promise<void> => {
+    const [current] = await db.select().from(customerOrders)
+      .where(eq(customerOrders.id, orderId))
+      .limit(1);
+    if (!current) return;
+    const statusReached = event === "completed"
+      ? current.status === "completed"
+      : ["accepted", "processing", "completed"].includes(current.status);
+    if (!statusReached) return;
+
+    const deliveryStatus = event === "accepted"
+      ? current.acceptanceEmailStatus
+      : current.completionEmailStatus;
+
+    if (!current.customerEmail) {
+      if (deliveryStatus === "not_started" || deliveryStatus === "not_configured") {
+        if (event === "accepted") {
+          await db.update(customerOrders).set({
+            acceptanceEmailStatus: "skipped",
+            acceptanceEmailLastError: null,
+          }).where(and(
+            eq(customerOrders.id, orderId),
+            eq(customerOrders.acceptanceEmailStatus, deliveryStatus),
+          ));
+        } else {
+          await db.update(customerOrders).set({
+            completionEmailStatus: "skipped",
+            completionEmailLastError: null,
+          }).where(and(
+            eq(customerOrders.id, orderId),
+            eq(customerOrders.completionEmailStatus, deliveryStatus),
+          ));
+        }
+      }
+      return;
+    }
+
+    if (!isOrderEmailDeliveryEnabled()) {
+      if (deliveryStatus === "not_started" || deliveryStatus === "not_configured") {
+        if (event === "accepted") {
+          await db.update(customerOrders).set({
+            acceptanceEmailStatus: "not_configured",
+            acceptanceEmailLastError: null,
+          }).where(and(
+            eq(customerOrders.id, orderId),
+            eq(customerOrders.acceptanceEmailStatus, deliveryStatus),
+          ));
+        } else {
+          await db.update(customerOrders).set({
+            completionEmailStatus: "not_configured",
+            completionEmailLastError: null,
+          }).where(and(
+            eq(customerOrders.id, orderId),
+            eq(customerOrders.completionEmailStatus, deliveryStatus),
+          ));
+        }
+      }
+      return;
+    }
+
+    if (deliveryStatus === "sent" || deliveryStatus === "skipped") return;
+    const now = new Date();
+    const staleSendingBefore = new Date(now.getTime() - 10 * 60 * 1000);
+    const [claimed] = event === "accepted"
+      ? await db.update(customerOrders).set({
+        acceptanceEmailStatus: "sending",
+        acceptanceEmailAttempts: sql`${customerOrders.acceptanceEmailAttempts} + 1`,
+        acceptanceEmailAttemptedAt: now,
+        acceptanceEmailLastError: null,
+      }).where(and(
+        eq(customerOrders.id, orderId),
+        or(
+          eq(customerOrders.acceptanceEmailStatus, "not_started"),
+          eq(customerOrders.acceptanceEmailStatus, "not_configured"),
+          eq(customerOrders.acceptanceEmailStatus, "failed"),
+          and(
+            eq(customerOrders.acceptanceEmailStatus, "sending"),
+            lt(customerOrders.acceptanceEmailAttemptedAt, staleSendingBefore),
+          ),
+        ),
+      )).returning()
+      : await db.update(customerOrders).set({
+        completionEmailStatus: "sending",
+        completionEmailAttempts: sql`${customerOrders.completionEmailAttempts} + 1`,
+        completionEmailAttemptedAt: now,
+        completionEmailLastError: null,
+      }).where(and(
+        eq(customerOrders.id, orderId),
+        eq(customerOrders.status, "completed"),
+        or(
+          eq(customerOrders.completionEmailStatus, "not_started"),
+          eq(customerOrders.completionEmailStatus, "not_configured"),
+          eq(customerOrders.completionEmailStatus, "failed"),
+          and(
+            eq(customerOrders.completionEmailStatus, "sending"),
+            lt(customerOrders.completionEmailAttemptedAt, staleSendingBefore),
+          ),
+        ),
+      )).returning();
+    if (!claimed?.customerEmail) return;
+
+    try {
+      await emailSender({
+        id: claimed.id,
+        reference: claimed.reference,
+        customerName: claimed.customerName,
+        customerEmail: claimed.customerEmail,
+        customerLanguage: claimed.customerLanguage,
+        items: claimed.items,
+        requestedTotalDzd: claimed.requestedTotalDzd,
+        paymentMethod: claimed.paymentMethod,
+        updatedAt: claimed.updatedAt,
+      }, event);
+      if (event === "accepted") {
+        await db.update(customerOrders).set({
+          acceptanceEmailStatus: "sent",
+          acceptanceEmailSentAt: new Date(),
+          acceptanceEmailLastError: null,
+        }).where(and(
+          eq(customerOrders.id, orderId),
+          eq(customerOrders.acceptanceEmailStatus, "sending"),
+        ));
+      } else {
+        await db.update(customerOrders).set({
+          completionEmailStatus: "sent",
+          completionEmailSentAt: new Date(),
+          completionEmailLastError: null,
+        }).where(and(
+          eq(customerOrders.id, orderId),
+          eq(customerOrders.completionEmailStatus, "sending"),
+        ));
+      }
+    } catch (error) {
+      const message = error instanceof Error ? error.message.slice(0, 500) : "email_delivery_failed";
+      if (event === "accepted") {
+        await db.update(customerOrders).set({
+          acceptanceEmailStatus: "failed",
+          acceptanceEmailLastError: message,
+        }).where(and(
+          eq(customerOrders.id, orderId),
+          eq(customerOrders.acceptanceEmailStatus, "sending"),
+        ));
+      } else {
+        await db.update(customerOrders).set({
+          completionEmailStatus: "failed",
+          completionEmailLastError: message,
+        }).where(and(
+          eq(customerOrders.id, orderId),
+          eq(customerOrders.completionEmailStatus, "sending"),
+        ));
+      }
+    }
+  };
 
   router.post("/orders", async (req, res): Promise<void> => {
     if (!sameOrigin(req)) {
@@ -256,6 +444,7 @@ export function createOrdersRouter(adminGuard: RequestHandler = requireStoreAdmi
 
     const customerName = parsed.data.customerName.trim();
     const customerPhone = parsed.data.customerPhone.trim();
+    const customerEmail = parsed.data.customerEmail?.trim() ?? "";
     const phoneDigits = customerPhone.replace(/\D/g, "");
     const note = parsed.data.note.trim();
     const invalidName = customerName.length < 2 || customerName.length > 80 || SECRET_LIKE_INPUT.test(customerName);
@@ -265,9 +454,12 @@ export function createOrdersRouter(adminGuard: RequestHandler = requireStoreAdmi
         || phoneDigits.length > 15
         || !/^\+?[0-9 ()-]{8,24}$/.test(customerPhone)
       );
+    const invalidEmail = customerEmail.length > 254
+      || (customerEmail.length > 0 && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(customerEmail));
     if (
       invalidName
       || invalidPhone
+      || invalidEmail
       || SECRET_LIKE_INPUT.test(note)
       || !inputHasConsistentEstimate(parsed.data)
     ) {
@@ -302,6 +494,8 @@ export function createOrdersRouter(adminGuard: RequestHandler = requireStoreAdmi
             reference,
             customerName,
             customerPhone,
+            customerEmail: customerEmail || null,
+            customerLanguage: parsed.data.customerLanguage ?? "en",
             items: parsed.data.items,
             knownSubtotalDzd: parsed.data.knownSubtotalDzd,
             requestedTotalDzd: parsed.data.requestedTotalDzd,
@@ -795,6 +989,13 @@ export function createOrdersRouter(adminGuard: RequestHandler = requireStoreAdmi
     }
   });
 
+  router.get("/admin/order-email-settings", (_req, res): void => {
+    res.setHeader("Cache-Control", "no-store");
+    res.json(GetAdminOrderEmailSettingsResponse.parse({
+      enabled: isOrderEmailDeliveryEnabled(),
+    }));
+  });
+
   router.get("/admin/orders", async (req, res): Promise<void> => {
     res.setHeader("Cache-Control", "no-store");
     const query = GetAdminOrdersQueryParams.safeParse(req.query);
@@ -864,7 +1065,7 @@ export function createOrdersRouter(adminGuard: RequestHandler = requireStoreAdmi
         totalPages: Math.max(1, Math.ceil(filteredTotal / ADMIN_PAGE_SIZE)),
         orders: rows.map((order) => {
           const history = histories.get(order.id) ?? [];
-          return responseOrder(
+          return responseAdminOrder(
             order,
             history.length ? history : currentStatusFallback(order),
             proofsByOrder.get(order.id) ?? null,
@@ -941,7 +1142,13 @@ export function createOrdersRouter(adminGuard: RequestHandler = requireStoreAdmi
           .from(customerOrderStatusEvents)
           .where(eq(customerOrderStatusEvents.orderId, order.id))
           .orderBy(asc(customerOrderStatusEvents.changedAt));
-        return { kind: "updated" as const, order, history };
+        return {
+          kind: "updated" as const,
+          order,
+          history,
+          transitionedToAccepted: current.status !== "accepted" && order.status === "accepted",
+          transitionedToCompleted: current.status !== "completed" && order.status === "completed",
+        };
       });
 
       if (updated.kind === "not_found") {
@@ -952,22 +1159,111 @@ export function createOrdersRouter(adminGuard: RequestHandler = requireStoreAdmi
         res.status(409).json({ error: "invalid_status_transition" });
         return;
       }
+      if (updated.transitionedToAccepted) {
+        try {
+          await processOrderEmail(updated.order.id, "accepted");
+        } catch {
+          req.log?.error("Failed to update accepted email delivery status");
+        }
+      }
+      if (updated.transitionedToCompleted) {
+        try {
+          await processOrderEmail(updated.order.id, "completed");
+        } catch {
+          req.log?.error("Failed to update completion email delivery status");
+        }
+      }
+      const [latestOrder] = await db.select().from(customerOrders)
+        .where(eq(customerOrders.id, updated.order.id))
+        .limit(1);
+      const responseRecord = latestOrder ?? updated.order;
       const history = updated.history.length
         ? updated.history
-        : currentStatusFallback(updated.order);
+        : currentStatusFallback(responseRecord);
       const [proof] = await db.select({
         fileName: customerOrderProofs.fileName,
         sizeBytes: customerOrderProofs.sizeBytes,
         uploadedAt: customerOrderProofs.uploadedAt,
       }).from(customerOrderProofs)
-        .where(eq(customerOrderProofs.orderId, updated.order.id))
+        .where(eq(customerOrderProofs.orderId, responseRecord.id))
         .limit(1);
       res.json(UpdateAdminOrderStatusResponse.parse({
-        order: responseOrder(updated.order, history, proof ?? null),
+        order: responseAdminOrder(responseRecord, history, proof ?? null),
       }));
     } catch {
       req.log?.error("Failed to update customer order status");
       res.status(503).json({ error: "orders_unavailable" });
+    }
+  });
+
+  router.post("/admin/orders/:id/email/retry", async (req, res): Promise<void> => {
+    res.setHeader("Cache-Control", "no-store");
+    const path = RetryAdminOrderEmailParams.safeParse({ id: req.params.id });
+    const body = RetryAdminOrderEmailBody.safeParse(req.body);
+    if (!path.success || !body.success) {
+      res.status(400).json({ error: "invalid_order" });
+      return;
+    }
+    try {
+      const [current] = await db.select().from(customerOrders)
+        .where(eq(customerOrders.id, path.data.id))
+        .limit(1);
+      if (!current) {
+        res.status(404).json({ error: "order_not_found" });
+        return;
+      }
+      const event = body.data.event;
+      const currentEmailStatus = event === "accepted"
+        ? current.acceptanceEmailStatus
+        : current.completionEmailStatus;
+      const statusReached = event === "accepted"
+        ? ["accepted", "processing", "completed"].includes(current.status)
+        : current.status === "completed";
+      if (!statusReached) {
+        res.status(409).json({ error: "order_status_not_reached" });
+        return;
+      }
+      const attemptedAt = event === "accepted"
+        ? current.acceptanceEmailAttemptedAt
+        : current.completionEmailAttemptedAt;
+      const staleSending = currentEmailStatus === "sending"
+        && attemptedAt
+        && attemptedAt.getTime() < Date.now() - 10 * 60 * 1000;
+      if (currentEmailStatus === "sending" && !staleSending) {
+        res.status(409).json({ error: "order_email_already_sending" });
+        return;
+      }
+      if (currentEmailStatus === "sent" || currentEmailStatus === "skipped" || currentEmailStatus === "not_started") {
+        res.status(409).json({ error: "order_email_not_retryable" });
+        return;
+      }
+      await processOrderEmail(current.id, event);
+      const [order] = await db.select().from(customerOrders)
+        .where(eq(customerOrders.id, current.id))
+        .limit(1);
+      if (!order) {
+        res.status(404).json({ error: "order_not_found" });
+        return;
+      }
+      const events = await db.select({
+        status: customerOrderStatusEvents.status,
+        changedAt: customerOrderStatusEvents.changedAt,
+      }).from(customerOrderStatusEvents)
+        .where(eq(customerOrderStatusEvents.orderId, order.id))
+        .orderBy(asc(customerOrderStatusEvents.changedAt));
+      const [proof] = await db.select({
+        fileName: customerOrderProofs.fileName,
+        sizeBytes: customerOrderProofs.sizeBytes,
+        uploadedAt: customerOrderProofs.uploadedAt,
+      }).from(customerOrderProofs)
+        .where(eq(customerOrderProofs.orderId, order.id))
+        .limit(1);
+      res.json(UpdateAdminOrderStatusResponse.parse({
+        order: responseAdminOrder(order, events.length ? events : currentStatusFallback(order), proof ?? null),
+      }));
+    } catch {
+      req.log?.error("Failed to retry customer status email");
+      res.status(503).json({ error: "order_email_retry_unavailable" });
     }
   });
 

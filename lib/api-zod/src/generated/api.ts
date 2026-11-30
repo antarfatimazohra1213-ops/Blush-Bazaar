@@ -27,6 +27,8 @@ export const createCustomerOrderBodyCustomerNameMax = 80;
 export const createCustomerOrderBodyCustomerPhoneMin = 0;
 export const createCustomerOrderBodyCustomerPhoneMax = 24;
 
+export const createCustomerOrderBodyCustomerEmailMax = 254;
+
 export const createCustomerOrderBodyItemsItemGameSlugMax = 80;
 
 export const createCustomerOrderBodyItemsItemGameNameMax = 120;
@@ -72,6 +74,8 @@ export const createCustomerOrderBodyWebsiteMax = 0;
 export const CreateCustomerOrderBody = zod.object({
   "customerName": zod.string().min(createCustomerOrderBodyCustomerNameMin).max(createCustomerOrderBodyCustomerNameMax),
   "customerPhone": zod.string().min(createCustomerOrderBodyCustomerPhoneMin).max(createCustomerOrderBodyCustomerPhoneMax),
+  "customerEmail": zod.email().max(createCustomerOrderBodyCustomerEmailMax).nullish(),
+  "customerLanguage": zod.enum(['en', 'ar']).optional(),
   "items": zod.array(zod.object({
   "gameSlug": zod.string().min(1).max(createCustomerOrderBodyItemsItemGameSlugMax),
   "gameName": zod.string().min(1).max(createCustomerOrderBodyItemsItemGameNameMax),
@@ -475,6 +479,14 @@ export const getAdminOrdersResponseOrdersItemItemsItemLineTotalDzdMax = 21474836
 
 export const getAdminOrdersResponseOrdersItemPaymentTimeRegExp = new RegExp('^(?:[01][0-9]|2[0-3]):[0-5][0-9]$');
 
+export const getAdminOrdersResponseOrdersItemAcceptanceEmailAttemptsMin = 0;
+
+export const getAdminOrdersResponseOrdersItemAcceptanceEmailLastErrorMax = 500;
+
+export const getAdminOrdersResponseOrdersItemCompletionEmailAttemptsMin = 0;
+
+export const getAdminOrdersResponseOrdersItemCompletionEmailLastErrorMax = 500;
+
 
 
 export const GetAdminOrdersResponse = zod.object({
@@ -487,6 +499,8 @@ export const GetAdminOrdersResponse = zod.object({
   "reference": zod.string(),
   "customerName": zod.string(),
   "customerPhone": zod.string(),
+  "customerEmail": zod.email().nullable(),
+  "customerLanguage": zod.enum(['en', 'ar']),
   "items": zod.array(zod.object({
   "gameSlug": zod.string().min(1).max(getAdminOrdersResponseOrdersItemItemsItemGameSlugMax),
   "gameName": zod.string().min(1).max(getAdminOrdersResponseOrdersItemItemsItemGameNameMax),
@@ -510,6 +524,16 @@ export const GetAdminOrdersResponse = zod.object({
   "paymentProofSizeBytes": zod.int().min(1).nullable(),
   "note": zod.string().nullable(),
   "status": zod.enum(['pending', 'accepted', 'rejected', 'processing', 'completed']),
+  "acceptanceEmailStatus": zod.enum(['not_started', 'not_configured', 'sending', 'sent', 'failed', 'skipped']),
+  "acceptanceEmailAttempts": zod.int().min(getAdminOrdersResponseOrdersItemAcceptanceEmailAttemptsMin),
+  "acceptanceEmailAttemptedAt": zod.coerce.date().nullable(),
+  "acceptanceEmailSentAt": zod.coerce.date().nullable(),
+  "acceptanceEmailLastError": zod.string().max(getAdminOrdersResponseOrdersItemAcceptanceEmailLastErrorMax).nullable(),
+  "completionEmailStatus": zod.enum(['not_started', 'not_configured', 'sending', 'sent', 'failed', 'skipped']),
+  "completionEmailAttempts": zod.int().min(getAdminOrdersResponseOrdersItemCompletionEmailAttemptsMin),
+  "completionEmailAttemptedAt": zod.coerce.date().nullable(),
+  "completionEmailSentAt": zod.coerce.date().nullable(),
+  "completionEmailLastError": zod.string().max(getAdminOrdersResponseOrdersItemCompletionEmailLastErrorMax).nullable(),
   "createdAt": zod.coerce.date(),
   "updatedAt": zod.coerce.date(),
   "statusHistory": zod.array(zod.object({
@@ -571,6 +595,14 @@ export const updateAdminOrderStatusResponseOrderItemsItemLineTotalDzdMax = 21474
 
 export const updateAdminOrderStatusResponseOrderPaymentTimeRegExp = new RegExp('^(?:[01][0-9]|2[0-3]):[0-5][0-9]$');
 
+export const updateAdminOrderStatusResponseOrderAcceptanceEmailAttemptsMin = 0;
+
+export const updateAdminOrderStatusResponseOrderAcceptanceEmailLastErrorMax = 500;
+
+export const updateAdminOrderStatusResponseOrderCompletionEmailAttemptsMin = 0;
+
+export const updateAdminOrderStatusResponseOrderCompletionEmailLastErrorMax = 500;
+
 
 
 export const UpdateAdminOrderStatusResponse = zod.object({
@@ -579,6 +611,8 @@ export const UpdateAdminOrderStatusResponse = zod.object({
   "reference": zod.string(),
   "customerName": zod.string(),
   "customerPhone": zod.string(),
+  "customerEmail": zod.email().nullable(),
+  "customerLanguage": zod.enum(['en', 'ar']),
   "items": zod.array(zod.object({
   "gameSlug": zod.string().min(1).max(updateAdminOrderStatusResponseOrderItemsItemGameSlugMax),
   "gameName": zod.string().min(1).max(updateAdminOrderStatusResponseOrderItemsItemGameNameMax),
@@ -602,6 +636,124 @@ export const UpdateAdminOrderStatusResponse = zod.object({
   "paymentProofSizeBytes": zod.int().min(1).nullable(),
   "note": zod.string().nullable(),
   "status": zod.enum(['pending', 'accepted', 'rejected', 'processing', 'completed']),
+  "acceptanceEmailStatus": zod.enum(['not_started', 'not_configured', 'sending', 'sent', 'failed', 'skipped']),
+  "acceptanceEmailAttempts": zod.int().min(updateAdminOrderStatusResponseOrderAcceptanceEmailAttemptsMin),
+  "acceptanceEmailAttemptedAt": zod.coerce.date().nullable(),
+  "acceptanceEmailSentAt": zod.coerce.date().nullable(),
+  "acceptanceEmailLastError": zod.string().max(updateAdminOrderStatusResponseOrderAcceptanceEmailLastErrorMax).nullable(),
+  "completionEmailStatus": zod.enum(['not_started', 'not_configured', 'sending', 'sent', 'failed', 'skipped']),
+  "completionEmailAttempts": zod.int().min(updateAdminOrderStatusResponseOrderCompletionEmailAttemptsMin),
+  "completionEmailAttemptedAt": zod.coerce.date().nullable(),
+  "completionEmailSentAt": zod.coerce.date().nullable(),
+  "completionEmailLastError": zod.string().max(updateAdminOrderStatusResponseOrderCompletionEmailLastErrorMax).nullable(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date(),
+  "statusHistory": zod.array(zod.object({
+  "status": zod.enum(['pending', 'accepted', 'rejected', 'processing', 'completed']),
+  "changedAt": zod.coerce.date()
+}))
+})
+})
+
+
+/**
+ * Reports whether transactional order emails are enabled. Requires the verified, database-bound store administrator.
+ * @summary Get completion and acceptance email configuration state
+ */
+export const GetAdminOrderEmailSettingsResponse = zod.object({
+  "enabled": zod.boolean()
+})
+
+
+/**
+ * Retries a failed Accepted or Completed status email after Resend is configured. Requires the verified, database-bound store administrator.
+ * @summary Retry an order status email
+ */
+export const RetryAdminOrderEmailParams = zod.object({
+  "id": zod.uuid()
+})
+
+export const RetryAdminOrderEmailBody = zod.object({
+  "event": zod.enum(['accepted', 'completed'])
+})
+
+export const retryAdminOrderEmailResponseOrderItemsItemGameSlugMax = 80;
+
+export const retryAdminOrderEmailResponseOrderItemsItemGameNameMax = 120;
+
+export const retryAdminOrderEmailResponseOrderItemsItemGameNameArMax = 120;
+
+export const retryAdminOrderEmailResponseOrderItemsItemItemLabelMax = 120;
+
+export const retryAdminOrderEmailResponseOrderItemsItemItemLabelArMax = 120;
+
+export const retryAdminOrderEmailResponseOrderItemsItemQuantityMax = 99;
+
+export const retryAdminOrderEmailResponseOrderItemsItemPlayerIdMax = 100;
+
+export const retryAdminOrderEmailResponseOrderItemsItemServerMax = 100;
+
+export const retryAdminOrderEmailResponseOrderItemsItemPlatformMax = 100;
+
+export const retryAdminOrderEmailResponseOrderItemsItemUnitDzdMin = 0;
+export const retryAdminOrderEmailResponseOrderItemsItemUnitDzdMax = 2147483647;
+
+export const retryAdminOrderEmailResponseOrderItemsItemLineTotalDzdMin = 0;
+export const retryAdminOrderEmailResponseOrderItemsItemLineTotalDzdMax = 2147483647;
+
+export const retryAdminOrderEmailResponseOrderPaymentTimeRegExp = new RegExp('^(?:[01][0-9]|2[0-3]):[0-5][0-9]$');
+
+export const retryAdminOrderEmailResponseOrderAcceptanceEmailAttemptsMin = 0;
+
+export const retryAdminOrderEmailResponseOrderAcceptanceEmailLastErrorMax = 500;
+
+export const retryAdminOrderEmailResponseOrderCompletionEmailAttemptsMin = 0;
+
+export const retryAdminOrderEmailResponseOrderCompletionEmailLastErrorMax = 500;
+
+
+
+export const RetryAdminOrderEmailResponse = zod.object({
+  "order": zod.object({
+  "id": zod.uuid(),
+  "reference": zod.string(),
+  "customerName": zod.string(),
+  "customerPhone": zod.string(),
+  "customerEmail": zod.email().nullable(),
+  "customerLanguage": zod.enum(['en', 'ar']),
+  "items": zod.array(zod.object({
+  "gameSlug": zod.string().min(1).max(retryAdminOrderEmailResponseOrderItemsItemGameSlugMax),
+  "gameName": zod.string().min(1).max(retryAdminOrderEmailResponseOrderItemsItemGameNameMax),
+  "gameNameAr": zod.string().min(1).max(retryAdminOrderEmailResponseOrderItemsItemGameNameArMax).optional(),
+  "itemLabel": zod.string().min(1).max(retryAdminOrderEmailResponseOrderItemsItemItemLabelMax),
+  "itemLabelAr": zod.string().min(1).max(retryAdminOrderEmailResponseOrderItemsItemItemLabelArMax).optional(),
+  "quantity": zod.int().min(1).max(retryAdminOrderEmailResponseOrderItemsItemQuantityMax),
+  "playerId": zod.string().min(1).max(retryAdminOrderEmailResponseOrderItemsItemPlayerIdMax),
+  "server": zod.string().max(retryAdminOrderEmailResponseOrderItemsItemServerMax).nullable(),
+  "platform": zod.string().max(retryAdminOrderEmailResponseOrderItemsItemPlatformMax).nullable(),
+  "unitDzd": zod.int().min(retryAdminOrderEmailResponseOrderItemsItemUnitDzdMin).max(retryAdminOrderEmailResponseOrderItemsItemUnitDzdMax).nullable(),
+  "lineTotalDzd": zod.int().min(retryAdminOrderEmailResponseOrderItemsItemLineTotalDzdMin).max(retryAdminOrderEmailResponseOrderItemsItemLineTotalDzdMax).nullable()
+})),
+  "knownSubtotalDzd": zod.int(),
+  "requestedTotalDzd": zod.int().nullable(),
+  "unpricedCount": zod.int(),
+  "paymentMethod": zod.union([zod.enum(['baridimob', 'ccp', 'binance']),zod.null()]),
+  "paymentTime": zod.string().regex(retryAdminOrderEmailResponseOrderPaymentTimeRegExp).nullable(),
+  "hasPaymentProof": zod.boolean(),
+  "paymentProofFileName": zod.string().nullable(),
+  "paymentProofSizeBytes": zod.int().min(1).nullable(),
+  "note": zod.string().nullable(),
+  "status": zod.enum(['pending', 'accepted', 'rejected', 'processing', 'completed']),
+  "acceptanceEmailStatus": zod.enum(['not_started', 'not_configured', 'sending', 'sent', 'failed', 'skipped']),
+  "acceptanceEmailAttempts": zod.int().min(retryAdminOrderEmailResponseOrderAcceptanceEmailAttemptsMin),
+  "acceptanceEmailAttemptedAt": zod.coerce.date().nullable(),
+  "acceptanceEmailSentAt": zod.coerce.date().nullable(),
+  "acceptanceEmailLastError": zod.string().max(retryAdminOrderEmailResponseOrderAcceptanceEmailLastErrorMax).nullable(),
+  "completionEmailStatus": zod.enum(['not_started', 'not_configured', 'sending', 'sent', 'failed', 'skipped']),
+  "completionEmailAttempts": zod.int().min(retryAdminOrderEmailResponseOrderCompletionEmailAttemptsMin),
+  "completionEmailAttemptedAt": zod.coerce.date().nullable(),
+  "completionEmailSentAt": zod.coerce.date().nullable(),
+  "completionEmailLastError": zod.string().max(retryAdminOrderEmailResponseOrderCompletionEmailLastErrorMax).nullable(),
   "createdAt": zod.coerce.date(),
   "updatedAt": zod.coerce.date(),
   "statusHistory": zod.array(zod.object({

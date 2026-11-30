@@ -3,8 +3,12 @@ import healthRouter from "./health";
 import reviewsRouter from "./reviews";
 import { createOrdersRouter } from "./orders";
 import { requireStoreAdmin } from "../middlewares/storeAdmin";
+import type { OrderEmailEvent, OrderStatusEmailData } from "../lib/order-status-email";
 
-export function createApiRouter(adminGuard: RequestHandler = requireStoreAdmin): IRouter {
+export function createApiRouter(
+  adminGuard: RequestHandler = requireStoreAdmin,
+  emailSender?: (order: OrderStatusEmailData, event: OrderEmailEvent) => Promise<void>,
+): IRouter {
   const router: IRouter = Router();
 
   router.use(healthRouter);
@@ -13,7 +17,7 @@ export function createApiRouter(adminGuard: RequestHandler = requireStoreAdmin):
     res.json({ authorized: true });
   });
   router.use(reviewsRouter);
-  router.use(createOrdersRouter(adminGuard));
+  router.use(createOrdersRouter(adminGuard, emailSender));
 
   return router;
 }

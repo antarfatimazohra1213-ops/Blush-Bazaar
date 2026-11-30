@@ -385,6 +385,57 @@ paths:
           description: Order not found
         "409":
           description: Invalid order status transition
+  /admin/order-email-settings:
+    get:
+      operationId: getAdminOrderEmailSettings
+      tags: [admin]
+      summary: Get completion and acceptance email configuration state
+      description: Reports whether transactional order emails are enabled. Requires the verified, database-bound store administrator.
+      responses:
+        "200":
+          description: Email notification configuration state without exposing sender configuration
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminOrderEmailSettings"
+        "401":
+          description: Sign-in required
+        "403":
+          description: Administrator access required
+  /admin/orders/{id}/email/retry:
+    post:
+      operationId: retryAdminOrderEmail
+      tags: [admin]
+      summary: Retry an order status email
+      description: Retries a failed Accepted or Completed status email after Resend is configured. Requires the verified, database-bound store administrator.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AdminOrderEmailRetry"
+      responses:
+        "200":
+          description: Current order and email delivery status
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminOrderResponse"
+        "401":
+          description: Sign-in required
+        "403":
+          description: Administrator access required
+        "404":
+          description: Order not found
+        "409":
+          description: The order has not reached that status or the email is already being sent
 components:
   schemas:
     HealthStatus:
@@ -400,6 +451,12 @@ components:
     OrderPaymentMethodValue:
       type: string
       enum: [baridimob, ccp, binance]
+    CompletionEmailDeliveryStatus:
+      type: string
+      enum: [not_started, not_configured, sending, sent, failed, skipped]
+    CustomerLanguageValue:
+      type: string
+      enum: [en, ar]
     OrderStatusEvent:
       type: object
       properties:
@@ -475,6 +532,12 @@ components:
           type: string
           minLength: 0
           maxLength: 24
+        customerEmail:
+          type: [string, "null"]
+          format: email
+          maxLength: 254
+        customerLanguage:
+          $ref: "#/components/schemas/CustomerLanguageValue"
         items:
           type: array
           minItems: 1
@@ -590,6 +653,11 @@ components:
           type: string
         customerPhone:
           type: string
+        customerEmail:
+          type: [string, "null"]
+          format: email
+        customerLanguage:
+          $ref: "#/components/schemas/CustomerLanguageValue"
         items:
           type: array
           items:
@@ -618,6 +686,34 @@ components:
           type: [string, "null"]
         status:
           $ref: "#/components/schemas/CustomerOrderStatusValue"
+        acceptanceEmailStatus:
+          $ref: "#/components/schemas/CompletionEmailDeliveryStatus"
+        acceptanceEmailAttempts:
+          type: integer
+          minimum: 0
+        acceptanceEmailAttemptedAt:
+          type: [string, "null"]
+          format: date-time
+        acceptanceEmailSentAt:
+          type: [string, "null"]
+          format: date-time
+        acceptanceEmailLastError:
+          type: [string, "null"]
+          maxLength: 500
+        completionEmailStatus:
+          $ref: "#/components/schemas/CompletionEmailDeliveryStatus"
+        completionEmailAttempts:
+          type: integer
+          minimum: 0
+        completionEmailAttemptedAt:
+          type: [string, "null"]
+          format: date-time
+        completionEmailSentAt:
+          type: [string, "null"]
+          format: date-time
+        completionEmailLastError:
+          type: [string, "null"]
+          maxLength: 500
         createdAt:
           type: string
           format: date-time
@@ -633,6 +729,8 @@ components:
         - reference
         - customerName
         - customerPhone
+        - customerEmail
+        - customerLanguage
         - items
         - knownSubtotalDzd
         - requestedTotalDzd
@@ -644,6 +742,16 @@ components:
         - paymentProofSizeBytes
         - note
         - status
+        - acceptanceEmailStatus
+        - acceptanceEmailAttempts
+        - acceptanceEmailAttemptedAt
+        - acceptanceEmailSentAt
+        - acceptanceEmailLastError
+        - completionEmailStatus
+        - completionEmailAttempts
+        - completionEmailAttemptedAt
+        - completionEmailSentAt
+        - completionEmailLastError
         - createdAt
         - updatedAt
         - statusHistory
@@ -680,6 +788,19 @@ components:
         order:
           $ref: "#/components/schemas/AdminOrder"
       required: [order]
+    AdminOrderEmailSettings:
+      type: object
+      properties:
+        enabled:
+          type: boolean
+      required: [enabled]
+    AdminOrderEmailRetry:
+      type: object
+      properties:
+        event:
+          type: string
+          enum: [accepted, completed]
+      required: [event]
     PaymentProofUploadRequest:
       type: object
       properties:

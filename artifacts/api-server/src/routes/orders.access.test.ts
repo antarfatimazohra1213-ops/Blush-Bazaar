@@ -43,9 +43,11 @@ test("order administration is protected by the bound administrator check", async
   const protectedUrls = [
     `http://127.0.0.1:${address.port}/admin/orders`,
     `http://127.0.0.1:${address.port}/admin/orders/summary`,
+    `http://127.0.0.1:${address.port}/admin/order-email-settings`,
     `http://127.0.0.1:${address.port}/admin/order-payment-methods`,
     `http://127.0.0.1:${address.port}/admin/order-notifications`,
     `http://127.0.0.1:${address.port}/admin/orders/00000000-0000-4000-8000-000000000001/payment-proof`,
+    `http://127.0.0.1:${address.port}/admin/orders/00000000-0000-4000-8000-000000000001/email/retry`,
   ];
   for (const url of protectedUrls) {
     const anonymous = await fetch(url, { headers: { connection: "close" } });
@@ -117,6 +119,18 @@ test("order status changes are administrator-only", async (t) => {
     headers: { ...init.headers, "x-test-user": "customer" },
   });
   assert.equal(customer.status, 403);
+
+  const retryUrl = `${url}/email/retry`;
+  const retryInit = {
+    method: "POST",
+    headers: { "content-type": "application/json", connection: "close" },
+    body: JSON.stringify({ event: "accepted" }),
+  };
+  assert.equal((await fetch(retryUrl, retryInit)).status, 401);
+  assert.equal((await fetch(retryUrl, {
+    ...retryInit,
+    headers: { ...retryInit.headers, "x-test-user": "customer" },
+  })).status, 403);
 });
 
 test("customer order creation rejects cross-origin requests and inconsistent totals", async (t) => {
@@ -195,6 +209,30 @@ test("customer order contract requires an account name and accepts an empty opti
     website: "",
   });
   assert.equal(parsed.success, true);
+  const invalidEmail = CreateCustomerOrderBody.safeParse({
+    customerName: "Customer",
+    customerPhone: "",
+    customerEmail: "not-an-email",
+    items: [{
+      gameSlug: "genshin-impact",
+      gameName: "Genshin Impact",
+      itemLabel: "Blessing",
+      quantity: 1,
+      playerId: "712345678",
+      server: "Europe",
+      platform: null,
+      unitDzd: 1000,
+      lineTotalDzd: 1000,
+    }],
+    knownSubtotalDzd: 1000,
+    requestedTotalDzd: 1000,
+    unpricedCount: 0,
+    paymentMethod: "baridimob",
+    paymentTime: "12:34",
+    note: "",
+    website: "",
+  });
+  assert.equal(invalidEmail.success, false, "an optional email is validated when present");
 
   const missingName = CreateCustomerOrderBody.safeParse({
     customerPhone: "",

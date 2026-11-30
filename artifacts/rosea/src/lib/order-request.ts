@@ -5,7 +5,7 @@ import type { Lang } from "@/lib/i18n";
 import { amountLabel, normalizeDzPhone } from "@/lib/format";
 import { normalizePlayerId, normalizeServerValue } from "@/lib/player-id-validation";
 
-type CheckoutFields = { name: string; phone: string; note: string; paymentTime: string };
+type CheckoutFields = { name: string; phone: string; email: string; note: string; paymentTime: string };
 type AccountFields = { id: string; server: string; platform: string };
 type AccountMap = Record<string, AccountFields>;
 export type OrderPaymentMethod = OrderPaymentMethodValue;
@@ -24,6 +24,8 @@ export function buildCustomerOrderInput(
   return {
     customerName: fields.name.trim(),
     customerPhone,
+    customerEmail: fields.email.trim() || undefined,
+    customerLanguage: lang,
     items: lines.map((line) => {
       const account = accounts[line.key] ?? { id: "", server: "", platform: "" };
       const server = line.game.server

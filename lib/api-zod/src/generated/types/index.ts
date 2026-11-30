@@ -7,12 +7,17 @@
  */
 
 export * from './adminOrder';
+export * from './adminOrderEmailRetry';
+export * from './adminOrderEmailRetryEvent';
+export * from './adminOrderEmailSettings';
 export * from './adminOrderNotification';
 export * from './adminOrderNotificationRead';
 export * from './adminOrderNotificationsResponse';
 export * from './adminOrderResponse';
 export * from './adminOrdersResponse';
 export * from './adminOrderSummary';
+export * from './completionEmailDeliveryStatus';
+export * from './customerLanguageValue';
 export * from './customerOrderCreated';
 export * from './customerOrderInput';
 export * from './customerOrderLine';
