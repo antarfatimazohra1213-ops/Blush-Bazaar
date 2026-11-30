@@ -23,6 +23,16 @@ type Fields = { name: string; phone: string; note: string };
 type Acct = { id: string; server: string; platform: string };
 type Errors = Record<string, string | undefined>;
 
+export function createCheckoutEditHandler<T>(
+  update: (value: T) => void,
+  invalidate: () => void,
+): (value: T) => void {
+  return (value) => {
+    update(value);
+    invalidate();
+  };
+}
+
 const inputCls = "mt-1.5 h-12 w-full rounded-2xl border bg-card px-4 text-base outline-none transition focus:border-[hsl(var(--rose))] md:text-sm";
 const SECRET = /password|passcode|mot de passe|otp|token|كلمة (?:ال)?(?:مرور|سر)|رمز التحقق/i;
 
@@ -120,12 +130,18 @@ export default function Checkout() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [sig]);
 
-  const touch = (k: string) => { if (errors[k]) setErrors((p) => ({ ...p, [k]: undefined })); setMessage(null); setCopy("idle"); };
+  const invalidate = () => { setMessage(null); setCopy("idle"); };
+  const touch = (k: string) => { if (errors[k]) setErrors((p) => ({ ...p, [k]: undefined })); invalidate(); };
   const blur = (k: string) => setTouched((p) => ({ ...p, [k]: true }));
-  const set = (k: keyof Fields) => (e: { target: { value: string } }) => { setF((p) => ({ ...p, [k]: e.target.value })); touch(k); };
-  const setA = (key: string, i: number, k: keyof Acct) => (e: { target: { value: string } }) => {
-    setAcct((p) => ({ ...p, [key]: { ...(p[key] ?? { id: "", server: "", platform: "" }), [k]: e.target.value } }));
-    touch(`${k}-${i}`);
+  const set = (k: keyof Fields) => {
+    const edit = createCheckoutEditHandler((value: string) => setF((p) => ({ ...p, [k]: value })), () => touch(k));
+    return (e: { target: { value: string } }) => edit(e.target.value);
+  };
+  const setA = (key: string, i: number, k: keyof Acct) => {
+    const edit = createCheckoutEditHandler((value: string) => {
+      setAcct((p) => ({ ...p, [key]: { ...(p[key] ?? { id: "", server: "", platform: "" }), [k]: value } }));
+    }, () => touch(`${k}-${i}`));
+    return (e: { target: { value: string } }) => edit(e.target.value);
   };
 
   const submit = (e: FormEvent) => {

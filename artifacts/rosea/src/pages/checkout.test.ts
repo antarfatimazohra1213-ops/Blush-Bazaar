@@ -6,7 +6,7 @@ import { normalizeDzPhone } from "@/lib/format";
 import { isPlayerIdValid } from "@/lib/player-id-validation";
 import type { Lang } from "@/lib/i18n";
 import type { ResolvedLine } from "@/lib/cart";
-import { buildMessage, submitCheckout } from "./checkout";
+import { buildMessage, createCheckoutEditHandler, submitCheckout } from "./checkout";
 
 const game = GAMES.find((candidate) => candidate.slug === "genshin-impact");
 assert.ok(game, "Genshin Impact must exist in the catalog");
@@ -135,4 +135,76 @@ test("checkout opens WhatsApp for valid account details", () => {
   assert.ok(result.message);
   assert.equal(openedUrls.length, 1);
   assert.match(openedUrls[0]!, /^https:\/\/wa\.me\//);
+});
+
+test("editing customer details clears the prepared request and rebuilds it with current values", () => {
+  let fields = { ...account };
+  let preparedMessage: string | null = buildMessage(lines, fields, checkoutAcct(), totals, en, "en");
+  let copyState: "idle" | "ok" = "ok";
+  const invalidate = () => { preparedMessage = null; copyState = "idle"; };
+  const edits: Array<{ field: keyof typeof fields; value: string; expected: string }> = [
+    { field: "name", value: "Updated Customer", expected: "Name: Updated Customer" },
+    { field: "phone", value: "0551 23 45 68", expected: "Phone: 0551234568" },
+    { field: "note", value: "Please confirm the updated request", expected: "Notes: Please confirm the updated request" },
+  ];
+
+  for (const { field, value, expected } of edits) {
+    const staleMessage = preparedMessage;
+    const edit = createCheckoutEditHandler(
+      (updated: string) => { fields = { ...fields, [field]: updated }; },
+      invalidate,
+    );
+    edit(value);
+
+    assert.ok(staleMessage, `${field} edit starts with a prepared request`);
+    assert.equal(preparedMessage, null, `${field} edit clears the prepared request`);
+    assert.equal(copyState, "idle", `${field} edit resets copy feedback`);
+
+    preparedMessage = buildMessage(lines, fields, checkoutAcct(), totals, en, "en");
+    assert.ok(preparedMessage.includes(expected), `${field} edit appears in the next request`);
+  }
+});
+
+test("editing game-account details clears the prepared request and rebuilds it with current values", () => {
+  const platformGame = GAMES.find((candidate) => candidate.slug === "marvel-rivals");
+  assert.ok(platformGame, "Marvel Rivals must exist in the catalog");
+  const platformPackage = platformGame.packages[0];
+  assert.ok(platformPackage, "Marvel Rivals must have a package");
+  const accountLines: ResolvedLine[] = [{
+    key: `${platformGame.slug}::${platformPackage.id}`,
+    game: platformGame,
+    pkg: platformPackage,
+    qty: 1,
+    unit: null,
+    lineTotal: null,
+  }];
+  let acct = { [accountLines[0]!.key]: { id: "123456789", server: "11001", platform: "Steam" } };
+  const customer = { ...account };
+  const accountTotals = { known: 0, unpriced: 1, total: null };
+  let preparedMessage: string | null = buildMessage(accountLines, customer, acct, accountTotals, en, "en");
+  let copyState: "idle" | "ok" = "ok";
+  const invalidate = () => { preparedMessage = null; copyState = "idle"; };
+  const edits: Array<{ field: "id" | "server" | "platform"; value: string; expected: string }> = [
+    { field: "id", value: "987654321", expected: "Player UID: 987654321" },
+    { field: "server", value: "11001", expected: "Server: 11001" },
+    { field: "platform", value: "PlayStation", expected: "Platform: PlayStation" },
+  ];
+
+  for (const { field, value, expected } of edits) {
+    const staleMessage = preparedMessage;
+    const edit = createCheckoutEditHandler(
+      (updated: string) => {
+        acct = { ...acct, [accountLines[0]!.key]: { ...acct[accountLines[0]!.key]!, [field]: updated } };
+      },
+      invalidate,
+    );
+    edit(value);
+
+    assert.ok(staleMessage, `${field} edit starts with a prepared request`);
+    assert.equal(preparedMessage, null, `${field} edit clears the prepared request`);
+    assert.equal(copyState, "idle", `${field} edit resets copy feedback`);
+
+    preparedMessage = buildMessage(accountLines, customer, acct, accountTotals, en, "en");
+    assert.ok(preparedMessage.includes(expected), `${field} edit appears in the next request`);
+  }
 });
