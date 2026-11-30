@@ -339,3 +339,49 @@ test("changing package clears stale checkout feedback and prepares the selected 
   assert.match(preparedMessage, /Line: 800 DZD/);
   assert.match(preparedMessage, /Total: 800 DZD/);
 });
+
+test("removing a cart line clears stale checkout feedback and prepares only the remaining lines", () => {
+  const secondPackage = game.packages[1];
+  assert.ok(secondPackage, "Genshin Impact must have a second package");
+  const removedLine: ResolvedLine = {
+    ...lines[0]!,
+    unit: 250,
+    lineTotal: 250,
+  };
+  const remainingLine: ResolvedLine = {
+    key: `${game.slug}::${secondPackage.id}`,
+    game,
+    pkg: secondPackage,
+    qty: 2,
+    unit: 400,
+    lineTotal: 800,
+  };
+  const oldLines = [removedLine, remainingLine];
+  const nextLines = [remainingLine];
+  const oldTotals = { known: 1050, unpriced: 0, total: 1050 };
+  const nextTotals = { known: 800, unpriced: 0, total: 800 };
+  const accountDetails = {
+    [removedLine.key]: { id: "712345678", server: "Europe", platform: "" },
+    [remainingLine.key]: { id: "712345678", server: "Europe", platform: "" },
+  };
+  const oldSignature = checkoutCartSignature(oldLines, "en");
+  const nextSignature = checkoutCartSignature(nextLines, "en");
+  let preparedMessage: string | null = buildMessage(oldLines, account, accountDetails, oldTotals, en, "en");
+  let copyState: "idle" | "ok" | "err" = "ok";
+
+  assert.notEqual(oldSignature, nextSignature);
+  assert.equal(invalidateCheckoutForCartChange(oldSignature, nextSignature, () => {
+    preparedMessage = null;
+    copyState = "idle";
+  }), true);
+  assert.equal(preparedMessage, null);
+  assert.equal(copyState, "idle");
+
+  preparedMessage = buildMessage(nextLines, account, accountDetails, nextTotals, en, "en");
+  assert.match(preparedMessage, /1\. Genshin Impact — 330 Genesis Crystals/);
+  assert.match(preparedMessage, /Qty: 2/);
+  assert.match(preparedMessage, /Line: 800 DZD/);
+  assert.match(preparedMessage, /Total: 800 DZD/);
+  assert.doesNotMatch(preparedMessage, /60 Genesis Crystals/);
+  assert.doesNotMatch(preparedMessage, /Line: 250 DZD/);
+});
