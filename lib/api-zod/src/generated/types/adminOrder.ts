@@ -41,6 +41,11 @@ export interface AdminOrder {
   paymentProofSizeBytes: number | null;
   /** @nullable */
   note: string | null;
+  /**
+     * @maxLength 2000
+     * @nullable
+     */
+  rejectionReason: string | null;
   status: CustomerOrderStatusValue;
   acceptanceEmailStatus: CompletionEmailDeliveryStatus;
   /** @minimum 0 */

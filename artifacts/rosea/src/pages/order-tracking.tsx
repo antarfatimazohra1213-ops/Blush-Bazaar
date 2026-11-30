@@ -4,6 +4,7 @@ import { useGetCustomerOrderStatus } from "@workspace/api-client-react";
 import { useI18n } from "@/lib/i18n";
 import { formatDZD, usePageMeta } from "@/lib/format";
 import { buildOrderTrackingPath } from "@/lib/order-request";
+import { useOrderStatusNotice } from "@/hooks/use-order-status-notice";
 import {
   readSavedOrderTrackingLinks,
   type SavedOrderTrackingLink,
@@ -33,7 +34,7 @@ function SavedOrderCard({
   const query = useGetCustomerOrderStatus(entry.reference, {
     query: {
       enabled: entry.token.length >= 40,
-      refetchInterval: 30_000,
+      refetchInterval: 2_000,
       refetchOnWindowFocus: true,
       retry: 1,
     },
@@ -43,6 +44,7 @@ function SavedOrderCard({
     },
   });
   const data = query.data;
+  useOrderStatusNotice(data?.reference, data?.status);
 
   return (
     <article className="soft-card rounded-[1.6rem] p-5 sm:p-6" data-testid={`saved-order-${entry.reference}`}>
@@ -74,6 +76,13 @@ function SavedOrderCard({
               {t.orders[data.status]}
             </span>
           </header>
+
+          {data.status === "rejected" && data.rejectionReason && (
+            <div role="status" className="mt-4 rounded-2xl bg-red-50 p-4 text-sm text-red-900">
+              <p className="font-bold">{t.orders.rejectionReason}</p>
+              <p className="mt-1 whitespace-pre-wrap break-words" dir="auto">{data.rejectionReason}</p>
+            </div>
+          )}
 
           <div className="mt-5 grid gap-3">
             {data.items.map((item, index) => (

@@ -251,7 +251,7 @@ test("saved customer orders expose private details and the full admin workflow",
     headers: adminHeaders,
     body: JSON.stringify({ status: "processing" }),
   });
-  assert.equal(prematureProcessing.status, 409);
+  assert.equal(prematureProcessing.status, 200, "admins may move directly to any status");
 
   for (const status of ["accepted", "processing", "completed"]) {
     const response = await fetch(`${baseUrl}/admin/orders/${created.id}`, {
@@ -337,6 +337,7 @@ test("saved customer orders expose private details and the full admin workflow",
   assert.equal(completed.status, "completed");
   assert.deepEqual(completed.statusHistory.map((event) => event.status), [
     "pending",
+    "processing",
     "accepted",
     "processing",
     "completed",
@@ -374,6 +375,57 @@ test("saved customer orders expose private details and the full admin workflow",
   assert.equal(adminList.status, 200, "the full admin response remains valid for legacy orders without a payment method");
   const allOrders = await adminList.json() as { orders: Array<{ reference: string; paymentMethod: string | null }> };
   assert.ok(allOrders.orders.some((order) => order.reference === created.reference && order.paymentMethod === "binance"));
+
+  const setStatusAndReason = async (status: string, rejectionReason?: string | null) => {
+    const response = await fetch(`${baseUrl}/admin/orders/${created.id}`, {
+      method: "PATCH",
+      headers: adminHeaders,
+      body: JSON.stringify({ status, ...(rejectionReason === undefined ? {} : { rejectionReason }) }),
+    });
+    assert.equal(response.status, 200, `admin can set ${status}`);
+    return await response.json() as {
+      order: { status: string; rejectionReason: string | null; statusHistory: Array<{ status: string }> };
+    };
+  };
+  const rejection = await setStatusAndReason("rejected", "  Payment amount does not match.  ");
+  assert.equal(rejection.order.rejectionReason, "Payment amount does not match.");
+  let tracking = await (await fetch(statusUrl, { headers: privateHeaders })).json() as {
+    status: string; rejectionReason: string | null; statusHistory: Array<{ status: string }>;
+  };
+  assert.equal(tracking.status, "rejected");
+  assert.equal(tracking.rejectionReason, "Payment amount does not match.");
+
+  const editedRejection = await setStatusAndReason("rejected", "يرجى إرسال إيصال دفع واضح.");
+  assert.equal(editedRejection.order.rejectionReason, "يرجى إرسال إيصال دفع واضح.");
+  assert.equal(editedRejection.order.statusHistory.length, rejection.order.statusHistory.length,
+    "editing a note does not fabricate a status change");
+  const [persistedRejection] = await db.select().from(customerOrders).where(eq(customerOrders.id, created.id));
+  assert.equal(persistedRejection?.rejectionReason, "يرجى إرسال إيصال دفع واضح.");
+
+  const reopened = await setStatusAndReason("accepted");
+  assert.equal(reopened.order.rejectionReason, "يرجى إرسال إيصال دفع واضح.", "reopening preserves the editable note");
+  tracking = await (await fetch(statusUrl, { headers: privateHeaders })).json() as typeof tracking;
+  assert.equal(tracking.status, "accepted");
+  assert.equal(tracking.rejectionReason, null, "a previous rejection is not an active customer notice");
+  assert.equal(tracking.statusHistory.at(-1)?.status, "accepted");
+
+  for (const from of ["pending", "accepted", "rejected", "processing", "completed"]) {
+    await setStatusAndReason(from);
+    for (const to of ["pending", "accepted", "rejected", "processing", "completed"]) {
+      await setStatusAndReason(from);
+      const changed = await setStatusAndReason(to);
+      assert.equal(changed.order.status, to, `${from} -> ${to} is allowed`);
+    }
+  }
+  const clearedReason = await setStatusAndReason("rejected", "");
+  assert.equal(clearedReason.order.rejectionReason, null);
+  const excessiveReason = await fetch(`${baseUrl}/admin/orders/${created.id}`, {
+    method: "PATCH", headers: adminHeaders,
+    body: JSON.stringify({ status: "rejected", rejectionReason: "x".repeat(2001) }),
+  });
+  assert.equal(excessiveReason.status, 400, "rejection notes are length-limited");
+  assert.deepEqual(emailSendEvents, ["accepted", "completed", "accepted", "completed"],
+    "reversals preserve existing once-per-event email deduplication");
 
   process.env.RESEND_EMAIL_NOTIFICATIONS_ENABLED = "false";
   const disabledCreateResponse = await fetch(`${baseUrl}/orders`, {

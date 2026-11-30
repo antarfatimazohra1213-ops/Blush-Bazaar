@@ -167,6 +167,8 @@ export const getCustomerOrderStatusResponseRequestedTotalDzdMin = 0;
 export const getCustomerOrderStatusResponseUnpricedCountMin = 0;
 
 export const getCustomerOrderStatusResponsePaymentTimeRegExp = new RegExp('^(?:[01][0-9]|2[0-3]):[0-5][0-9]$');
+export const getCustomerOrderStatusResponseRejectionReasonMax = 2000;
+
 
 
 export const GetCustomerOrderStatusResponse = zod.object({
@@ -196,7 +198,8 @@ export const GetCustomerOrderStatusResponse = zod.object({
   "statusHistory": zod.array(zod.object({
   "status": zod.enum(['pending', 'accepted', 'rejected', 'processing', 'completed']),
   "changedAt": zod.coerce.date()
-}))
+})),
+  "rejectionReason": zod.string().max(getCustomerOrderStatusResponseRejectionReasonMax).nullable().describe('Active rejection reason, returned only while the order is rejected.')
 })
 
 
@@ -479,6 +482,8 @@ export const getAdminOrdersResponseOrdersItemItemsItemLineTotalDzdMax = 21474836
 
 export const getAdminOrdersResponseOrdersItemPaymentTimeRegExp = new RegExp('^(?:[01][0-9]|2[0-3]):[0-5][0-9]$');
 
+export const getAdminOrdersResponseOrdersItemRejectionReasonMax = 2000;
+
 export const getAdminOrdersResponseOrdersItemAcceptanceEmailAttemptsMin = 0;
 
 export const getAdminOrdersResponseOrdersItemAcceptanceEmailLastErrorMax = 500;
@@ -523,6 +528,7 @@ export const GetAdminOrdersResponse = zod.object({
   "paymentProofFileName": zod.string().nullable(),
   "paymentProofSizeBytes": zod.int().min(1).nullable(),
   "note": zod.string().nullable(),
+  "rejectionReason": zod.string().max(getAdminOrdersResponseOrdersItemRejectionReasonMax).nullable(),
   "status": zod.enum(['pending', 'accepted', 'rejected', 'processing', 'completed']),
   "acceptanceEmailStatus": zod.enum(['not_started', 'not_configured', 'sending', 'sent', 'failed', 'skipped']),
   "acceptanceEmailAttempts": zod.int().min(getAdminOrdersResponseOrdersItemAcceptanceEmailAttemptsMin),
@@ -565,8 +571,13 @@ export const UpdateAdminOrderStatusParams = zod.object({
   "id": zod.uuid()
 })
 
+export const updateAdminOrderStatusBodyRejectionReasonMax = 2000;
+
+
+
 export const UpdateAdminOrderStatusBody = zod.object({
-  "status": zod.enum(['pending', 'accepted', 'rejected', 'processing', 'completed'])
+  "status": zod.enum(['pending', 'accepted', 'rejected', 'processing', 'completed']),
+  "rejectionReason": zod.string().max(updateAdminOrderStatusBodyRejectionReasonMax).nullish().describe('Customer-visible rejection reason. Omit to preserve the saved reason; null or blank clears it.')
 })
 
 export const updateAdminOrderStatusResponseOrderItemsItemGameSlugMax = 80;
@@ -594,6 +605,8 @@ export const updateAdminOrderStatusResponseOrderItemsItemLineTotalDzdMin = 0;
 export const updateAdminOrderStatusResponseOrderItemsItemLineTotalDzdMax = 2147483647;
 
 export const updateAdminOrderStatusResponseOrderPaymentTimeRegExp = new RegExp('^(?:[01][0-9]|2[0-3]):[0-5][0-9]$');
+
+export const updateAdminOrderStatusResponseOrderRejectionReasonMax = 2000;
 
 export const updateAdminOrderStatusResponseOrderAcceptanceEmailAttemptsMin = 0;
 
@@ -635,6 +648,7 @@ export const UpdateAdminOrderStatusResponse = zod.object({
   "paymentProofFileName": zod.string().nullable(),
   "paymentProofSizeBytes": zod.int().min(1).nullable(),
   "note": zod.string().nullable(),
+  "rejectionReason": zod.string().max(updateAdminOrderStatusResponseOrderRejectionReasonMax).nullable(),
   "status": zod.enum(['pending', 'accepted', 'rejected', 'processing', 'completed']),
   "acceptanceEmailStatus": zod.enum(['not_started', 'not_configured', 'sending', 'sent', 'failed', 'skipped']),
   "acceptanceEmailAttempts": zod.int().min(updateAdminOrderStatusResponseOrderAcceptanceEmailAttemptsMin),
@@ -803,6 +817,8 @@ export const retryAdminOrderEmailResponseOrderItemsItemLineTotalDzdMax = 2147483
 
 export const retryAdminOrderEmailResponseOrderPaymentTimeRegExp = new RegExp('^(?:[01][0-9]|2[0-3]):[0-5][0-9]$');
 
+export const retryAdminOrderEmailResponseOrderRejectionReasonMax = 2000;
+
 export const retryAdminOrderEmailResponseOrderAcceptanceEmailAttemptsMin = 0;
 
 export const retryAdminOrderEmailResponseOrderAcceptanceEmailLastErrorMax = 500;
@@ -843,6 +859,7 @@ export const RetryAdminOrderEmailResponse = zod.object({
   "paymentProofFileName": zod.string().nullable(),
   "paymentProofSizeBytes": zod.int().min(1).nullable(),
   "note": zod.string().nullable(),
+  "rejectionReason": zod.string().max(retryAdminOrderEmailResponseOrderRejectionReasonMax).nullable(),
   "status": zod.enum(['pending', 'accepted', 'rejected', 'processing', 'completed']),
   "acceptanceEmailStatus": zod.enum(['not_started', 'not_configured', 'sending', 'sent', 'failed', 'skipped']),
   "acceptanceEmailAttempts": zod.int().min(retryAdminOrderEmailResponseOrderAcceptanceEmailAttemptsMin),

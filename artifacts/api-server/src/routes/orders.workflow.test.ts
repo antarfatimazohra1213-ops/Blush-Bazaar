@@ -2,14 +2,11 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { canTransitionOrderStatus } from "./orders";
 
-test("order workflow permits only the requested forward transitions", () => {
-  assert.equal(canTransitionOrderStatus("pending", "accepted"), true);
-  assert.equal(canTransitionOrderStatus("pending", "rejected"), true);
-  assert.equal(canTransitionOrderStatus("accepted", "processing"), true);
-  assert.equal(canTransitionOrderStatus("processing", "completed"), true);
-
-  assert.equal(canTransitionOrderStatus("pending", "processing"), false);
-  assert.equal(canTransitionOrderStatus("accepted", "completed"), false);
-  assert.equal(canTransitionOrderStatus("completed", "pending"), false);
-  assert.equal(canTransitionOrderStatus("rejected", "accepted"), false);
+test("admin order workflow permits every status change including reopening rejected and completed orders", () => {
+  const statuses = ["pending", "accepted", "rejected", "processing", "completed"] as const;
+  for (const current of statuses) {
+    for (const next of statuses) {
+      assert.equal(canTransitionOrderStatus(current, next), true, `${current} -> ${next}`);
+    }
+  }
 });

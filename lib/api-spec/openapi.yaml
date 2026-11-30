@@ -383,8 +383,6 @@ paths:
           description: Administrator access required
         "404":
           description: Order not found
-        "409":
-          description: Invalid order status transition
   /admin/order-email-settings:
     get:
       operationId: getAdminOrderEmailSettings
@@ -746,12 +744,20 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/OrderStatusEvent"
-      required: [reference, createdAt, items, knownSubtotalDzd, requestedTotalDzd, unpricedCount, paymentMethod, paymentTime, hasPaymentProof, status, updatedAt, statusHistory]
+        rejectionReason:
+          type: [string, "null"]
+          maxLength: 2000
+          description: Active rejection reason, returned only while the order is rejected.
+      required: [reference, createdAt, items, knownSubtotalDzd, requestedTotalDzd, unpricedCount, paymentMethod, paymentTime, hasPaymentProof, status, updatedAt, statusHistory, rejectionReason]
     CustomerOrderStatusUpdate:
       type: object
       properties:
         status:
           $ref: "#/components/schemas/CustomerOrderStatusValue"
+        rejectionReason:
+          type: [string, "null"]
+          maxLength: 2000
+          description: Customer-visible rejection reason. Omit to preserve the saved reason; null or blank clears it.
       required: [status]
     AdminOrder:
       type: object
@@ -796,6 +802,9 @@ components:
           minimum: 1
         note:
           type: [string, "null"]
+        rejectionReason:
+          type: [string, "null"]
+          maxLength: 2000
         status:
           $ref: "#/components/schemas/CustomerOrderStatusValue"
         acceptanceEmailStatus:
@@ -853,6 +862,7 @@ components:
         - paymentProofFileName
         - paymentProofSizeBytes
         - note
+        - rejectionReason
         - status
         - acceptanceEmailStatus
         - acceptanceEmailAttempts

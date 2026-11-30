@@ -5,6 +5,7 @@ import { useI18n } from "@/lib/i18n";
 import { formatDZD, usePageMeta } from "@/lib/format";
 import { buildOrderTrackingPath } from "@/lib/order-request";
 import { saveOrderTrackingLink } from "@/lib/order-tracking";
+import { useOrderStatusNotice } from "@/hooks/use-order-status-notice";
 
 const STATUS_STYLES = {
   pending: "bg-secondary text-[hsl(var(--wine))]",
@@ -39,7 +40,7 @@ export default function OrderStatusPage({ reference }: { reference: string }) {
   const query = useGetCustomerOrderStatus(reference, {
     query: {
       enabled: token.length >= 40,
-      refetchInterval: 5_000,
+      refetchInterval: 2_000,
       refetchOnWindowFocus: true,
       retry: 1,
     },
@@ -50,6 +51,7 @@ export default function OrderStatusPage({ reference }: { reference: string }) {
   });
 
   const title = t.orders[query.data?.status ?? "pending"];
+  useOrderStatusNotice(query.data?.reference, query.data?.status);
   const updatedAt = query.data?.updatedAt
     ? formatDate(query.data.updatedAt, lang)
     : "";
@@ -102,6 +104,12 @@ export default function OrderStatusPage({ reference }: { reference: string }) {
               {title}
             </span>
             {query.data.status === "pending" && <p className="mt-4 text-sm text-muted-foreground">{t.orders.trackingPending}</p>}
+            {query.data.status === "rejected" && query.data.rejectionReason && (
+              <div role="status" className="mt-4 rounded-2xl bg-red-50 p-4 text-start text-sm text-red-900">
+                <p className="font-bold">{t.orders.rejectionReason}</p>
+                <p className="mt-1 whitespace-pre-wrap break-words" dir="auto">{query.data.rejectionReason}</p>
+              </div>
+            )}
             {updatedAt && <p className="mt-4 text-xs text-muted-foreground">{t.orders.trackingUpdated}: {updatedAt}</p>}
             <section className="mt-7 border-t border-border pt-5 text-start">
               <h2 className="text-lg font-bold text-[hsl(var(--wine))]">{t.orders.lineItems}</h2>

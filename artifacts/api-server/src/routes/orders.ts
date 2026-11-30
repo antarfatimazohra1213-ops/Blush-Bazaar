@@ -97,16 +97,9 @@ type OrderProofSummary = Pick<
   "fileName" | "sizeBytes" | "uploadedAt"
 >;
 
-const ALLOWED_STATUS_TRANSITIONS: Record<OrderStatus, OrderStatus[]> = {
-  pending: ["accepted", "rejected"],
-  accepted: ["processing"],
-  processing: ["completed"],
-  rejected: [],
-  completed: [],
-};
-
 export function canTransitionOrderStatus(current: OrderStatus, next: OrderStatus): boolean {
-  return ALLOWED_STATUS_TRANSITIONS[current].includes(next);
+  const statuses: OrderStatus[] = ["pending", "accepted", "rejected", "processing", "completed"];
+  return statuses.includes(current) && statuses.includes(next);
 }
 
 function responseOrder(
@@ -129,6 +122,7 @@ function responseOrder(
     paymentProofFileName: proof?.uploadedAt ? proof.fileName : null,
     paymentProofSizeBytes: proof?.uploadedAt ? proof.sizeBytes : null,
     note: order.note,
+    rejectionReason: order.rejectionReason,
     status: order.status,
     createdAt: order.createdAt,
     updatedAt: order.updatedAt,
@@ -609,6 +603,7 @@ export function createOrdersRouter(
           paymentMethod: customerOrders.paymentMethod,
           paymentTime: customerOrders.paymentTime,
           status: customerOrders.status,
+          rejectionReason: customerOrders.rejectionReason,
           updatedAt: customerOrders.updatedAt,
         })
         .from(customerOrders)
@@ -644,6 +639,7 @@ export function createOrdersRouter(
         .orderBy(asc(customerOrderStatusEvents.changedAt));
       res.json(GetCustomerOrderStatusResponse.parse({
         ...order,
+        rejectionReason: order.status === "rejected" ? order.rejectionReason : null,
         hasPaymentProof: Boolean(proof?.uploadedAt),
         statusHistory: events.length
           ? events
@@ -1232,12 +1228,17 @@ export function createOrdersRouter(
         }
 
         let order = current;
-        if (current.status !== body.data.status) {
+        const statusChanged = current.status !== body.data.status;
+        const rejectionReason = body.data.rejectionReason === undefined
+          ? current.rejectionReason
+          : body.data.rejectionReason?.trim() || null;
+        if (statusChanged || rejectionReason !== current.rejectionReason) {
           const now = new Date();
           const [saved] = await tx
             .update(customerOrders)
             .set({
               status: body.data.status,
+              rejectionReason,
               updatedAt: now,
               statusUpdatedBy: res.locals.storeAdminUserId ?? null,
             })
@@ -1245,12 +1246,14 @@ export function createOrdersRouter(
             .returning();
           if (!saved) return { kind: "not_found" as const };
           order = saved;
-          await tx.insert(customerOrderStatusEvents).values({
-            orderId: order.id,
-            status: body.data.status,
-            changedAt: now,
-            changedBy: res.locals.storeAdminUserId ?? null,
-          });
+          if (statusChanged) {
+            await tx.insert(customerOrderStatusEvents).values({
+              orderId: order.id,
+              status: body.data.status,
+              changedAt: now,
+              changedBy: res.locals.storeAdminUserId ?? null,
+            });
+          }
         }
         const history = await tx
           .select({

@@ -9,4 +9,10 @@ import type { CustomerOrderStatusValue } from './customerOrderStatusValue';
 
 export interface CustomerOrderStatusUpdate {
   status: CustomerOrderStatusValue;
+  /**
+     * Customer-visible rejection reason. Omit to preserve the saved reason; null or blank clears it.
+     * @maxLength 2000
+     * @nullable
+     */
+  rejectionReason?: string | null;
 }

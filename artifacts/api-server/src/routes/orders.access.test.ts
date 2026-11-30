@@ -108,7 +108,7 @@ test("order status changes are administrator-only", async (t) => {
   const init = {
     method: "PATCH",
     headers: { "content-type": "application/json", connection: "close" },
-    body: JSON.stringify({ status: "accepted" }),
+    body: JSON.stringify({ status: "rejected", rejectionReason: "Only an admin can set this reason." }),
   };
 
   const anonymous = await fetch(url, init);

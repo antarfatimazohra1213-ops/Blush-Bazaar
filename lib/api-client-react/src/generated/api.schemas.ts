@@ -199,10 +199,22 @@ export interface CustomerOrderStatus {
   status: CustomerOrderStatusValue;
   updatedAt: string;
   statusHistory: OrderStatusEvent[];
+  /**
+     * Active rejection reason, returned only while the order is rejected.
+     * @maxLength 2000
+     * @nullable
+     */
+  rejectionReason: string | null;
 }
 
 export interface CustomerOrderStatusUpdate {
   status: CustomerOrderStatusValue;
+  /**
+     * Customer-visible rejection reason. Omit to preserve the saved reason; null or blank clears it.
+     * @maxLength 2000
+     * @nullable
+     */
+  rejectionReason?: string | null;
 }
 
 export interface AdminOrder {
@@ -234,6 +246,11 @@ export interface AdminOrder {
   paymentProofSizeBytes: number | null;
   /** @nullable */
   note: string | null;
+  /**
+     * @maxLength 2000
+     * @nullable
+     */
+  rejectionReason: string | null;
   status: CustomerOrderStatusValue;
   acceptanceEmailStatus: CompletionEmailDeliveryStatus;
   /** @minimum 0 */

@@ -26,3 +26,9 @@ Gaming packages and DZD prices remain clearly marked editable placeholders until
 **Why:** The user explicitly prohibited invented prices and genuine-looking fabricated testimonials, later requested public reviews only after admin approval, chose an on-site order flow with manual payment review, and most recently requested in-game account names for verification.
 
 **How to apply:** Never treat an unquoted package as free or an incomplete total as final. Public review lists must use the backend-approved feed; pending and rejected reviews stay private, and sample data must not be presented as genuine. Save the entered account name to the order; don't require a phone number or use it for routine messaging. Create orders as pending, keep receipt files private, and never credit or confirm payment automatically. Order messages are optional copies; checkout must not require a social redirect. Never request passwords or login codes.
+
+The administrator may switch freely between all order statuses, including reopening rejected or completed orders. Rejection reasons stay editable and saved, but are active customer notices only while the order is rejected.
+
+**Why:** The user explicitly replaced the earlier forward-only order workflow with reversible administrative decisions.
+
+**How to apply:** Do not reintroduce terminal statuses or forward-only restrictions. Preserve the rejection reason when changing status while hiding the active notice from customers outside Rejected.

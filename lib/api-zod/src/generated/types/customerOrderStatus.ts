@@ -33,4 +33,10 @@ export interface CustomerOrderStatus {
   status: CustomerOrderStatusValue;
   updatedAt: Date;
   statusHistory: OrderStatusEvent[];
+  /**
+     * Active rejection reason, returned only while the order is rejected.
+     * @maxLength 2000
+     * @nullable
+     */
+  rejectionReason: string | null;
 }

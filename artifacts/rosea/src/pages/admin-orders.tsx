@@ -14,13 +14,6 @@ import { formatDZD, usePageMeta } from "@/lib/format";
 
 const STATUS_OPTIONS: CustomerOrderStatusValue[] = ["pending", "accepted", "processing", "completed", "rejected"];
 const FILTER_OPTIONS: Array<CustomerOrderStatusValue | "all"> = ["all", ...STATUS_OPTIONS];
-const NEXT_STATUS_OPTIONS: Record<CustomerOrderStatusValue, CustomerOrderStatusValue[]> = {
-  pending: ["accepted", "rejected"],
-  accepted: ["processing"],
-  processing: ["completed"],
-  rejected: [],
-  completed: [],
-};
 const STATUS_STYLES: Record<CustomerOrderStatusValue, string> = {
   pending: "bg-secondary text-[hsl(var(--wine))]",
   accepted: "bg-rose-100 text-rose-900",
@@ -61,6 +54,7 @@ export default function AdminOrdersPage() {
   const [page, setPage] = useState(1);
   const [busyId, setBusyId] = useState("");
   const [actionError, setActionError] = useState("");
+  const [rejectionDrafts, setRejectionDrafts] = useState<Record<string, string>>({});
   const params = {
     page,
     ...(status === "all" ? {} : { status }),
@@ -80,8 +74,20 @@ export default function AdminOrdersPage() {
     setBusyId(id);
     setActionError("");
     try {
-      await updateAdminOrderStatus(id, { status: next });
+      await updateAdminOrderStatus(id, {
+        status: next,
+        ...(rejectionDrafts[id] === undefined ? {} : { rejectionReason: rejectionDrafts[id] }),
+      });
       await queryClient.invalidateQueries({ queryKey: ["/api/admin/orders"] });
+      await queryClient.invalidateQueries({
+        predicate: (query) => typeof query.queryKey[0] === "string"
+          && query.queryKey[0].startsWith("/api/orders/"),
+      });
+      setRejectionDrafts((current) => {
+        const nextDrafts = { ...current };
+        delete nextDrafts[id];
+        return nextDrafts;
+      });
     } catch (error) {
       setActionError(adminErrorStatus(error) === 409
         ? t.orders.invalidTransition
@@ -305,9 +311,24 @@ export default function AdminOrdersPage() {
               {order.note && <p className="mt-4 whitespace-pre-wrap break-words text-sm"><span className="font-bold">{t.orders.customerNote}: </span>{order.note}</p>}
 
               <div className="mt-5 border-t border-border pt-4">
+                <label htmlFor={`rejection-reason-${order.id}`} className="text-xs font-bold text-muted-foreground">
+                  {t.orders.rejectionReason}
+                </label>
+                <textarea id={`rejection-reason-${order.id}`}
+                  value={rejectionDrafts[order.id] ?? order.rejectionReason ?? ""}
+                  onChange={(event) => setRejectionDrafts((current) => ({ ...current, [order.id]: event.target.value }))}
+                  maxLength={2000} rows={3} disabled={Boolean(busyId)}
+                  className="form-input mt-2 resize-y"
+                  aria-describedby={`rejection-help-${order.id}`} />
+                <p id={`rejection-help-${order.id}`} className="mt-1 text-xs text-muted-foreground">{t.orders.rejectionReasonHelp}</p>
+                <button type="button" disabled={Boolean(busyId) || rejectionDrafts[order.id] === undefined}
+                  onClick={() => void changeStatus(order.id, order.status)}
+                  className="btn-outline mb-4 mt-3 rounded-full px-4 py-2 text-xs font-bold disabled:opacity-60">
+                  {busyId === order.id ? t.orders.updating : t.orders.saveRejectionReason}
+                </button>
                 <p className="text-xs font-bold text-muted-foreground">{t.orders.updateStatus}</p>
                 <div className="mt-2 flex flex-wrap gap-2">
-                  {NEXT_STATUS_OPTIONS[order.status].map((option) => (
+                  {STATUS_OPTIONS.map((option) => (
                     <button key={option} type="button" disabled={Boolean(busyId) || order.status === option}
                       onClick={() => void changeStatus(order.id, option)}
                       className={`rounded-full border px-4 py-2 text-xs font-bold transition disabled:cursor-not-allowed disabled:opacity-60 ${order.status === option ? "border-transparent bg-primary text-primary-foreground" : "border-border bg-card text-[hsl(var(--wine))] hover:bg-secondary"}`}>

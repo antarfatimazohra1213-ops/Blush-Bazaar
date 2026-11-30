@@ -64,6 +64,7 @@ export const customerOrders = pgTable(
     requestedTotalDzd: integer("requested_total_dzd"),
     unpricedCount: integer("unpriced_count").notNull().default(0),
     note: text("note"),
+    rejectionReason: text("rejection_reason"),
     status: customerOrderStatus("status").notNull().default("pending"),
     paymentMethod: customerOrderPaymentMethod("payment_method"),
     paymentTime: varchar("payment_time", { length: 5 }),
