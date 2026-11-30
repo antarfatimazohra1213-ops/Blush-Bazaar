@@ -12,6 +12,8 @@ test("saved customer orders expose private details and the full admin workflow",
     import("@workspace/db/schema"),
     import("drizzle-orm"),
   ]);
+  const { ObjectStorageService } = await import("../lib/objectStorage");
+  const proofStorage = new ObjectStorageService();
   const adminGuard: RequestHandler = (_req, res, next) => {
     res.locals.storeAdminUserId = "celestia-order-integration-test";
     next();
@@ -26,10 +28,14 @@ test("saved customer orders expose private details and the full admin workflow",
   assert.ok(address && typeof address !== "string");
   const baseUrl = `http://127.0.0.1:${address.port}`;
   let createdReference = "";
+  let createdProofPath = "";
 
   t.after(async () => {
     if (createdReference) {
       await db.delete(customerOrders).where(eq(customerOrders.reference, createdReference));
+    }
+    if (createdProofPath) {
+      await proofStorage.deleteObjectEntity(createdProofPath).catch(() => undefined);
     }
     await new Promise<void>((resolve, reject) => {
       server.close((error) => error ? reject(error) : resolve());
@@ -57,6 +63,7 @@ test("saved customer orders expose private details and the full admin workflow",
       requestedTotalDzd: 2000,
       unpricedCount: 0,
       paymentMethod: "binance",
+      paymentTime: "12:34",
       note: "",
       website: "",
     }),
@@ -83,6 +90,8 @@ test("saved customer orders expose private details and the full admin workflow",
     createdAt: string;
     items: Array<{ playerId: string; quantity: number; unitDzd: number | null }>;
     paymentMethod: string | null;
+    paymentTime: string | null;
+    hasPaymentProof: boolean;
     requestedTotalDzd: number | null;
     statusHistory: Array<{ status: string; changedAt: string }>;
   };
@@ -92,7 +101,83 @@ test("saved customer orders expose private details and the full admin workflow",
   assert.equal(pending.items[0]?.unitDzd, 1000);
   assert.equal(pending.requestedTotalDzd, 2000);
   assert.equal(pending.paymentMethod, "binance");
+  assert.equal(pending.paymentTime, "12:34");
+  assert.equal(pending.hasPaymentProof, false);
   assert.deepEqual(pending.statusHistory.map((event) => event.status), ["pending"]);
+
+  const proofBytes = Buffer.from("%PDF-1.7\nCelestia receipt test\n");
+  const uploadTicketResponse = await fetch(`${baseUrl}/orders/${created.reference}/payment-proof/upload-url`, {
+    method: "POST",
+    headers: {
+      "content-type": "application/json",
+      "X-Order-Access-Token": created.trackingToken,
+      connection: "close",
+    },
+    body: JSON.stringify({
+      name: "receipt.pdf",
+      size: proofBytes.length,
+      contentType: "application/pdf",
+    }),
+  });
+  assert.equal(uploadTicketResponse.status, 200);
+  const uploadTicket = await uploadTicketResponse.json() as { uploadURL: string; objectPath: string };
+  createdProofPath = uploadTicket.objectPath;
+  assert.match(createdProofPath, /^\/objects\/uploads\/[a-f0-9-]{36}$/i);
+  const uploadedProof = await fetch(uploadTicket.uploadURL, {
+    method: "PUT",
+    headers: { "content-type": "application/pdf" },
+    body: proofBytes,
+  });
+  assert.ok(uploadedProof.ok, "the receipt uploads directly to private object storage");
+  const storedFile = await proofStorage.getObjectEntityFile(createdProofPath);
+  const [storedMetadata] = await storedFile.getMetadata();
+  assert.equal(Number(storedMetadata.size), proofBytes.length);
+  const [storedHeader] = await storedFile.download({ start: 0, end: proofBytes.length - 1 });
+  assert.equal(storedHeader.subarray(0, 5).toString("ascii"), "%PDF-");
+  const completedProof = await fetch(`${baseUrl}/orders/${created.reference}/payment-proof/complete`, {
+    method: "POST",
+    headers: { "X-Order-Access-Token": created.trackingToken, connection: "close" },
+  });
+  const completedProofBody = await completedProof.json() as { uploaded?: boolean; error?: string };
+  assert.equal(completedProof.status, 200, JSON.stringify(completedProofBody));
+  assert.equal(completedProofBody.uploaded, true);
+  const statusWithProof = await fetch(statusUrl, { headers: privateHeaders });
+  assert.equal(statusWithProof.status, 200);
+  assert.equal((await statusWithProof.json() as { hasPaymentProof: boolean }).hasPaymentProof, true);
+
+  const adminNotifications = await fetch(`${baseUrl}/admin/order-notifications`, {
+    headers: { connection: "close" },
+  });
+  assert.equal(adminNotifications.status, 200);
+  const notificationData = await adminNotifications.json() as {
+    unreadCount: number;
+    notifications: Array<{ id: string; reference: string; readAt: string | null }>;
+  };
+  const newOrderNotification = notificationData.notifications.find((item) => item.reference === created.reference);
+  assert.ok(newOrderNotification, "a new-order alert is persisted with the order");
+  assert.equal(newOrderNotification.readAt, null);
+  const markedRead = await fetch(`${baseUrl}/admin/order-notifications/${newOrderNotification.id}/read`, {
+    method: "PATCH",
+    headers: { connection: "close" },
+  });
+  assert.equal(markedRead.status, 200);
+
+  const paymentSettings = await fetch(`${baseUrl}/admin/order-payment-methods`, {
+    headers: { connection: "close" },
+  });
+  assert.equal(paymentSettings.status, 200);
+  const paymentSettingsData = await paymentSettings.json() as {
+    methods: Array<{ method: string; editable: boolean; accountDetails: string }>;
+  };
+  assert.deepEqual(paymentSettingsData.methods.map((entry) => entry.method).sort(), ["baridimob", "binance", "ccp"]);
+  assert.equal(paymentSettingsData.methods.find((entry) => entry.method === "binance")?.editable, false);
+
+  const privateProofDownload = await fetch(`${baseUrl}/admin/orders/${created.id}/payment-proof`, {
+    headers: { connection: "close" },
+  });
+  assert.equal(privateProofDownload.status, 200);
+  assert.match(privateProofDownload.headers.get("content-disposition") ?? "", /receipt\.pdf/);
+  assert.deepEqual(Buffer.from(await privateProofDownload.arrayBuffer()), proofBytes);
 
   const wrongToken = await fetch(statusUrl, {
     headers: { "X-Order-Access-Token": "B".repeat(created.trackingToken.length), connection: "close" },
@@ -133,11 +218,13 @@ test("saved customer orders expose private details and the full admin workflow",
     headers: { connection: "close" },
   });
   assert.equal(adminSearch.status, 200);
-  const searchResults = await adminSearch.json() as { orders: Array<{ reference: string; status: string; paymentMethod: string | null }> };
+  const searchResults = await adminSearch.json() as { orders: Array<{ reference: string; status: string; paymentMethod: string | null; hasPaymentProof: boolean; paymentProofFileName: string | null }> };
   assert.equal(searchResults.orders.length, 1);
   assert.equal(searchResults.orders[0]?.reference, created.reference);
   assert.equal(searchResults.orders[0]?.status, "completed");
   assert.equal(searchResults.orders[0]?.paymentMethod, "binance");
+  assert.equal(searchResults.orders[0]?.hasPaymentProof, true);
+  assert.equal(searchResults.orders[0]?.paymentProofFileName, "receipt.pdf");
 
   const adminList = await fetch(`${baseUrl}/admin/orders?page=1`, {
     headers: { connection: "close" },

@@ -21,6 +21,19 @@ export interface AdminOrder {
   requestedTotalDzd: number | null;
   unpricedCount: number;
   paymentMethod: OrderPaymentMethodValue | null;
+  /**
+     * @nullable
+     * @pattern ^(?:[01][0-9]|2[0-3]):[0-5][0-9]$
+     */
+  paymentTime: string | null;
+  hasPaymentProof: boolean;
+  /** @nullable */
+  paymentProofFileName: string | null;
+  /**
+     * @minimum 1
+     * @nullable
+     */
+  paymentProofSizeBytes: number | null;
   /** @nullable */
   note: string | null;
   status: CustomerOrderStatusValue;

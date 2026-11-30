@@ -5,6 +5,7 @@ import test from "node:test";
 import { CreateCustomerOrderBody } from "@workspace/api-zod";
 import { createRequireStoreAdmin } from "../middlewares/storeAdmin";
 import { createApiRouter } from "./index";
+import { isPaymentProofContentValid } from "./orders";
 
 function createAdminGuard() {
   return createRequireStoreAdmin({
@@ -42,6 +43,9 @@ test("order administration is protected by the bound administrator check", async
   const protectedUrls = [
     `http://127.0.0.1:${address.port}/admin/orders`,
     `http://127.0.0.1:${address.port}/admin/orders/summary`,
+    `http://127.0.0.1:${address.port}/admin/order-payment-methods`,
+    `http://127.0.0.1:${address.port}/admin/order-notifications`,
+    `http://127.0.0.1:${address.port}/admin/orders/00000000-0000-4000-8000-000000000001/payment-proof`,
   ];
   for (const url of protectedUrls) {
     const anonymous = await fetch(url, { headers: { connection: "close" } });
@@ -147,6 +151,7 @@ test("customer order creation rejects cross-origin requests and inconsistent tot
       requestedTotalDzd: 900,
       unpricedCount: 0,
       paymentMethod: "ccp",
+      paymentTime: "12:34",
       note: "",
       website: "",
     }),
@@ -173,6 +178,7 @@ test("customer order contract accepts an empty optional phone number", () => {
     requestedTotalDzd: 1000,
     unpricedCount: 0,
     paymentMethod: "baridimob",
+    paymentTime: "12:34",
     note: "",
     website: "",
   });
@@ -195,8 +201,17 @@ test("customer order contract accepts an empty optional phone number", () => {
     knownSubtotalDzd: 1000,
     requestedTotalDzd: 1000,
     unpricedCount: 0,
+    paymentTime: "12:34",
     note: "",
     website: "",
   });
   assert.equal(missingPaymentMethod.success, false);
+});
+
+test("payment receipt signatures must match the declared file type", () => {
+  assert.equal(isPaymentProofContentValid("image/jpeg", new Uint8Array([0xff, 0xd8, 0xff, 0x00])), true);
+  assert.equal(isPaymentProofContentValid("image/png", new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])), true);
+  assert.equal(isPaymentProofContentValid("image/webp", new TextEncoder().encode("RIFF0000WEBP")), true);
+  assert.equal(isPaymentProofContentValid("application/pdf", new TextEncoder().encode("%PDF-1.7")), true);
+  assert.equal(isPaymentProofContentValid("image/png", new TextEncoder().encode("%PDF-1.7")), false);
 });

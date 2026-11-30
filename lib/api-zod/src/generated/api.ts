@@ -62,6 +62,7 @@ export const createCustomerOrderBodyRequestedTotalDzdMax = 2147483647;
 export const createCustomerOrderBodyUnpricedCountMin = 0;
 export const createCustomerOrderBodyUnpricedCountMax = 50;
 
+export const createCustomerOrderBodyPaymentTimeRegExp = new RegExp('^(?:[01][0-9]|2[0-3]):[0-5][0-9]$');
 export const createCustomerOrderBodyNoteMax = 500;
 
 export const createCustomerOrderBodyWebsiteMax = 0;
@@ -88,6 +89,7 @@ export const CreateCustomerOrderBody = zod.object({
   "requestedTotalDzd": zod.int().min(createCustomerOrderBodyRequestedTotalDzdMin).max(createCustomerOrderBodyRequestedTotalDzdMax).nullable(),
   "unpricedCount": zod.int().min(createCustomerOrderBodyUnpricedCountMin).max(createCustomerOrderBodyUnpricedCountMax),
   "paymentMethod": zod.enum(['baridimob', 'ccp', 'binance']),
+  "paymentTime": zod.string().regex(createCustomerOrderBodyPaymentTimeRegExp),
   "note": zod.string().max(createCustomerOrderBodyNoteMax),
   "website": zod.string().max(createCustomerOrderBodyWebsiteMax)
 })
@@ -160,6 +162,7 @@ export const getCustomerOrderStatusResponseRequestedTotalDzdMin = 0;
 
 export const getCustomerOrderStatusResponseUnpricedCountMin = 0;
 
+export const getCustomerOrderStatusResponsePaymentTimeRegExp = new RegExp('^(?:[01][0-9]|2[0-3]):[0-5][0-9]$');
 
 
 export const GetCustomerOrderStatusResponse = zod.object({
@@ -182,6 +185,8 @@ export const GetCustomerOrderStatusResponse = zod.object({
   "requestedTotalDzd": zod.int().min(getCustomerOrderStatusResponseRequestedTotalDzdMin).nullable(),
   "unpricedCount": zod.int().min(getCustomerOrderStatusResponseUnpricedCountMin),
   "paymentMethod": zod.union([zod.enum(['baridimob', 'ccp', 'binance']),zod.null()]),
+  "paymentTime": zod.string().regex(getCustomerOrderStatusResponsePaymentTimeRegExp).nullable(),
+  "hasPaymentProof": zod.boolean(),
   "status": zod.enum(['pending', 'accepted', 'rejected', 'processing', 'completed']),
   "updatedAt": zod.coerce.date(),
   "statusHistory": zod.array(zod.object({
@@ -189,6 +194,238 @@ export const GetCustomerOrderStatusResponse = zod.object({
   "changedAt": zod.coerce.date()
 }))
 })
+
+
+/**
+ * Requires the order's private tracking token.
+ * @summary Request a private payment receipt upload URL
+ */
+export const requestCustomerOrderProofUploadPathReferenceMin = 8;
+export const requestCustomerOrderProofUploadPathReferenceMax = 24;
+
+
+
+export const RequestCustomerOrderProofUploadParams = zod.object({
+  "reference": zod.coerce.string().min(requestCustomerOrderProofUploadPathReferenceMin).max(requestCustomerOrderProofUploadPathReferenceMax)
+})
+
+export const requestCustomerOrderProofUploadHeaderXOrderAccessTokenMin = 40;
+export const requestCustomerOrderProofUploadHeaderXOrderAccessTokenMax = 64;
+
+
+
+export const RequestCustomerOrderProofUploadHeader = zod.object({
+  "X-Order-Access-Token": zod.string().min(requestCustomerOrderProofUploadHeaderXOrderAccessTokenMin).max(requestCustomerOrderProofUploadHeaderXOrderAccessTokenMax)
+})
+
+export const requestCustomerOrderProofUploadBodyNameMax = 255;
+
+export const requestCustomerOrderProofUploadBodySizeMax = 10485760;
+
+
+
+export const RequestCustomerOrderProofUploadBody = zod.object({
+  "name": zod.string().min(1).max(requestCustomerOrderProofUploadBodyNameMax),
+  "size": zod.int().min(1).max(requestCustomerOrderProofUploadBodySizeMax),
+  "contentType": zod.enum(['image/jpeg', 'image/png', 'image/webp', 'application/pdf'])
+})
+
+export const RequestCustomerOrderProofUploadResponse = zod.object({
+  "uploadURL": zod.url(),
+  "objectPath": zod.string()
+})
+
+
+/**
+ * Requires the order's private tracking token.
+ * @summary Verify a private payment receipt upload
+ */
+export const completeCustomerOrderProofUploadPathReferenceMin = 8;
+export const completeCustomerOrderProofUploadPathReferenceMax = 24;
+
+
+
+export const CompleteCustomerOrderProofUploadParams = zod.object({
+  "reference": zod.coerce.string().min(completeCustomerOrderProofUploadPathReferenceMin).max(completeCustomerOrderProofUploadPathReferenceMax)
+})
+
+export const completeCustomerOrderProofUploadHeaderXOrderAccessTokenMin = 40;
+export const completeCustomerOrderProofUploadHeaderXOrderAccessTokenMax = 64;
+
+
+
+export const CompleteCustomerOrderProofUploadHeader = zod.object({
+  "X-Order-Access-Token": zod.string().min(completeCustomerOrderProofUploadHeaderXOrderAccessTokenMin).max(completeCustomerOrderProofUploadHeaderXOrderAccessTokenMax)
+})
+
+
+
+
+export const CompleteCustomerOrderProofUploadResponse = zod.object({
+  "uploaded": zod.boolean(),
+  "fileName": zod.string(),
+  "contentType": zod.string(),
+  "sizeBytes": zod.int().min(1)
+})
+
+
+/**
+ * @summary Get current order payment instructions
+ */
+export const getOrderPaymentMethodsResponseMethodsItemAccountDetailsMax = 500;
+
+export const getOrderPaymentMethodsResponseMethodsItemInstructionsMax = 1000;
+
+
+
+export const GetOrderPaymentMethodsResponse = zod.object({
+  "methods": zod.array(zod.object({
+  "method": zod.enum(['baridimob', 'ccp', 'binance']),
+  "accountDetails": zod.string().max(getOrderPaymentMethodsResponseMethodsItemAccountDetailsMax),
+  "instructions": zod.string().max(getOrderPaymentMethodsResponseMethodsItemInstructionsMax),
+  "editable": zod.boolean(),
+  "updatedAt": zod.coerce.date().nullable()
+}))
+})
+
+
+/**
+ * Requires the verified, database-bound store administrator.
+ * @summary Get editable order payment settings
+ */
+export const getAdminOrderPaymentMethodsResponseMethodsItemAccountDetailsMax = 500;
+
+export const getAdminOrderPaymentMethodsResponseMethodsItemInstructionsMax = 1000;
+
+
+
+export const GetAdminOrderPaymentMethodsResponse = zod.object({
+  "methods": zod.array(zod.object({
+  "method": zod.enum(['baridimob', 'ccp', 'binance']),
+  "accountDetails": zod.string().max(getAdminOrderPaymentMethodsResponseMethodsItemAccountDetailsMax),
+  "instructions": zod.string().max(getAdminOrderPaymentMethodsResponseMethodsItemInstructionsMax),
+  "editable": zod.boolean(),
+  "updatedAt": zod.coerce.date().nullable()
+}))
+})
+
+
+/**
+ * Requires the verified, database-bound store administrator. Binance details are read-only.
+ * @summary Update order payment details
+ */
+export const UpdateAdminOrderPaymentMethodParams = zod.object({
+  "method": zod.enum(['baridimob', 'ccp', 'binance'])
+})
+
+export const updateAdminOrderPaymentMethodBodyAccountDetailsMax = 500;
+
+export const updateAdminOrderPaymentMethodBodyInstructionsMax = 1000;
+
+
+
+export const UpdateAdminOrderPaymentMethodBody = zod.object({
+  "accountDetails": zod.string().max(updateAdminOrderPaymentMethodBodyAccountDetailsMax),
+  "instructions": zod.string().max(updateAdminOrderPaymentMethodBodyInstructionsMax)
+})
+
+export const updateAdminOrderPaymentMethodResponseAccountDetailsMax = 500;
+
+export const updateAdminOrderPaymentMethodResponseInstructionsMax = 1000;
+
+
+
+export const UpdateAdminOrderPaymentMethodResponse = zod.object({
+  "method": zod.enum(['baridimob', 'ccp', 'binance']),
+  "accountDetails": zod.string().max(updateAdminOrderPaymentMethodResponseAccountDetailsMax),
+  "instructions": zod.string().max(updateAdminOrderPaymentMethodResponseInstructionsMax),
+  "editable": zod.boolean(),
+  "updatedAt": zod.coerce.date().nullable()
+})
+
+
+/**
+ * Requires the verified, database-bound store administrator.
+ * @summary List new-order notifications
+ */
+export const getAdminOrderNotificationsResponseUnreadCountMin = 0;
+
+export const getAdminOrderNotificationsResponseNotificationsItemItemsItemGameSlugMax = 80;
+
+export const getAdminOrderNotificationsResponseNotificationsItemItemsItemGameNameMax = 120;
+
+export const getAdminOrderNotificationsResponseNotificationsItemItemsItemGameNameArMax = 120;
+
+export const getAdminOrderNotificationsResponseNotificationsItemItemsItemItemLabelMax = 120;
+
+export const getAdminOrderNotificationsResponseNotificationsItemItemsItemItemLabelArMax = 120;
+
+export const getAdminOrderNotificationsResponseNotificationsItemItemsItemQuantityMax = 99;
+
+export const getAdminOrderNotificationsResponseNotificationsItemItemsItemPlayerIdMax = 100;
+
+export const getAdminOrderNotificationsResponseNotificationsItemItemsItemServerMax = 100;
+
+export const getAdminOrderNotificationsResponseNotificationsItemItemsItemPlatformMax = 100;
+
+export const getAdminOrderNotificationsResponseNotificationsItemItemsItemUnitDzdMin = 0;
+export const getAdminOrderNotificationsResponseNotificationsItemItemsItemUnitDzdMax = 2147483647;
+
+export const getAdminOrderNotificationsResponseNotificationsItemItemsItemLineTotalDzdMin = 0;
+export const getAdminOrderNotificationsResponseNotificationsItemItemsItemLineTotalDzdMax = 2147483647;
+
+
+
+export const GetAdminOrderNotificationsResponse = zod.object({
+  "unreadCount": zod.int().min(getAdminOrderNotificationsResponseUnreadCountMin),
+  "notifications": zod.array(zod.object({
+  "id": zod.uuid(),
+  "reference": zod.string(),
+  "customerName": zod.string(),
+  "items": zod.array(zod.object({
+  "gameSlug": zod.string().min(1).max(getAdminOrderNotificationsResponseNotificationsItemItemsItemGameSlugMax),
+  "gameName": zod.string().min(1).max(getAdminOrderNotificationsResponseNotificationsItemItemsItemGameNameMax),
+  "gameNameAr": zod.string().min(1).max(getAdminOrderNotificationsResponseNotificationsItemItemsItemGameNameArMax).optional(),
+  "itemLabel": zod.string().min(1).max(getAdminOrderNotificationsResponseNotificationsItemItemsItemItemLabelMax),
+  "itemLabelAr": zod.string().min(1).max(getAdminOrderNotificationsResponseNotificationsItemItemsItemItemLabelArMax).optional(),
+  "quantity": zod.int().min(1).max(getAdminOrderNotificationsResponseNotificationsItemItemsItemQuantityMax),
+  "playerId": zod.string().min(1).max(getAdminOrderNotificationsResponseNotificationsItemItemsItemPlayerIdMax),
+  "server": zod.string().max(getAdminOrderNotificationsResponseNotificationsItemItemsItemServerMax).nullable(),
+  "platform": zod.string().max(getAdminOrderNotificationsResponseNotificationsItemItemsItemPlatformMax).nullable(),
+  "unitDzd": zod.int().min(getAdminOrderNotificationsResponseNotificationsItemItemsItemUnitDzdMin).max(getAdminOrderNotificationsResponseNotificationsItemItemsItemUnitDzdMax).nullable(),
+  "lineTotalDzd": zod.int().min(getAdminOrderNotificationsResponseNotificationsItemItemsItemLineTotalDzdMin).max(getAdminOrderNotificationsResponseNotificationsItemItemsItemLineTotalDzdMax).nullable()
+})),
+  "paymentMethod": zod.union([zod.enum(['baridimob', 'ccp', 'binance']),zod.null()]),
+  "requestedTotalDzd": zod.int().nullable(),
+  "createdAt": zod.coerce.date(),
+  "readAt": zod.coerce.date().nullable()
+}))
+})
+
+
+/**
+ * Requires the verified, database-bound store administrator.
+ * @summary Mark a new-order notification as read
+ */
+export const MarkAdminOrderNotificationReadParams = zod.object({
+  "id": zod.uuid()
+})
+
+export const MarkAdminOrderNotificationReadResponse = zod.object({
+  "id": zod.uuid(),
+  "readAt": zod.coerce.date()
+})
+
+
+/**
+ * Requires the verified, database-bound store administrator.
+ * @summary Download a private order payment receipt
+ */
+export const DownloadAdminOrderPaymentProofParams = zod.object({
+  "id": zod.uuid()
+})
+
+export const DownloadAdminOrderPaymentProofResponse = zod.unknown()
 
 
 /**
@@ -236,6 +473,8 @@ export const getAdminOrdersResponseOrdersItemItemsItemUnitDzdMax = 2147483647;
 export const getAdminOrdersResponseOrdersItemItemsItemLineTotalDzdMin = 0;
 export const getAdminOrdersResponseOrdersItemItemsItemLineTotalDzdMax = 2147483647;
 
+export const getAdminOrdersResponseOrdersItemPaymentTimeRegExp = new RegExp('^(?:[01][0-9]|2[0-3]):[0-5][0-9]$');
+
 
 
 export const GetAdminOrdersResponse = zod.object({
@@ -265,6 +504,10 @@ export const GetAdminOrdersResponse = zod.object({
   "requestedTotalDzd": zod.int().nullable(),
   "unpricedCount": zod.int(),
   "paymentMethod": zod.union([zod.enum(['baridimob', 'ccp', 'binance']),zod.null()]),
+  "paymentTime": zod.string().regex(getAdminOrdersResponseOrdersItemPaymentTimeRegExp).nullable(),
+  "hasPaymentProof": zod.boolean(),
+  "paymentProofFileName": zod.string().nullable(),
+  "paymentProofSizeBytes": zod.int().min(1).nullable(),
   "note": zod.string().nullable(),
   "status": zod.enum(['pending', 'accepted', 'rejected', 'processing', 'completed']),
   "createdAt": zod.coerce.date(),
@@ -326,6 +569,8 @@ export const updateAdminOrderStatusResponseOrderItemsItemUnitDzdMax = 2147483647
 export const updateAdminOrderStatusResponseOrderItemsItemLineTotalDzdMin = 0;
 export const updateAdminOrderStatusResponseOrderItemsItemLineTotalDzdMax = 2147483647;
 
+export const updateAdminOrderStatusResponseOrderPaymentTimeRegExp = new RegExp('^(?:[01][0-9]|2[0-3]):[0-5][0-9]$');
+
 
 
 export const UpdateAdminOrderStatusResponse = zod.object({
@@ -351,6 +596,10 @@ export const UpdateAdminOrderStatusResponse = zod.object({
   "requestedTotalDzd": zod.int().nullable(),
   "unpricedCount": zod.int(),
   "paymentMethod": zod.union([zod.enum(['baridimob', 'ccp', 'binance']),zod.null()]),
+  "paymentTime": zod.string().regex(updateAdminOrderStatusResponseOrderPaymentTimeRegExp).nullable(),
+  "hasPaymentProof": zod.boolean(),
+  "paymentProofFileName": zod.string().nullable(),
+  "paymentProofSizeBytes": zod.int().min(1).nullable(),
   "note": zod.string().nullable(),
   "status": zod.enum(['pending', 'accepted', 'rejected', 'processing', 'completed']),
   "createdAt": zod.coerce.date(),

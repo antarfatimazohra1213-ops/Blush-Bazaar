@@ -11,13 +11,13 @@ import {
   buildMessage,
   checkoutCartSignature,
   copyCheckoutMessage,
+  createTemporaryOrderReference,
   createCheckoutCopyFeedback,
   createCheckoutEditHandler,
-  getOrderChannelUrl,
   invalidateCheckoutForCartChange,
   prepareCheckout,
+  validateReceiptFile,
 } from "./checkout";
-import { SOCIAL } from "@/config";
 
 const game = GAMES.find((candidate) => candidate.slug === "genshin-impact");
 assert.ok(game, "Genshin Impact must exist in the catalog");
@@ -32,7 +32,7 @@ const lines: ResolvedLine[] = [{
   unit: null,
   lineTotal: null,
 }];
-const account = { phone: "0551 23 45 67", note: "" };
+const account = { phone: "0551 23 45 67", note: "", paymentTime: "12:34" };
 const totals = { known: 0, unpriced: 1, total: null };
 const checkoutAcct = (id = "712345678") => ({
   [lines[0]!.key]: { id, server: "Europe", platform: "" },
@@ -44,7 +44,7 @@ const digitCases = [
 ];
 
 for (const { name, input } of digitCases) {
-  test(`checkout WhatsApp message normalizes ${name} player IDs`, () => {
+  test(`checkout order message normalizes ${name} player IDs`, () => {
     assert.equal(isPlayerIdValid(game.slug, input), true);
 
     const message = buildMessage(
@@ -74,7 +74,7 @@ const languageCases = [
 
 for (const { name, input } of phoneDigitCases) {
   for (const { name: language, lang, dictionary } of languageCases) {
-    test(`checkout accepts ${name} phone numbers in ${language} and prepares an ASCII WhatsApp number`, () => {
+    test(`checkout accepts ${name} phone numbers in ${language} and prepares an ASCII phone number`, () => {
       assert.equal(normalizeDzPhone(input), "0551234567");
 
       const result = prepareCheckout(
@@ -89,7 +89,7 @@ for (const { name, input } of phoneDigitCases) {
 
       assert.deepEqual(result.errors, {});
       assert.ok(result.message?.includes(`${dictionary.checkout.msg.phone}: 0551234567`));
-      assert.equal(new URL(getOrderChannelUrl("whatsapp", result.message!)!).searchParams.get("text"), result.message);
+      assert.ok(result.message?.includes(`${dictionary.checkout.msg.channel}: ${dictionary.checkout.msg.websiteChannel}`));
       assert.doesNotMatch(result.message ?? "", /[٠-٩۰-۹]/);
     });
   }
@@ -107,7 +107,7 @@ const secretCases = [
 ] as const;
 
 for (const { field, input, language, dictionary } of secretCases) {
-  test(`checkout blocks secret-like ${field} text (${language}: ${input.split(":")[0]}) before opening WhatsApp`, () => {
+  test(`checkout blocks secret-like ${field} text (${language}: ${input.split(":")[0]}) before order submission`, () => {
     const fields = {
       ...account,
       ...(field === "note" ? { note: input } : {}),
@@ -127,7 +127,7 @@ for (const { field, input, language, dictionary } of secretCases) {
   });
 }
 
-test("WhatsApp destination includes the prepared order message", () => {
+test("website-only order message includes the selected payment method and payment time", () => {
   const result = prepareCheckout(
     account,
     lines,
@@ -140,12 +140,14 @@ test("WhatsApp destination includes the prepared order message", () => {
 
   assert.deepEqual(result.errors, {});
   assert.ok(result.message);
-  assert.match(getOrderChannelUrl("whatsapp", result.message!)!, /^https:\/\/wa\.me\//);
+  assert.match(result.message!, /Payment Method: CCP/);
+  assert.match(result.message!, /Payment time: 12:34/);
+  assert.match(result.message!, /Submission channel: Celestia website/);
 });
 
 test("phone number is optional, but invalid entered phone numbers are rejected", () => {
   const noPhone = prepareCheckout(
-    { phone: "", note: "" },
+    { phone: "", note: "", paymentTime: "12:34" },
     lines,
     checkoutAcct(),
     totals,
@@ -158,7 +160,7 @@ test("phone number is optional, but invalid entered phone numbers are rejected",
   assert.match(noPhone.message ?? "", /Name: Customer/);
 
   const invalidPhone = prepareCheckout(
-    { phone: "123", note: "" },
+    { phone: "123", note: "", paymentTime: "12:34" },
     lines,
     checkoutAcct(),
     totals,
@@ -187,6 +189,7 @@ test("order message includes the Order ID, complete line pricing, status, and cu
   assert.match(message, /UID: 712345678/);
   assert.match(message, /Server: Europe/);
   assert.match(message, /Payment Method: Binance/);
+  assert.match(message, /Payment time: 12:34/);
   assert.match(message, /Total: To be confirmed/);
   assert.match(message, /Status: Pending — awaiting confirmation\./);
   assert.match(message, /Customer Information:\nName: Customer\nPhone: 0551234567/);
@@ -209,6 +212,8 @@ test("Arabic order message localizes the order ID, game, status, and generic cus
   assert.ok(message.includes(`${game.nameAr ?? game.name} —`));
   assert.match(message, /UID: 712345678/);
   assert.match(message, /طريقة الدفع: CCP/);
+  assert.match(message, /وقت الدفع: 12:34/);
+  assert.match(message, /قناة الإرسال: موقع سيليستيا/);
   assert.match(message, /حالة الطلب: بانتظار التأكيد\./);
   assert.match(message, /بيانات العميل:\nالاسم: العميل\nرقم الهاتف: 0551234567/);
   assert.match(message, /المجموع: سيُؤكَّد لاحقًا/);
@@ -235,6 +240,7 @@ test("copy action preserves the entire payment-aware message in English and Arab
     assert.equal(result, "ok");
     assert.equal(clipboard, message);
     assert.ok(clipboard.includes(dictionary.checkout.paymentOptions[method]));
+    assert.ok(clipboard.includes(`${dictionary.checkout.msg.paymentTime}: 12:34`));
     assert.equal(
       dictionary.checkout.copySuccess,
       lang === "ar" ? "تم نسخ رسالة الطلب بنجاح!" : "Order message copied successfully!",
@@ -244,7 +250,7 @@ test("copy action preserves the entire payment-aware message in English and Arab
 
 test("game Player ID and required server stay required when phone is empty", () => {
   const result = prepareCheckout(
-    { phone: "", note: "" },
+    { phone: "", note: "", paymentTime: "12:34" },
     lines,
     {},
     totals,
@@ -269,7 +275,7 @@ test("payment method is required before an order can be prepared", () => {
 
 test("order API payload omits the customer's name and permits an empty phone", () => {
   const payload = buildCustomerOrderInput(
-    { phone: "", note: "" },
+    { phone: "", note: "", paymentTime: "12:34" },
     lines,
     checkoutAcct(),
     totals,
@@ -279,6 +285,7 @@ test("order API payload omits the customer's name and permits an empty phone", (
   assert.equal(payload.customerName, "Customer");
   assert.equal(payload.customerPhone, "");
   assert.equal(payload.paymentMethod, "binance");
+  assert.equal(payload.paymentTime, "12:34");
   assert.equal(payload.items[0]?.playerId, "712345678");
   assert.equal(payload.items[0]?.server, "Europe");
   assert.equal(payload.items[0]?.gameName, game.name);
@@ -286,21 +293,21 @@ test("order API payload omits the customer's name and permits an empty phone", (
   assert.equal(payload.items[0]?.itemLabelAr, amountLabel(game, pkg, "ar"));
 });
 
-test("each order channel uses its configured destination", () => {
-  const message = "order details";
-  const whatsappUrl = new URL(getOrderChannelUrl("whatsapp", message)!);
-  assert.equal(whatsappUrl.hostname, "wa.me");
-  assert.equal(whatsappUrl.searchParams.get("text"), message);
-  assert.ok(SOCIAL.facebook);
-  assert.ok(SOCIAL.instagram);
-  assert.equal(new URL(SOCIAL.facebook).hostname, "www.facebook.com");
-  assert.equal(new URL(SOCIAL.facebook).protocol, "https:");
-  assert.equal(new URL(SOCIAL.instagram).hostname, "www.instagram.com");
-  assert.equal(new URL(SOCIAL.instagram).protocol, "https:");
-  const facebookUrl = new URL(getOrderChannelUrl("facebook", message)!);
-  assert.equal(facebookUrl.hostname, "m.me");
-  assert.equal(facebookUrl.searchParams.get("text"), message);
-  assert.equal(getOrderChannelUrl("instagram", message), SOCIAL.instagram);
+test("payment time is required and validated in local 24-hour format", () => {
+  const missing = prepareCheckout({ ...account, paymentTime: "" }, lines, checkoutAcct(), totals, en, "en", "ccp");
+  assert.equal(missing.errors.paymentTime, en.checkout.errPaymentTime);
+  const malformed = prepareCheckout({ ...account, paymentTime: "25:61" }, lines, checkoutAcct(), totals, en, "en", "ccp");
+  assert.equal(malformed.errors.paymentTime, en.checkout.errPaymentTime);
+  const valid = prepareCheckout(account, lines, checkoutAcct(), totals, en, "en", "ccp");
+  assert.equal(valid.errors.paymentTime, undefined);
+});
+
+test("temporary references and receipt validation work before order submission", () => {
+  assert.equal(createTemporaryOrderReference(() => 0), "DRAFT-00000000");
+  assert.equal(validateReceiptFile({ name: "receipt.pdf", type: "application/pdf", size: 200 }), null);
+  assert.equal(validateReceiptFile({ name: "receipt.jpg", type: "image/jpeg", size: 200 }), null);
+  assert.equal(validateReceiptFile({ name: "receipt.exe", type: "application/pdf", size: 200 }), "unsupported");
+  assert.equal(validateReceiptFile({ name: "receipt.png", type: "image/png", size: 10 * 1024 * 1024 + 1 }), "too_large");
 });
 
 test("copy failure shows recovery feedback and retry copies the current order", async () => {
@@ -541,7 +548,7 @@ test("changing checkout language clears the prepared request and prepares it in 
   assert.ok(preparedMessage?.includes(ar.checkout.msg.hello));
   assert.ok(preparedMessage?.includes(ar.checkout.msg.customerInfo));
   assert.doesNotMatch(preparedMessage ?? "", /Hello Celestia/);
-  assert.equal(new URL(getOrderChannelUrl("whatsapp", preparedMessage!)!).searchParams.get("text"), preparedMessage);
+  assert.ok(preparedMessage?.includes(`${ar.checkout.msg.channel}: ${ar.checkout.msg.websiteChannel}`));
 });
 
 test("changing package clears stale checkout feedback and prepares the selected package", () => {

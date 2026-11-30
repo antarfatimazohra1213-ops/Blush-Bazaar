@@ -127,6 +127,8 @@ export interface CustomerOrderInput {
      */
   unpricedCount: number;
   paymentMethod: OrderPaymentMethodValue;
+  /** @pattern ^(?:[01][0-9]|2[0-3]):[0-5][0-9]$ */
+  paymentTime: string;
   /** @maxLength 500 */
   note: string;
   /** @maxLength 0 */
@@ -162,6 +164,12 @@ export interface CustomerOrderStatus {
   /** @minimum 0 */
   unpricedCount: number;
   paymentMethod: OrderPaymentMethodValue | null;
+  /**
+     * @nullable
+     * @pattern ^(?:[01][0-9]|2[0-3]):[0-5][0-9]$
+     */
+  paymentTime: string | null;
+  hasPaymentProof: boolean;
   status: CustomerOrderStatusValue;
   updatedAt: string;
   statusHistory: OrderStatusEvent[];
@@ -182,6 +190,19 @@ export interface AdminOrder {
   requestedTotalDzd: number | null;
   unpricedCount: number;
   paymentMethod: OrderPaymentMethodValue | null;
+  /**
+     * @nullable
+     * @pattern ^(?:[01][0-9]|2[0-3]):[0-5][0-9]$
+     */
+  paymentTime: string | null;
+  hasPaymentProof: boolean;
+  /** @nullable */
+  paymentProofFileName: string | null;
+  /**
+     * @minimum 1
+     * @nullable
+     */
+  paymentProofSizeBytes: number | null;
   /** @nullable */
   note: string | null;
   status: CustomerOrderStatusValue;
@@ -209,6 +230,89 @@ export interface AdminOrderSummary {
 
 export interface AdminOrderResponse {
   order: AdminOrder;
+}
+
+export type PaymentProofUploadRequestContentType = typeof PaymentProofUploadRequestContentType[keyof typeof PaymentProofUploadRequestContentType];
+
+
+export const PaymentProofUploadRequestContentType = {
+  'image/jpeg': 'image/jpeg',
+  'image/png': 'image/png',
+  'image/webp': 'image/webp',
+  'application/pdf': 'application/pdf',
+} as const;
+
+export interface PaymentProofUploadRequest {
+  /**
+     * @minLength 1
+     * @maxLength 255
+     */
+  name: string;
+  /**
+     * @minimum 1
+     * @maximum 10485760
+     */
+  size: number;
+  contentType: PaymentProofUploadRequestContentType;
+}
+
+export interface PaymentProofUploadUrl {
+  uploadURL: string;
+  objectPath: string;
+}
+
+export interface PaymentProofUploadComplete {
+  uploaded: boolean;
+  fileName: string;
+  contentType: string;
+  /** @minimum 1 */
+  sizeBytes: number;
+}
+
+export interface OrderPaymentMethodSetting {
+  method: OrderPaymentMethodValue;
+  /** @maxLength 500 */
+  accountDetails: string;
+  /** @maxLength 1000 */
+  instructions: string;
+  editable: boolean;
+  /** @nullable */
+  updatedAt: string | null;
+}
+
+export interface OrderPaymentMethodsResponse {
+  methods: OrderPaymentMethodSetting[];
+}
+
+export interface OrderPaymentMethodUpdate {
+  /** @maxLength 500 */
+  accountDetails: string;
+  /** @maxLength 1000 */
+  instructions: string;
+}
+
+export interface AdminOrderNotification {
+  id: string;
+  reference: string;
+  customerName: string;
+  items: CustomerOrderLine[];
+  paymentMethod: OrderPaymentMethodValue | null;
+  /** @nullable */
+  requestedTotalDzd: number | null;
+  createdAt: string;
+  /** @nullable */
+  readAt: string | null;
+}
+
+export interface AdminOrderNotificationsResponse {
+  /** @minimum 0 */
+  unreadCount: number;
+  notifications: AdminOrderNotification[];
+}
+
+export interface AdminOrderNotificationRead {
+  id: string;
+  readAt: string;
 }
 
 export type GetAdminOrdersParams = {

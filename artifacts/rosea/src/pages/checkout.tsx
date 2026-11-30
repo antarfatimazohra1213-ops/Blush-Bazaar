@@ -1,8 +1,12 @@
-import { useEffect, useRef, useState, type FormEvent } from "react";
-import { Link } from "wouter";
-import { Copy, RotateCcw, ShieldCheck } from "lucide-react";
-import { SiFacebook, SiInstagram, SiWhatsapp } from "react-icons/si";
-import { createCustomerOrder } from "@workspace/api-client-react";
+import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from "react";
+import { Link, useLocation } from "wouter";
+import { Copy, FileText, ShieldCheck, Upload, X } from "lucide-react";
+import {
+  completeCustomerOrderProofUpload,
+  createCustomerOrder,
+  requestCustomerOrderProofUpload,
+  useGetOrderPaymentMethods,
+} from "@workspace/api-client-react";
 import { useCart, type ResolvedLine } from "@/lib/cart";
 import { useI18n, type Lang } from "@/lib/i18n";
 import type { Dict } from "@/lib/dict";
@@ -10,10 +14,9 @@ import { amountLabel, formatDZD, normalizeDzPhone, priceLabel, usePageMeta } fro
 import { PageHead } from "@/components/shop/page-head";
 import { TotalsList } from "@/components/shop/totals";
 import { EmptyState } from "./cart";
-import { img, SOCIAL, waLink } from "@/config";
+import { img } from "@/config";
 import {
   buildCustomerOrderInput,
-  buildFacebookMessengerUrl,
   buildOrderTrackingPath,
   ORDER_PAYMENT_METHODS,
   type OrderPaymentMethod,
@@ -28,11 +31,29 @@ import {
   normalizeServerValue,
 } from "@/lib/player-id-validation";
 
-type Fields = { phone: string; note: string };
+type Fields = { phone: string; note: string; paymentTime: string };
 type Acct = { id: string; server: string; platform: string };
 type Errors = Record<string, string | undefined>;
-type OrderChannel = "whatsapp" | "facebook" | "instagram";
-type CreatedRequest = { reference: string; trackingPath: string };
+type CreatedRequest = { reference: string; trackingPath: string; trackingToken: string; proofUploaded: boolean };
+
+const MAX_RECEIPT_BYTES = 10 * 1024 * 1024;
+const RECEIPT_MIME_EXTENSIONS: Record<string, string[]> = {
+  "image/jpeg": [".jpg", ".jpeg"],
+  "image/png": [".png"],
+  "image/webp": [".webp"],
+  "application/pdf": [".pdf"],
+};
+
+export function validateReceiptFile(file: Pick<File, "name" | "size" | "type">): "unsupported" | "too_large" | null {
+  const extension = file.name.toLowerCase().match(/\.[^.]+$/)?.[0] ?? "";
+  if (!RECEIPT_MIME_EXTENSIONS[file.type]?.includes(extension)) return "unsupported";
+  if (file.size <= 0 || file.size > MAX_RECEIPT_BYTES) return "too_large";
+  return null;
+}
+
+export function createTemporaryOrderReference(random = Math.random): string {
+  return `DRAFT-${Math.floor(random() * 0xffffffff).toString(16).padStart(8, "0").toUpperCase()}`;
+}
 
 export function createCheckoutEditHandler<T>(
   update: (value: T) => void,
@@ -74,6 +95,7 @@ function validate(
 ): Errors {
   const e: Errors = {};
   if (!paymentMethod) e.paymentMethod = t.checkout.errPaymentMethod;
+  if (!/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(f.paymentTime)) e.paymentTime = t.checkout.errPaymentTime;
   if (f.phone.trim() && !normalizeDzPhone(f.phone)) e.phone = t.checkout.errPhone;
   lines.forEach((l, i) => {
     const a = acct[l.key] ?? { id: "", server: "", platform: "" };
@@ -111,10 +133,12 @@ export function buildMessage(
   lang: Lang,
   reference?: string,
   paymentMethod?: OrderPaymentMethod,
+  receiptName?: string,
 ) {
   const m = t.checkout.msg;
   const out = [m.hello];
-  if (reference) out.push("", `${m.orderId}: ${reference}`);
+  if (reference) out.push("", `${m.orderId}: ${reference}${reference.startsWith("DRAFT-") ? ` ${t.checkout.temporaryReference}` : ""}`);
+  out.push(`${m.channel}: ${m.websiteChannel}`);
   out.push("");
   lines.forEach((l, i) => {
     const a = acct[l.key] ?? { id: "", server: "", platform: "" };
@@ -125,7 +149,10 @@ export function buildMessage(
     if (l.game.platform) out.push(`   ${l.game.platform.label[lang]}: ${fieldDisplay(l.game.slug, l.game.platform, a.platform, lang)}`);
     out.push("");
   });
-  if (paymentMethod) out.push(`${m.paymentMethod}: ${t.checkout.paymentOptions[paymentMethod]}`, "");
+  if (paymentMethod) out.push(`${m.paymentMethod}: ${t.checkout.paymentOptions[paymentMethod]}`);
+  out.push(`${m.paymentTime}: ${f.paymentTime}`);
+  if (receiptName) out.push(`${m.paymentReceipt}: ${receiptName}`);
+  out.push("");
   if (totals.unpriced > 0) {
     if (totals.known > 0) out.push(`${m.known}: ${formatDZD(totals.known, lang)}`);
     out.push(m.unpriced(totals.unpriced), `${m.total}: ${m.tbc}`);
@@ -146,18 +173,12 @@ export function prepareCheckout(
   t: Dict,
   lang: Lang,
   paymentMethod: OrderPaymentMethod | "" = "",
+  reference?: string,
+  receiptName?: string,
 ): { errors: Errors; message?: string } {
   const errors = validate(f, lines, acct, t, lang, paymentMethod);
   if (Object.values(errors).some(Boolean)) return { errors };
-  return { errors, message: buildMessage(lines, f, acct, totals, t, lang, undefined, paymentMethod || undefined) };
-}
-
-export function getOrderChannelUrl(channel: OrderChannel, message: string): string | null {
-  if (channel === "whatsapp") return waLink(message);
-  if (channel === "facebook") {
-    return buildFacebookMessengerUrl(message, SOCIAL.facebookMessenger) ?? SOCIAL.facebook;
-  }
-  return SOCIAL[channel];
+  return { errors, message: buildMessage(lines, f, acct, totals, t, lang, reference, paymentMethod || undefined, receiptName) };
 }
 
 function apiErrorStatus(error: unknown): number {
@@ -213,21 +234,32 @@ export function createCheckoutCopyFeedback(
 
 export default function Checkout() {
   const { t, lang } = useI18n();
+  const [, setLocation] = useLocation();
   usePageMeta(t.meta.checkoutTitle, t.meta.checkoutDesc, t.meta.suffix);
   const { lines, knownSubtotal, unpricedCount, total } = useCart();
-  const [f, setF] = useState<Fields>({ phone: "", note: "" });
+  const [f, setF] = useState<Fields>({ phone: "", note: "", paymentTime: "" });
   const [paymentMethod, setPaymentMethod] = useState<OrderPaymentMethod | "">("");
   const [acct, setAcct] = useState<Record<string, Acct>>({});
+  const [receipt, setReceipt] = useState<File | null>(null);
+  const [receiptPreview, setReceiptPreview] = useState("");
+  const [receiptError, setReceiptError] = useState("");
   const [errors, setErrors] = useState<Errors>({});
   const [touched, setTouched] = useState<Record<string, boolean>>({});
   const [message, setMessage] = useState<string | null>(null);
   const [copy, setCopy] = useState<"idle" | "ok" | "err">("idle");
+  const [paymentCopy, setPaymentCopy] = useState<"idle" | "ok" | "err">("idle");
   const copyFeedback = useRef<ReturnType<typeof createCheckoutCopyFeedback> | null>(null);
   if (!copyFeedback.current) copyFeedback.current = createCheckoutCopyFeedback(setCopy);
-  const [preparedChannel, setPreparedChannel] = useState<OrderChannel | null>(null);
   const [tracking, setTracking] = useState<CreatedRequest | null>(null);
-  const [submittingChannel, setSubmittingChannel] = useState<OrderChannel | null>(null);
+  const [isSubmitting, setIsSubmitting] = useState(false);
   const [submissionError, setSubmissionError] = useState("");
+  const submitInFlight = useRef(false);
+  const temporaryReference = useRef(createTemporaryOrderReference());
+  const paymentSettingsQuery = useGetOrderPaymentMethods({
+    query: { staleTime: 60_000 },
+    request: { cache: "no-store" },
+  });
+  const selectedPaymentDetails = paymentSettingsQuery.data?.methods.find((entry) => entry.method === paymentMethod);
 
   // Invalidate a prepared message whenever the cart or language changes (inputs handled in setters).
   const sig = checkoutCartSignature(lines, lang);
@@ -238,7 +270,6 @@ export default function Checkout() {
       requestRevision.current += 1;
       copyFeedback.current?.invalidate();
       setMessage(null);
-      setPreparedChannel(null);
       setCopy("idle");
     });
     if (!changed) return;
@@ -249,13 +280,23 @@ export default function Checkout() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [sig]);
 
+  useEffect(() => {
+    if (!receipt || !receipt.type.startsWith("image/")) {
+      setReceiptPreview("");
+      return;
+    }
+    const previewUrl = URL.createObjectURL(receipt);
+    setReceiptPreview(previewUrl);
+    return () => URL.revokeObjectURL(previewUrl);
+  }, [receipt]);
+
   const invalidate = () => {
     requestRevision.current += 1;
     copyFeedback.current?.invalidate();
     setMessage(null);
-    setPreparedChannel(null);
     setSubmissionError("");
     setCopy("idle");
+    setPaymentCopy("idle");
   };
   const touch = (k: string) => { if (errors[k]) setErrors((p) => ({ ...p, [k]: undefined })); invalidate(); };
   const blur = (k: string) => setTouched((p) => ({ ...p, [k]: true }));
@@ -275,8 +316,34 @@ export default function Checkout() {
     return (e: { target: { value: string } }) => edit(e.target.value);
   };
 
-  const requestOrder = async (channel: OrderChannel) => {
-    setSubmissionError("");
+  const copyPaymentDetails = async (value: string) => {
+    try {
+      await navigator.clipboard.writeText(value);
+      setPaymentCopy("ok");
+    } catch {
+      setPaymentCopy("err");
+    }
+  };
+
+  const uploadReceiptForOrder = async (order: CreatedRequest, file: File) => {
+    const upload = await requestCustomerOrderProofUpload(
+      order.reference,
+      { name: file.name, size: file.size, contentType: file.type as "image/jpeg" | "image/png" | "image/webp" | "application/pdf" },
+      { headers: { "X-Order-Access-Token": order.trackingToken }, cache: "no-store" },
+    );
+    const uploaded = await fetch(upload.uploadURL, {
+      method: "PUT",
+      headers: { "Content-Type": file.type },
+      body: file,
+    });
+    if (!uploaded.ok) throw new Error("receipt_upload_failed");
+    await completeCustomerOrderProofUpload(order.reference, {
+      headers: { "X-Order-Access-Token": order.trackingToken },
+      cache: "no-store",
+    });
+  };
+
+  const copyDraftMessage = async () => {
     const result = prepareCheckout(
       f,
       lines,
@@ -285,27 +352,64 @@ export default function Checkout() {
       t,
       lang,
       paymentMethod,
+      temporaryReference.current,
+      receipt?.name,
+    );
+    setErrors(result.errors);
+    const first = Object.keys(result.errors).find((key) => result.errors[key]);
+    if (first) {
+      document.getElementById(`co-${first}`)?.focus();
+      return;
+    }
+    if (!result.message) return;
+    setMessage(result.message);
+    await copyFeedback.current?.copy(result.message, (value) => navigator.clipboard.writeText(value));
+  };
+
+  const submitOrder = async () => {
+    if (submitInFlight.current || isSubmitting) return;
+    setSubmissionError("");
+    if (tracking) {
+      if (!receipt || tracking.proofUploaded) {
+        setLocation(tracking.trackingPath);
+        return;
+      }
+      submitInFlight.current = true;
+      setIsSubmitting(true);
+      try {
+        await uploadReceiptForOrder(tracking, receipt);
+        setTracking({ ...tracking, proofUploaded: true });
+        setLocation(tracking.trackingPath);
+      } catch {
+        setSubmissionError(t.checkout.receiptUploadFailed);
+      } finally {
+        submitInFlight.current = false;
+        setIsSubmitting(false);
+      }
+      return;
+    }
+    const result = prepareCheckout(
+      f,
+      lines,
+      acct,
+      { known: knownSubtotal, unpriced: unpricedCount, total },
+      t,
+      lang,
+      paymentMethod,
+      temporaryReference.current,
+      receipt?.name,
     );
     setErrors(result.errors);
     const first = Object.keys(result.errors).find((k) => result.errors[k]);
     if (first) { document.getElementById(`co-${first}`)?.focus(); return; }
     if (!paymentMethod) return;
-    if (channel !== "whatsapp" && !SOCIAL[channel]) {
-      setSubmissionError(t.checkout.channelUnavailable);
-      return;
-    }
 
+    submitInFlight.current = true;
+    setIsSubmitting(true);
     setSubmissionError("");
-    setMessage(null);
-    setPreparedChannel(null);
     copyFeedback.current?.invalidate();
     setCopy("idle");
-    const requestVersion = requestRevision.current;
-    const requestSignature = sig;
-    const popup = window.open("about:blank", "_blank");
-    if (popup) popup.opener = null;
-    setSubmittingChannel(channel);
-
+    let savedOrder: CreatedRequest | null = null;
     try {
       const created = await createCustomerOrder(buildCustomerOrderInput(
         f,
@@ -316,53 +420,61 @@ export default function Checkout() {
         paymentMethod,
       ));
       const trackingPath = buildOrderTrackingPath(created.reference, created.trackingToken);
-      setTracking({ reference: created.reference, trackingPath });
+      savedOrder = {
+        reference: created.reference,
+        trackingPath,
+        trackingToken: created.trackingToken,
+        proofUploaded: false,
+      };
+      setTracking(savedOrder);
       saveOrderTrackingLink(created.reference, created.trackingToken);
 
-      if (requestVersion !== requestRevision.current || requestSignature !== firstSig.current) {
-        if (popup && !popup.closed) popup.close();
-        setSubmissionError(t.checkout.requestChanged);
-        return;
+      if (receipt) {
+        await uploadReceiptForOrder(savedOrder, receipt);
+        savedOrder = { ...savedOrder, proofUploaded: true };
+        setTracking(savedOrder);
       }
-
-      const readyMessage = buildMessage(
-        lines,
-        f,
-        acct,
-        { known: knownSubtotal, unpriced: unpricedCount, total },
-        t,
-        lang,
-        created.reference,
-        paymentMethod,
-      );
-      setMessage(readyMessage);
-      setPreparedChannel(channel);
-
-      const destination = getOrderChannelUrl(channel, readyMessage);
-      if (popup && destination && !popup.closed) popup.location.href = destination;
-      if (channel !== "whatsapp") {
-        await copyFeedback.current?.copy(readyMessage, (value) => navigator.clipboard.writeText(value));
-      }
+      setLocation(trackingPath);
     } catch (cause) {
-      if (popup && !popup.closed) popup.close();
-      setSubmissionError(
-        apiErrorStatus(cause) === 429 || apiErrorCode(cause) === "too_many_orders"
-          ? t.orders.rateLimitError
-          : t.orders.createError,
-      );
+      if (savedOrder) {
+        setSubmissionError(t.checkout.receiptUploadFailed);
+      } else {
+        setSubmissionError(
+          apiErrorStatus(cause) === 429 || apiErrorCode(cause) === "too_many_orders"
+            ? t.orders.rateLimitError
+            : t.orders.createError,
+        );
+      }
     } finally {
-      setSubmittingChannel(null);
+      submitInFlight.current = false;
+      setIsSubmitting(false);
     }
   };
 
   const submit = (e: FormEvent) => {
     e.preventDefault();
-    void requestOrder("whatsapp");
+    void submitOrder();
   };
 
-  const doCopy = async () => {
-    if (!message) return;
-    await copyFeedback.current?.copy(message, (value) => navigator.clipboard.writeText(value));
+  const chooseReceipt = (event: ChangeEvent<HTMLInputElement>) => {
+    const file = event.currentTarget.files?.[0] ?? null;
+    event.currentTarget.value = "";
+    if (!file) return;
+    const invalid = validateReceiptFile(file);
+    if (invalid) {
+      setReceiptError(invalid === "too_large" ? t.checkout.receiptTooLarge : t.checkout.receiptUnsupported);
+      return;
+    }
+    setReceipt(file);
+    setReceiptError("");
+    invalidate();
+  };
+
+  const removeReceipt = () => {
+    setReceipt(null);
+    setReceiptPreview("");
+    setReceiptError("");
+    invalidate();
   };
 
   if (lines.length === 0) return <EmptyState title={t.checkout.empty} body={t.checkout.emptyBody} cta={t.cart.browse} testId="empty-checkout" />;
@@ -370,7 +482,7 @@ export default function Checkout() {
   const ctl = (k: string, extra = "") => ({
     id: `co-${k}`, "aria-invalid": !!errors[k], "aria-describedby": errors[k] ? `co-${k}-err` : undefined,
     "data-testid": `input-${k}`, className: `${inputCls} ${errors[k] ? "border-destructive" : "border-input"} ${extra}`,
-    disabled: Boolean(submittingChannel),
+    disabled: isSubmitting || Boolean(tracking),
   });
   const err = (k: string) => errors[k] && <p id={`co-${k}-err`} role="alert" className="mt-1.5 text-xs font-semibold text-destructive">{errors[k]}</p>;
   const hasErr = Object.values(errors).some(Boolean);
@@ -393,6 +505,18 @@ export default function Checkout() {
             </div>
           </section>
 
+          <fieldset className="soft-card rounded-[1.8rem] p-5 md:p-6">
+            <legend className="px-1 text-2xl font-serif text-[hsl(var(--wine))]">
+              {t.checkout.channelTitle} <span aria-hidden="true" className="text-destructive">*</span>
+            </legend>
+            <p className="mt-2 text-xs text-muted-foreground">{t.checkout.channelHint}</p>
+            <label className="mt-4 flex min-h-12 cursor-pointer items-center gap-3 rounded-2xl border border-[hsl(var(--rose))] bg-secondary px-4 py-3 text-sm font-bold text-[hsl(var(--wine))]">
+              <input type="radio" name="submissionChannel" value="website" required defaultChecked
+                className="h-4 w-4 accent-[hsl(var(--rose))]" data-testid="radio-submission-channel-website" />
+              <span>{t.checkout.websiteSubmissionLabel}</span>
+            </label>
+          </fieldset>
+
           <fieldset className="soft-card rounded-[1.8rem] p-5 md:p-6" aria-describedby={errors.paymentMethod ? "co-paymentMethod-err" : undefined}>
             <legend tabIndex={-1} className="px-1 text-2xl font-serif text-[hsl(var(--wine))]">
               {t.checkout.paymentMethod} <span aria-hidden="true" className="text-destructive">*</span>
@@ -410,7 +534,7 @@ export default function Checkout() {
                     value={method}
                     checked={paymentMethod === method}
                     required
-                    disabled={Boolean(submittingChannel)}
+                    disabled={isSubmitting || Boolean(tracking)}
                     aria-invalid={Boolean(errors.paymentMethod)}
                     aria-describedby={errors.paymentMethod ? "co-paymentMethod-err" : undefined}
                     id={method === ORDER_PAYMENT_METHODS[0] ? "co-paymentMethod" : `co-paymentMethod-${method}`}
@@ -427,7 +551,85 @@ export default function Checkout() {
                 {errors.paymentMethod}
               </p>
             )}
+            {paymentMethod && (
+              <div className="mt-4 rounded-2xl border border-border bg-background/70 p-4" data-testid="payment-instructions">
+                <h2 className="text-sm font-bold text-[hsl(var(--wine))]">
+                  {t.checkout.paymentDetails} · {t.checkout.paymentOptions[paymentMethod]}
+                </h2>
+                {paymentSettingsQuery.isLoading ? (
+                  <p className="mt-2 text-sm text-muted-foreground">{t.orders.loading}</p>
+                ) : selectedPaymentDetails?.accountDetails ? (
+                  <div className="mt-3 flex flex-wrap items-center gap-3">
+                    <code className="min-w-0 flex-1 break-all rounded-xl bg-card px-3 py-2 text-sm" dir="ltr">
+                      <bdi>{selectedPaymentDetails.accountDetails}</bdi>
+                    </code>
+                    <button type="button" onClick={() => void copyPaymentDetails(selectedPaymentDetails.accountDetails)}
+                      className="btn-outline inline-flex min-h-10 items-center gap-2 rounded-full px-4 text-sm font-bold"
+                      data-testid="button-copy-payment-details">
+                      <Copy className="h-4 w-4" />{paymentCopy === "ok" ? t.checkout.copied : t.checkout.copyPaymentDetails}
+                    </button>
+                  </div>
+                ) : (
+                  <p className="mt-2 text-sm text-muted-foreground">{t.checkout.paymentDetailsUnavailable}</p>
+                )}
+                {selectedPaymentDetails?.instructions && (
+                  <p className="mt-3 whitespace-pre-wrap text-sm text-muted-foreground">
+                    <span className="font-semibold text-[hsl(var(--wine))]">{t.checkout.paymentInstructions}: </span>
+                    {selectedPaymentDetails.instructions}
+                  </p>
+                )}
+                {paymentCopy !== "idle" && (
+                  <p role="status" aria-live="polite" className={`mt-2 text-xs ${paymentCopy === "ok" ? "text-emerald-700" : "text-destructive"}`}>
+                    {paymentCopy === "ok" ? t.checkout.paymentDetailsCopied : t.checkout.paymentDetailsCopyFailed}
+                  </p>
+                )}
+              </div>
+            )}
           </fieldset>
+
+          <section className="soft-card rounded-[1.8rem] p-5 md:p-6">
+            <div className="grid gap-5 sm:grid-cols-2">
+              <div>
+                <label htmlFor="co-paymentTime" className="text-sm font-bold">
+                  {t.checkout.paymentTime} <span aria-hidden="true" className="text-destructive">*</span>
+                </label>
+                <input {...ctl("paymentTime")} type="time" required value={f.paymentTime}
+                  onChange={set("paymentTime")} onBlur={() => blur("paymentTime")} />
+                <p className="mt-1 text-xs text-muted-foreground">{t.checkout.paymentTimeHint}</p>
+                {err("paymentTime")}
+              </div>
+              <div>
+                <span className="text-sm font-bold">{t.checkout.receiptLabel} <span className="font-normal text-muted-foreground">{t.checkout.receiptOptional}</span></span>
+                <label htmlFor="co-payment-receipt"
+                  className="btn-outline mt-1.5 flex min-h-12 cursor-pointer items-center justify-center gap-2 rounded-2xl px-4 text-sm font-bold">
+                  <Upload className="h-4 w-4" />{t.checkout.receiptChoose}
+                </label>
+                <input id="co-payment-receipt" type="file" accept="image/jpeg,image/png,image/webp,application/pdf,.jpg,.jpeg,.png,.webp,.pdf"
+                  onChange={chooseReceipt} disabled={isSubmitting || Boolean(tracking)}
+                  className="sr-only" data-testid="input-payment-receipt" />
+                <p className="mt-1 text-xs text-muted-foreground">{t.checkout.receiptUploadHint}</p>
+                {receipt && (
+                  <div className="mt-3 flex items-center gap-3 rounded-2xl bg-background/70 p-3" data-testid="selected-payment-receipt">
+                    {receiptPreview ? (
+                      <img src={receiptPreview} alt={receipt.name} className="h-14 w-14 rounded-xl object-cover" />
+                    ) : (
+                      <span className="grid h-14 w-14 place-items-center rounded-xl bg-secondary text-[hsl(var(--wine))]"><FileText className="h-6 w-6" /></span>
+                    )}
+                    <span className="min-w-0 flex-1 break-all text-xs font-semibold">{receipt.name}</span>
+                    {!tracking && (
+                      <button type="button" onClick={removeReceipt} disabled={isSubmitting}
+                        aria-label={t.checkout.receiptRemove} title={t.checkout.receiptRemove}
+                        className="grid h-9 w-9 shrink-0 place-items-center rounded-full text-muted-foreground hover:bg-secondary hover:text-destructive"
+                        data-testid="button-remove-payment-receipt">
+                        <X className="h-4 w-4" />
+                      </button>
+                    )}
+                  </div>
+                )}
+                {receiptError && <p role="alert" className="mt-2 text-xs font-semibold text-destructive">{receiptError}</p>}
+              </div>
+            </div>
+          </section>
 
           <section className="soft-card rounded-[1.8rem] p-5 md:p-6">
             <h2 className="text-2xl">{t.checkout.accounts}</h2>
@@ -580,70 +782,40 @@ export default function Checkout() {
           </div>
           <p className="text-xs text-muted-foreground">{t.checkout.privacy}</p>
           {hasErr && <p role="alert" className="rounded-xl bg-destructive/10 p-3 text-sm font-semibold text-destructive" data-testid="status-form-errors">{t.checkout.errSummary}</p>}
-          <section aria-labelledby="order-channel-title">
-            <h2 id="order-channel-title" className="text-lg font-bold text-[hsl(var(--wine))]">{t.checkout.channelTitle}</h2>
-            <p className="mt-1 text-xs text-muted-foreground">{t.checkout.channelHint}</p>
-            <div className="mt-3 grid gap-3 sm:grid-cols-3">
-              <button type="submit" disabled={Boolean(submittingChannel)} data-testid="button-order-request-whatsapp"
-                className="btn-rose flex min-h-12 items-center justify-center gap-2 rounded-full px-4 font-bold transition hover:-translate-y-0.5 active:scale-[0.99] disabled:pointer-events-none disabled:opacity-60">
-                {submittingChannel === "whatsapp" ? t.checkout.preparing : <><SiWhatsapp className="h-5 w-5" />{t.contact.whatsapp}</>}
-              </button>
-              <button type="button" disabled={Boolean(submittingChannel) || !SOCIAL.facebook} onClick={() => void requestOrder("facebook")}
-                data-testid="button-order-request-facebook"
-                className="btn-outline flex min-h-12 items-center justify-center gap-2 rounded-full px-4 font-bold transition hover:-translate-y-0.5 active:scale-[0.99] disabled:pointer-events-none disabled:opacity-60">
-                {submittingChannel === "facebook" ? t.checkout.preparing : <><SiFacebook className="h-5 w-5" />{t.contact.facebook}</>}
-              </button>
-              <button type="button" disabled={Boolean(submittingChannel) || !SOCIAL.instagram} onClick={() => void requestOrder("instagram")}
-                data-testid="button-order-request-instagram"
-                className="btn-outline flex min-h-12 items-center justify-center gap-2 rounded-full px-4 font-bold transition hover:-translate-y-0.5 active:scale-[0.99] disabled:pointer-events-none disabled:opacity-60">
-                {submittingChannel === "instagram" ? t.checkout.preparing : <><SiInstagram className="h-5 w-5" />{t.contact.instagram}</>}
-              </button>
-            </div>
-            {(!SOCIAL.facebook || !SOCIAL.instagram) && (
-              <p className="mt-2 text-xs text-muted-foreground">{t.checkout.channelUnavailable}</p>
-            )}
+          <section className="soft-card rounded-[1.8rem] p-5 md:p-6" aria-labelledby="copy-message-title">
+            <h2 id="copy-message-title" className="text-lg font-bold text-[hsl(var(--wine))]">{t.checkout.copy}</h2>
+            <p className="mt-1 text-xs text-muted-foreground">{t.checkout.copyBeforeSubmit}</p>
+            <button type="button" onClick={() => void copyDraftMessage()} disabled={isSubmitting || Boolean(tracking)}
+              data-testid="button-copy-order-message"
+              className="btn-outline mt-3 inline-flex min-h-11 items-center gap-2 rounded-full px-5 py-2.5 text-sm font-bold disabled:opacity-60">
+              <Copy className="h-4 w-4" />{copy === "ok" ? t.checkout.copied : t.checkout.copy}
+            </button>
+            {copy === "ok" && <p role="status" aria-live="polite" className="mt-2 text-sm font-semibold text-emerald-700" data-testid="status-copy-order-success">{t.checkout.copySuccess}</p>}
+            {copy === "err" && <p role="status" aria-live="polite" className="mt-2 text-xs text-destructive">{t.checkout.copyFail}</p>}
+            {message && <pre dir={lang === "ar" ? "rtl" : "ltr"} className="mt-3 max-h-72 overflow-auto whitespace-pre-wrap rounded-2xl bg-card p-4 font-sans text-xs" data-testid="text-order-message">{message}</pre>}
           </section>
-          {submissionError && <p role="alert" className="rounded-xl bg-destructive/10 p-3 text-sm font-semibold text-destructive" data-testid="status-order-request-error">{submissionError}</p>}
 
+          {submissionError && <p role="alert" className="rounded-xl bg-destructive/10 p-3 text-sm font-semibold text-destructive" data-testid="status-order-request-error">{submissionError}</p>}
           {tracking && (
             <div className="soft-card rounded-2xl p-4" role="status" data-testid="status-order-tracking">
               <p className="text-sm font-semibold text-[hsl(var(--wine))]">{t.checkout.requestSaved}</p>
               <p className="mt-1 text-xs text-muted-foreground">{t.orders.orderReference}: <bdi dir="ltr">{tracking.reference}</bdi></p>
+              {receipt && <p className="mt-2 text-xs text-muted-foreground">{tracking.proofUploaded ? t.orders.paymentProofReceived : t.orders.paymentProofMissing}</p>}
               <Link href={tracking.trackingPath} className="mt-3 inline-flex text-sm font-bold text-[hsl(var(--rose))]" data-testid="link-order-status">
                 {t.orders.statusLinkLabel} →
               </Link>
             </div>
           )}
 
-          {message && (
-            <div className="rise rounded-[1.8rem] border border-primary/50 bg-secondary p-5 md:p-6" role="status" data-testid="status-order-request">
-              <p className="font-serif text-2xl text-[hsl(var(--wine))]">{t.checkout.readyTitle}</p>
-              <p className="mt-1 text-sm text-muted-foreground">
-                {preparedChannel === "whatsapp"
-                  ? t.checkout.readyWhatsApp
-                  : preparedChannel === "facebook"
-                    ? t.checkout.readyFacebook
-                    : t.checkout.readyInstagram(copy === "ok")}
-              </p>
-              <div className="mt-4 flex flex-wrap gap-2">
-                {preparedChannel && getOrderChannelUrl(preparedChannel, message) && (
-                  <a href={getOrderChannelUrl(preparedChannel, message)!} target="_blank" rel="noopener noreferrer"
-                    data-testid={`link-reopen-${preparedChannel}`}
-                    className="btn-rose inline-flex items-center gap-2 rounded-full px-5 py-2.5 text-sm font-bold">
-                    <RotateCcw className="h-4 w-4" /> {t.checkout.openChannel(t.contact[preparedChannel])}
-                  </a>
-                )}
-                <button type="button" onClick={doCopy} data-testid="button-copy-order" className="btn-outline inline-flex items-center gap-2 rounded-full px-5 py-2.5 text-sm font-bold"><Copy className="h-4 w-4" /> {copy === "ok" ? t.checkout.copied : t.checkout.copy}</button>
-              </div>
-              {copy === "ok" && (
-                <p aria-live="polite" role="status" className="mt-3 text-sm font-semibold text-emerald-700" data-testid="status-copy-order-success">
-                  {t.checkout.copySuccess}
-                </p>
-              )}
-              <p aria-live="polite" className="mt-2 text-xs font-semibold text-destructive">{copy === "err" ? t.checkout.copyFail : ""}</p>
-              <pre dir={lang === "ar" ? "rtl" : "ltr"} className="mt-2 max-h-72 overflow-auto whitespace-pre-wrap rounded-2xl bg-card p-4 font-sans text-xs" data-testid="text-order-message">{message}</pre>
-            </div>
-          )}
+          <button type="submit" disabled={isSubmitting}
+            data-testid="button-submit-order"
+            className="btn-rose flex min-h-12 w-full items-center justify-center gap-2 rounded-full px-5 font-bold transition hover:-translate-y-0.5 active:scale-[0.99] disabled:pointer-events-none disabled:opacity-60">
+            {isSubmitting
+              ? t.checkout.submitting
+              : tracking && receipt && !tracking.proofUploaded
+                ? t.checkout.retryReceipt
+                : tracking ? t.checkout.continueToTracking : t.checkout.submit}
+          </button>
         </form>
 
         <aside className="soft-card h-fit rounded-[1.8rem] p-6 lg:sticky lg:top-24">

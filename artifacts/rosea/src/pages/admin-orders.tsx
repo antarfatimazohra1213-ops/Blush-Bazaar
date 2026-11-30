@@ -55,7 +55,7 @@ export default function AdminOrdersPage() {
   const { signOut } = useClerk();
   const queryClient = useQueryClient();
   const [status, setStatus] = useState<CustomerOrderStatusValue | "all">("all");
-  const [search, setSearch] = useState("");
+  const [search, setSearch] = useState(() => new URLSearchParams(window.location.search).get("search")?.slice(0, 24) ?? "");
   const [page, setPage] = useState(1);
   const [busyId, setBusyId] = useState("");
   const [actionError, setActionError] = useState("");
@@ -199,6 +199,18 @@ export default function AdminOrdersPage() {
                 <div><dt className="text-xs text-muted-foreground">{t.orders.customer}</dt><dd className="mt-0.5 font-semibold">{order.customerName}</dd></div>
                 <div><dt className="text-xs text-muted-foreground">{t.orders.phone}</dt><dd className="mt-0.5 font-semibold" dir="ltr">{order.customerPhone || t.orders.phoneNotProvided}</dd></div>
                 <div><dt className="text-xs text-muted-foreground">{t.orders.paymentMethod}</dt><dd className="mt-0.5 font-semibold">{order.paymentMethod ? t.checkout.paymentOptions[order.paymentMethod] : t.orders.paymentMethodNotRecorded}</dd></div>
+                <div><dt className="text-xs text-muted-foreground">{t.orders.paymentTime}</dt><dd className="mt-0.5 font-semibold" dir="ltr">{order.paymentTime || "—"}</dd></div>
+                <div>
+                  <dt className="text-xs text-muted-foreground">{t.orders.paymentProof}</dt>
+                  <dd className="mt-0.5 font-semibold">
+                    {order.paymentProofFileName ? (
+                      <a href={`/api/admin/orders/${encodeURIComponent(order.id)}/payment-proof`} download
+                        className="break-all text-[hsl(var(--rose))] underline" data-testid={`link-admin-payment-proof-${order.id}`}>
+                        {order.paymentProofFileName}
+                      </a>
+                    ) : t.orders.paymentProofMissing}
+                  </dd>
+                </div>
                 <div>
                   <dt className="text-xs text-muted-foreground">{t.orders.requestedEstimate}</dt>
                   <dd className="mt-0.5 font-semibold">{order.requestedTotalDzd === null ? t.cart.tbc : formatDZD(order.requestedTotalDzd, lang)}</dd>

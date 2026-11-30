@@ -24,6 +24,12 @@ export interface CustomerOrderStatus {
   /** @minimum 0 */
   unpricedCount: number;
   paymentMethod: OrderPaymentMethodValue | null;
+  /**
+     * @nullable
+     * @pattern ^(?:[01][0-9]|2[0-3]):[0-5][0-9]$
+     */
+  paymentTime: string | null;
+  hasPaymentProof: boolean;
   status: CustomerOrderStatusValue;
   updatedAt: Date;
   statusHistory: OrderStatusEvent[];

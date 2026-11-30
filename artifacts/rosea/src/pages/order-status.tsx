@@ -91,6 +91,12 @@ export default function OrderStatusPage({ reference }: { reference: string }) {
             <p className="mt-1 text-sm font-semibold">
               {query.data.paymentMethod ? t.checkout.paymentOptions[query.data.paymentMethod] : t.orders.paymentMethodNotRecorded}
             </p>
+            <p className="mt-4 text-xs font-semibold text-muted-foreground">{t.orders.paymentTime}</p>
+            <p className="mt-1 text-sm font-semibold" dir="ltr">{query.data.paymentTime || "—"}</p>
+            <p className="mt-4 text-xs font-semibold text-muted-foreground">{t.orders.paymentProof}</p>
+            <p className="mt-1 text-sm font-semibold">
+              {query.data.hasPaymentProof ? t.orders.paymentProofReceived : t.orders.paymentProofMissing}
+            </p>
             <p className="mt-6 text-xs font-semibold text-muted-foreground">{t.orders.updateStatus}</p>
             <span className={`mt-2 inline-flex rounded-full px-5 py-2 text-lg font-bold ${STATUS_STYLES[query.data.status]}`}>
               {title}

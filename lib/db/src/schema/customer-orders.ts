@@ -55,6 +55,7 @@ export const customerOrders = pgTable(
     note: text("note"),
     status: customerOrderStatus("status").notNull().default("pending"),
     paymentMethod: customerOrderPaymentMethod("payment_method"),
+    paymentTime: varchar("payment_time", { length: 5 }),
     trackingTokenHash: varchar("tracking_token_hash", { length: 64 }).notNull(),
     clientHash: varchar("client_hash", { length: 64 }).notNull(),
     createdAt: timestamp("created_at", { withTimezone: true, mode: "date" })
@@ -73,6 +74,10 @@ export const customerOrders = pgTable(
     check("customer_orders_known_subtotal_nonnegative", sql`${table.knownSubtotalDzd} >= 0`),
     check("customer_orders_requested_total_nonnegative", sql`${table.requestedTotalDzd} IS NULL OR ${table.requestedTotalDzd} >= 0`),
     check("customer_orders_unpriced_count_nonnegative", sql`${table.unpricedCount} >= 0`),
+    check(
+      "customer_orders_payment_time_format",
+      sql`${table.paymentTime} IS NULL OR ${table.paymentTime} ~ '^(?:[01][0-9]|2[0-3]):[0-5][0-9]$'`,
+    ),
   ],
 );
 
@@ -91,6 +96,51 @@ export const customerOrderStatusEvents = pgTable(
   },
   (table) => [
     index("customer_order_status_events_order_changed_idx").on(table.orderId, table.changedAt),
+  ],
+);
+
+export const customerOrderProofs = pgTable(
+  "customer_order_proofs",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    orderId: uuid("order_id")
+      .notNull()
+      .unique()
+      .references(() => customerOrders.id, { onDelete: "cascade" }),
+    objectPath: varchar("object_path", { length: 512 }).notNull().unique(),
+    fileName: varchar("file_name", { length: 255 }).notNull(),
+    contentType: varchar("content_type", { length: 100 }).notNull(),
+    sizeBytes: integer("size_bytes").notNull(),
+    uploadedAt: timestamp("uploaded_at", { withTimezone: true, mode: "date" }),
+    createdAt: timestamp("created_at", { withTimezone: true, mode: "date" })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [
+    index("customer_order_proofs_uploaded_idx").on(table.uploadedAt),
+    check("customer_order_proofs_size_valid", sql`${table.sizeBytes} > 0 AND ${table.sizeBytes} <= 10485760`),
+  ],
+);
+
+export const customerOrderNotifications = pgTable(
+  "customer_order_notifications",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    orderId: uuid("order_id")
+      .notNull()
+      .references(() => customerOrders.id, { onDelete: "cascade" }),
+    kind: varchar("kind", { length: 24 }).notNull().default("new_order"),
+    readAt: timestamp("read_at", { withTimezone: true, mode: "date" }),
+    createdAt: timestamp("created_at", { withTimezone: true, mode: "date" })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [
+    index("customer_order_notifications_created_idx").on(table.createdAt),
+    index("customer_order_notifications_unread_idx").on(table.readAt),
+    uniqueIndex("customer_order_notifications_one_new_order_unique")
+      .on(table.orderId, table.kind),
+    check("customer_order_notifications_kind_valid", sql`${table.kind} = 'new_order'`),
   ],
 );
 

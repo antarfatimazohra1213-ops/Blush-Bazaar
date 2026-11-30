@@ -1,32 +1,59 @@
 import { createHash, createHmac, randomBytes } from "node:crypto";
+import { basename, extname } from "node:path";
 import { Router, type IRouter, type Request, type RequestHandler } from "express";
-import { and, asc, desc, eq, gte, ilike, inArray, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gte, ilike, inArray, isNull, sql } from "drizzle-orm";
+import { z } from "zod";
 import {
   CreateCustomerOrderBody,
   CreateCustomerOrderResponse,
+  CompleteCustomerOrderProofUploadParams,
+  CompleteCustomerOrderProofUploadHeader,
+  CompleteCustomerOrderProofUploadResponse,
+  DownloadAdminOrderPaymentProofParams,
+  GetAdminOrderNotificationsResponse,
+  GetAdminOrderPaymentMethodsResponse,
   GetAdminOrdersQueryParams,
   GetAdminOrdersResponse,
   GetAdminOrderSummaryResponse,
+  GetOrderPaymentMethodsResponse,
   GetCustomerOrderStatusHeader,
   GetCustomerOrderStatusParams,
   GetCustomerOrderStatusResponse,
+  MarkAdminOrderNotificationReadParams,
+  MarkAdminOrderNotificationReadResponse,
+  RequestCustomerOrderProofUploadBody,
+  RequestCustomerOrderProofUploadHeader,
+  RequestCustomerOrderProofUploadParams,
+  RequestCustomerOrderProofUploadResponse,
+  UpdateAdminOrderPaymentMethodBody,
+  UpdateAdminOrderPaymentMethodParams,
+  UpdateAdminOrderPaymentMethodResponse,
   UpdateAdminOrderStatusBody,
   UpdateAdminOrderStatusParams,
   UpdateAdminOrderStatusResponse,
 } from "@workspace/api-zod";
 import { db } from "@workspace/db";
 import {
+  customerOrderNotifications,
+  customerOrderPaymentSettings,
+  customerOrderProofs,
   customerOrderStatusEvents,
   customerOrders,
   type CustomerOrderStatusEvent,
 } from "@workspace/db/schema";
 import { requireStoreAdmin, sameOrigin } from "../middlewares/storeAdmin";
+import { ObjectNotFoundError, ObjectStorageService } from "../lib/objectStorage";
 
 const HOUR_MS = 60 * 60 * 1000;
 const MAX_ORDER_REQUESTS_PER_HOUR = 10;
 const ADMIN_PAGE_SIZE = 50;
 const MAX_DZD = 2_147_483_647;
+const MAX_PROOF_BYTES = 10 * 1024 * 1024;
+const PAYMENT_METHODS = ["baridimob", "ccp", "binance"] as const;
 const SECRET_LIKE_INPUT = /password|passcode|mot de passe|otp|one[- ]?time|verification code|login code|token|كلمة (?:ال)?(?:مرور|سر)|رمز التحقق|رمز الدخول/i;
+const paymentProofStorage = new ObjectStorageService();
+const paymentMethodPathSchema = z.enum(PAYMENT_METHODS);
+const proofObjectPathSchema = z.string().regex(/^\/objects\/uploads\/[a-f0-9-]{36}$/i);
 
 function hashToken(token: string): string {
   return createHash("sha256").update(token).digest("hex");
@@ -38,6 +65,10 @@ function makeReference(): string {
 
 type OrderStatus = typeof customerOrders.$inferSelect.status;
 type StatusHistoryItem = Pick<CustomerOrderStatusEvent, "status" | "changedAt">;
+type OrderProofSummary = Pick<
+  typeof customerOrderProofs.$inferSelect,
+  "fileName" | "sizeBytes" | "uploadedAt"
+>;
 
 const ALLOWED_STATUS_TRANSITIONS: Record<OrderStatus, OrderStatus[]> = {
   pending: ["accepted", "rejected"],
@@ -54,6 +85,7 @@ export function canTransitionOrderStatus(current: OrderStatus, next: OrderStatus
 function responseOrder(
   order: typeof customerOrders.$inferSelect,
   statusHistory: StatusHistoryItem[],
+  proof: OrderProofSummary | null = null,
 ) {
   return {
     id: order.id,
@@ -65,12 +97,82 @@ function responseOrder(
     requestedTotalDzd: order.requestedTotalDzd,
     unpricedCount: order.unpricedCount,
     paymentMethod: order.paymentMethod,
+    paymentTime: order.paymentTime,
+    hasPaymentProof: proof?.uploadedAt !== null && proof?.uploadedAt !== undefined,
+    paymentProofFileName: proof?.uploadedAt ? proof.fileName : null,
+    paymentProofSizeBytes: proof?.uploadedAt ? proof.sizeBytes : null,
     note: order.note,
     status: order.status,
     createdAt: order.createdAt,
     updatedAt: order.updatedAt,
     statusHistory,
   };
+}
+
+export function isPaymentProofContentValid(contentType: string, bytes: Uint8Array): boolean {
+  if (contentType === "image/jpeg") {
+    return bytes.length >= 3 && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff;
+  }
+  if (contentType === "image/png") {
+    return bytes.length >= 8
+      && Buffer.from(bytes.subarray(0, 8)).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]));
+  }
+  if (contentType === "image/webp") {
+    return bytes.length >= 12
+      && Buffer.from(bytes.subarray(0, 4)).toString("ascii") === "RIFF"
+      && Buffer.from(bytes.subarray(8, 12)).toString("ascii") === "WEBP";
+  }
+  if (contentType === "application/pdf") {
+    return bytes.length >= 5 && Buffer.from(bytes.subarray(0, 5)).toString("ascii") === "%PDF-";
+  }
+  return false;
+}
+
+function sanitizeProofFileName(value: string): string {
+  const leaf = basename(value.replace(/\\/g, "/"));
+  return leaf
+    .replace(/[\u0000-\u001f\u007f]/g, "")
+    .replace(/[<>:"|?*]/g, "_")
+    .slice(0, 255);
+}
+
+function proofMetadataIsValid(name: string, contentType: string): boolean {
+  const extension = extname(name).toLowerCase();
+  const expectedExtension: Record<string, string[]> = {
+    "image/jpeg": [".jpg", ".jpeg"],
+    "image/png": [".png"],
+    "image/webp": [".webp"],
+    "application/pdf": [".pdf"],
+  };
+  return Boolean(expectedExtension[contentType]?.includes(extension));
+}
+
+async function ensureOrderPaymentSettings(): Promise<void> {
+  await db.insert(customerOrderPaymentSettings).values([
+    { method: "baridimob", accountDetails: "", instructions: "" },
+    { method: "ccp", accountDetails: "", instructions: "" },
+    {
+      method: "binance",
+      accountDetails: "1179610083",
+      instructions: "Use the provided Binance ID. Confirm the asset and network before sending.",
+    },
+  ]).onConflictDoNothing();
+}
+
+async function getOrderPaymentSettings() {
+  await ensureOrderPaymentSettings();
+  const rows = await db.select().from(customerOrderPaymentSettings);
+  const byMethod = new Map(rows.map((row) => [row.method, row]));
+  return PAYMENT_METHODS.map((method) => {
+    const row = byMethod.get(method);
+    return {
+      method,
+      accountDetails: row?.accountDetails ?? "",
+      instructions: row?.instructions ?? "",
+      editable: method !== "binance",
+      updatedAt: row?.updatedAt ?? null,
+    };
+  });
 }
 
 function currentStatusFallback(order: typeof customerOrders.$inferSelect): StatusHistoryItem[] {
@@ -195,6 +297,7 @@ export function createOrdersRouter(adminGuard: RequestHandler = requireStoreAdmi
             requestedTotalDzd: parsed.data.requestedTotalDzd,
             unpricedCount: parsed.data.unpricedCount,
             paymentMethod: parsed.data.paymentMethod,
+            paymentTime: parsed.data.paymentTime,
             note: note || null,
             trackingTokenHash,
             clientHash,
@@ -208,6 +311,11 @@ export function createOrdersRouter(adminGuard: RequestHandler = requireStoreAdmi
             status: "pending",
             changedAt: now,
             changedBy: null,
+          });
+          await tx.insert(customerOrderNotifications).values({
+            orderId: order.id,
+            kind: "new_order",
+            createdAt: now,
           });
         }
         return { limited: false as const, order };
@@ -263,6 +371,7 @@ export function createOrdersRouter(adminGuard: RequestHandler = requireStoreAdmi
           requestedTotalDzd: customerOrders.requestedTotalDzd,
           unpricedCount: customerOrders.unpricedCount,
           paymentMethod: customerOrders.paymentMethod,
+          paymentTime: customerOrders.paymentTime,
           status: customerOrders.status,
           updatedAt: customerOrders.updatedAt,
         })
@@ -276,6 +385,15 @@ export function createOrdersRouter(adminGuard: RequestHandler = requireStoreAdmi
         res.status(404).json({ error: "order_not_found" });
         return;
       }
+      const [proof] = await db
+        .select({ uploadedAt: customerOrderProofs.uploadedAt })
+        .from(customerOrderProofs)
+        .innerJoin(customerOrders, eq(customerOrderProofs.orderId, customerOrders.id))
+        .where(and(
+          eq(customerOrders.reference, path.data.reference),
+          eq(customerOrders.trackingTokenHash, hashToken(header.data["X-Order-Access-Token"])),
+        ))
+        .limit(1);
       const events = await db
         .select({
           status: customerOrderStatusEvents.status,
@@ -290,6 +408,7 @@ export function createOrdersRouter(adminGuard: RequestHandler = requireStoreAdmi
         .orderBy(asc(customerOrderStatusEvents.changedAt));
       res.json(GetCustomerOrderStatusResponse.parse({
         ...order,
+        hasPaymentProof: Boolean(proof?.uploadedAt),
         statusHistory: events.length
           ? events
           : [{ status: order.status, changedAt: order.updatedAt }],
@@ -300,7 +419,339 @@ export function createOrdersRouter(adminGuard: RequestHandler = requireStoreAdmi
     }
   });
 
+  router.post("/orders/:reference/payment-proof/upload-url", async (req, res): Promise<void> => {
+    res.setHeader("Cache-Control", "no-store");
+    if (!sameOrigin(req)) {
+      res.status(403).json({ error: "forbidden" });
+      return;
+    }
+    const path = RequestCustomerOrderProofUploadParams.safeParse({ reference: req.params.reference });
+    const header = RequestCustomerOrderProofUploadHeader.safeParse({
+      "X-Order-Access-Token": req.get("X-Order-Access-Token") ?? "",
+    });
+    const body = RequestCustomerOrderProofUploadBody.safeParse(req.body);
+    if (!path.success || !header.success || !body.success) {
+      res.status(400).json({ error: "invalid_proof" });
+      return;
+    }
+    const fileName = sanitizeProofFileName(body.data.name);
+    if (
+      !fileName
+      || body.data.size > MAX_PROOF_BYTES
+      || !proofMetadataIsValid(fileName, body.data.contentType)
+    ) {
+      res.status(400).json({ error: "invalid_proof" });
+      return;
+    }
+
+    try {
+      const [order] = await db.select({ id: customerOrders.id }).from(customerOrders).where(and(
+        eq(customerOrders.reference, path.data.reference),
+        eq(customerOrders.trackingTokenHash, hashToken(header.data["X-Order-Access-Token"])),
+      )).limit(1);
+      if (!order) {
+        res.status(404).json({ error: "order_not_found" });
+        return;
+      }
+      const [existing] = await db.select({
+        objectPath: customerOrderProofs.objectPath,
+        uploadedAt: customerOrderProofs.uploadedAt,
+      })
+        .from(customerOrderProofs)
+        .where(eq(customerOrderProofs.orderId, order.id))
+        .limit(1);
+      if (existing?.uploadedAt) {
+        res.status(409).json({ error: "proof_already_uploaded" });
+        return;
+      }
+
+      const uploadURL = await paymentProofStorage.getObjectEntityUploadURL(existing?.objectPath);
+      const objectPath = existing?.objectPath ?? paymentProofStorage.normalizeObjectEntityPath(uploadURL);
+      if (!proofObjectPathSchema.safeParse(objectPath).success) {
+        res.status(503).json({ error: "proof_storage_unavailable" });
+        return;
+      }
+      const now = new Date();
+      await db.insert(customerOrderProofs).values({
+        orderId: order.id,
+        objectPath,
+        fileName,
+        contentType: body.data.contentType,
+        sizeBytes: body.data.size,
+        uploadedAt: null,
+        createdAt: now,
+      }).onConflictDoUpdate({
+        target: customerOrderProofs.orderId,
+        set: {
+          objectPath,
+          fileName,
+          contentType: body.data.contentType,
+          sizeBytes: body.data.size,
+          uploadedAt: null,
+          createdAt: now,
+        },
+      });
+      res.json(RequestCustomerOrderProofUploadResponse.parse({ uploadURL, objectPath }));
+    } catch {
+      req.log?.error("Failed to prepare private order receipt upload");
+      res.status(503).json({ error: "proof_storage_unavailable" });
+    }
+  });
+
+  router.post("/orders/:reference/payment-proof/complete", async (req, res): Promise<void> => {
+    res.setHeader("Cache-Control", "no-store");
+    if (!sameOrigin(req)) {
+      res.status(403).json({ error: "forbidden" });
+      return;
+    }
+    const path = CompleteCustomerOrderProofUploadParams.safeParse({ reference: req.params.reference });
+    const header = CompleteCustomerOrderProofUploadHeader.safeParse({
+      "X-Order-Access-Token": req.get("X-Order-Access-Token") ?? "",
+    });
+    if (!path.success || !header.success) {
+      res.status(404).json({ error: "order_not_found" });
+      return;
+    }
+
+    try {
+      const [proof] = await db.select({
+        id: customerOrderProofs.id,
+        objectPath: customerOrderProofs.objectPath,
+        fileName: customerOrderProofs.fileName,
+        contentType: customerOrderProofs.contentType,
+        sizeBytes: customerOrderProofs.sizeBytes,
+        uploadedAt: customerOrderProofs.uploadedAt,
+      })
+        .from(customerOrderProofs)
+        .innerJoin(customerOrders, eq(customerOrderProofs.orderId, customerOrders.id))
+        .where(and(
+          eq(customerOrders.reference, path.data.reference),
+          eq(customerOrders.trackingTokenHash, hashToken(header.data["X-Order-Access-Token"])),
+        ))
+        .limit(1);
+      if (!proof || !proofObjectPathSchema.safeParse(proof.objectPath).success) {
+        res.status(404).json({ error: "proof_not_found" });
+        return;
+      }
+      if (proof.uploadedAt) {
+        res.json(CompleteCustomerOrderProofUploadResponse.parse({
+          uploaded: true,
+          fileName: proof.fileName,
+          contentType: proof.contentType,
+          sizeBytes: proof.sizeBytes,
+        }));
+        return;
+      }
+
+      const file = await paymentProofStorage.getObjectEntityFile(proof.objectPath);
+      const [metadata] = await file.getMetadata();
+      const actualSize = Number(metadata.size);
+      if (!Number.isSafeInteger(actualSize) || actualSize !== proof.sizeBytes || actualSize > MAX_PROOF_BYTES) {
+        await file.delete({ ignoreNotFound: true }).catch(() => undefined);
+        res.status(actualSize > MAX_PROOF_BYTES ? 413 : 400).json({ error: "invalid_proof_size" });
+        return;
+      }
+      const [headerBytes] = await file.download({ start: 0, end: Math.min(actualSize - 1, 15) });
+      if (!isPaymentProofContentValid(proof.contentType, headerBytes)) {
+        await file.delete({ ignoreNotFound: true }).catch(() => undefined);
+        res.status(415).json({ error: "unsupported_proof_content" });
+        return;
+      }
+
+      const uploadedAt = new Date();
+      const [updated] = await db.update(customerOrderProofs)
+        .set({ uploadedAt })
+        .where(and(eq(customerOrderProofs.id, proof.id), isNull(customerOrderProofs.uploadedAt)))
+        .returning({ uploadedAt: customerOrderProofs.uploadedAt });
+      res.json(CompleteCustomerOrderProofUploadResponse.parse({
+        uploaded: true,
+        fileName: proof.fileName,
+        contentType: proof.contentType,
+        sizeBytes: proof.sizeBytes,
+        uploadedAt: updated?.uploadedAt ?? uploadedAt,
+      }));
+    } catch (error) {
+      if (error instanceof ObjectNotFoundError) {
+        res.status(404).json({ error: "proof_not_found" });
+        return;
+      }
+      req.log?.error({
+        errorName: error instanceof Error ? error.name : typeof error,
+        errorCode: error && typeof error === "object" && "code" in error ? error.code : undefined,
+      }, "Failed to verify private order receipt");
+      res.status(503).json({ error: "proof_storage_unavailable" });
+    }
+  });
+
+  router.get("/order-payment-methods", async (_req, res): Promise<void> => {
+    res.setHeader("Cache-Control", "no-store");
+    try {
+      res.json(GetOrderPaymentMethodsResponse.parse({ methods: await getOrderPaymentSettings() }));
+    } catch {
+      res.status(503).json({ error: "payment_settings_unavailable" });
+    }
+  });
+
   router.use("/admin", adminGuard);
+
+  router.get("/admin/order-payment-methods", async (_req, res): Promise<void> => {
+    res.setHeader("Cache-Control", "no-store");
+    try {
+      res.json(GetAdminOrderPaymentMethodsResponse.parse({ methods: await getOrderPaymentSettings() }));
+    } catch {
+      res.status(503).json({ error: "payment_settings_unavailable" });
+    }
+  });
+
+  router.put("/admin/order-payment-methods/:method", async (req, res): Promise<void> => {
+    res.setHeader("Cache-Control", "no-store");
+    const path = UpdateAdminOrderPaymentMethodParams.safeParse({ method: req.params.method });
+    const body = UpdateAdminOrderPaymentMethodBody.safeParse(req.body);
+    if (!path.success || !body.success) {
+      res.status(400).json({ error: "invalid_payment_settings" });
+      return;
+    }
+    if (path.data.method === "binance") {
+      res.status(403).json({ error: "payment_method_read_only" });
+      return;
+    }
+    try {
+      await ensureOrderPaymentSettings();
+      const now = new Date();
+      const [setting] = await db.insert(customerOrderPaymentSettings).values({
+        method: path.data.method,
+        accountDetails: body.data.accountDetails.trim(),
+        instructions: body.data.instructions.trim(),
+        updatedBy: res.locals.storeAdminUserId ?? null,
+        updatedAt: now,
+      }).onConflictDoUpdate({
+        target: customerOrderPaymentSettings.method,
+        set: {
+          accountDetails: body.data.accountDetails.trim(),
+          instructions: body.data.instructions.trim(),
+          updatedBy: res.locals.storeAdminUserId ?? null,
+          updatedAt: now,
+        },
+      }).returning();
+      if (!setting) {
+        res.status(503).json({ error: "payment_settings_unavailable" });
+        return;
+      }
+      res.json(UpdateAdminOrderPaymentMethodResponse.parse({
+        method: setting.method,
+        accountDetails: setting.accountDetails,
+        instructions: setting.instructions,
+        editable: true,
+        updatedAt: setting.updatedAt,
+      }));
+    } catch {
+      res.status(503).json({ error: "payment_settings_unavailable" });
+    }
+  });
+
+  router.get("/admin/order-notifications", async (_req, res): Promise<void> => {
+    res.setHeader("Cache-Control", "no-store");
+    try {
+      const [unread] = await db.select({
+        count: sql<number>`count(*)::int`,
+      }).from(customerOrderNotifications).where(isNull(customerOrderNotifications.readAt));
+      const notifications = await db.select({
+        id: customerOrderNotifications.id,
+        reference: customerOrders.reference,
+        customerName: customerOrders.customerName,
+        items: customerOrders.items,
+        paymentMethod: customerOrders.paymentMethod,
+        requestedTotalDzd: customerOrders.requestedTotalDzd,
+        createdAt: customerOrderNotifications.createdAt,
+        readAt: customerOrderNotifications.readAt,
+      }).from(customerOrderNotifications)
+        .innerJoin(customerOrders, eq(customerOrderNotifications.orderId, customerOrders.id))
+        .orderBy(desc(customerOrderNotifications.createdAt));
+      res.json(GetAdminOrderNotificationsResponse.parse({
+        unreadCount: Number(unread?.count ?? 0),
+        notifications,
+      }));
+    } catch {
+      res.status(503).json({ error: "notifications_unavailable" });
+    }
+  });
+
+  router.patch("/admin/order-notifications/:id/read", async (req, res): Promise<void> => {
+    const path = MarkAdminOrderNotificationReadParams.safeParse({ id: req.params.id });
+    if (!path.success) {
+      res.status(400).json({ error: "invalid_notification" });
+      return;
+    }
+    try {
+      const now = new Date();
+      const [updated] = await db.update(customerOrderNotifications)
+        .set({ readAt: now })
+        .where(and(
+          eq(customerOrderNotifications.id, path.data.id),
+          isNull(customerOrderNotifications.readAt),
+        ))
+        .returning({ id: customerOrderNotifications.id, readAt: customerOrderNotifications.readAt });
+      const [existing] = updated
+        ? [updated]
+        : await db.select({
+          id: customerOrderNotifications.id,
+          readAt: customerOrderNotifications.readAt,
+        }).from(customerOrderNotifications)
+          .where(eq(customerOrderNotifications.id, path.data.id))
+          .limit(1);
+      if (!existing?.readAt) {
+        res.status(404).json({ error: "notification_not_found" });
+        return;
+      }
+      res.json(MarkAdminOrderNotificationReadResponse.parse(existing));
+    } catch {
+      res.status(503).json({ error: "notifications_unavailable" });
+    }
+  });
+
+  router.get("/admin/orders/:id/payment-proof", async (req, res): Promise<void> => {
+    res.setHeader("Cache-Control", "private, no-store, max-age=0");
+    const path = DownloadAdminOrderPaymentProofParams.safeParse({ id: req.params.id });
+    if (!path.success) {
+      res.status(404).json({ error: "proof_not_found" });
+      return;
+    }
+    try {
+      const [proof] = await db.select({
+        objectPath: customerOrderProofs.objectPath,
+        fileName: customerOrderProofs.fileName,
+        contentType: customerOrderProofs.contentType,
+        sizeBytes: customerOrderProofs.sizeBytes,
+        uploadedAt: customerOrderProofs.uploadedAt,
+      }).from(customerOrderProofs)
+        .where(eq(customerOrderProofs.orderId, path.data.id))
+        .limit(1);
+      if (!proof?.uploadedAt || !proofObjectPathSchema.safeParse(proof.objectPath).success) {
+        res.status(404).json({ error: "proof_not_found" });
+        return;
+      }
+      const file = await paymentProofStorage.getObjectEntityFile(proof.objectPath);
+      res.set({
+        "Content-Type": proof.contentType,
+        "Content-Length": String(proof.sizeBytes),
+        "Content-Disposition": `attachment; filename="payment-receipt"; filename*=UTF-8''${encodeURIComponent(proof.fileName)}`,
+        "X-Content-Type-Options": "nosniff",
+        "Content-Security-Policy": "default-src 'none'; sandbox",
+      });
+      const stream = file.createReadStream();
+      stream.on("error", () => {
+        if (!res.headersSent) res.status(503).json({ error: "proof_unavailable" });
+        else res.destroy();
+      });
+      stream.pipe(res);
+    } catch (error) {
+      if (error instanceof ObjectNotFoundError) {
+        res.status(404).json({ error: "proof_not_found" });
+        return;
+      }
+      res.status(503).json({ error: "proof_unavailable" });
+    }
+  });
 
   router.get("/admin/orders/summary", async (req, res): Promise<void> => {
     res.setHeader("Cache-Control", "no-store");
@@ -364,7 +815,17 @@ export function createOrdersRouter(adminGuard: RequestHandler = requireStoreAdmi
           .where(inArray(customerOrderStatusEvents.orderId, rows.map((order) => order.id)))
           .orderBy(asc(customerOrderStatusEvents.changedAt))
         : [];
+      const proofs = rows.length
+        ? await db.select({
+          orderId: customerOrderProofs.orderId,
+          fileName: customerOrderProofs.fileName,
+          sizeBytes: customerOrderProofs.sizeBytes,
+          uploadedAt: customerOrderProofs.uploadedAt,
+        }).from(customerOrderProofs)
+          .where(inArray(customerOrderProofs.orderId, rows.map((order) => order.id)))
+        : [];
       const histories = statusHistoryByOrder(rows.map((order) => order.id), events);
+      const proofsByOrder = new Map(proofs.map((proof) => [proof.orderId, proof]));
       const filteredTotal = Number(filteredCount?.count ?? 0);
 
       res.json(GetAdminOrdersResponse.parse({
@@ -374,7 +835,11 @@ export function createOrdersRouter(adminGuard: RequestHandler = requireStoreAdmi
         totalPages: Math.max(1, Math.ceil(filteredTotal / ADMIN_PAGE_SIZE)),
         orders: rows.map((order) => {
           const history = histories.get(order.id) ?? [];
-          return responseOrder(order, history.length ? history : currentStatusFallback(order));
+          return responseOrder(
+            order,
+            history.length ? history : currentStatusFallback(order),
+            proofsByOrder.get(order.id) ?? null,
+          );
         }),
       }));
     } catch {
@@ -461,8 +926,15 @@ export function createOrdersRouter(adminGuard: RequestHandler = requireStoreAdmi
       const history = updated.history.length
         ? updated.history
         : currentStatusFallback(updated.order);
+      const [proof] = await db.select({
+        fileName: customerOrderProofs.fileName,
+        sizeBytes: customerOrderProofs.sizeBytes,
+        uploadedAt: customerOrderProofs.uploadedAt,
+      }).from(customerOrderProofs)
+        .where(eq(customerOrderProofs.orderId, updated.order.id))
+        .limit(1);
       res.json(UpdateAdminOrderStatusResponse.parse({
-        order: responseOrder(updated.order, history),
+        order: responseOrder(updated.order, history, proof ?? null),
       }));
     } catch {
       req.log?.error("Failed to update customer order status");

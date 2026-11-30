@@ -5,7 +5,7 @@ import type { Lang } from "@/lib/i18n";
 import { amountLabel, normalizeDzPhone } from "@/lib/format";
 import { normalizePlayerId, normalizeServerValue } from "@/lib/player-id-validation";
 
-type CheckoutFields = { phone: string; note: string };
+type CheckoutFields = { phone: string; note: string; paymentTime: string };
 type AccountFields = { id: string; server: string; platform: string };
 type AccountMap = Record<string, AccountFields>;
 export type OrderPaymentMethod = OrderPaymentMethodValue;
@@ -51,6 +51,7 @@ export function buildCustomerOrderInput(
     requestedTotalDzd: totals.total,
     unpricedCount: totals.unpriced,
     paymentMethod,
+    paymentTime: fields.paymentTime,
     note: fields.note.trim(),
     website: "",
   };

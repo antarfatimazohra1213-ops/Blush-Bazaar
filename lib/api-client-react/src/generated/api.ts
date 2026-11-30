@@ -25,6 +25,8 @@ import type {
 } from '@tanstack/react-query';
 
 import type {
+  AdminOrderNotificationRead,
+  AdminOrderNotificationsResponse,
   AdminOrderResponse,
   AdminOrderSummary,
   AdminOrdersResponse,
@@ -33,7 +35,14 @@ import type {
   CustomerOrderStatus,
   CustomerOrderStatusUpdate,
   GetAdminOrdersParams,
-  HealthStatus
+  HealthStatus,
+  OrderPaymentMethodSetting,
+  OrderPaymentMethodUpdate,
+  OrderPaymentMethodValue,
+  OrderPaymentMethodsResponse,
+  PaymentProofUploadComplete,
+  PaymentProofUploadRequest,
+  PaymentProofUploadUrl
 } from './api.schemas';
 
 import { customFetch } from '../custom-fetch';
@@ -344,6 +353,743 @@ export function useGetCustomerOrderStatus<TData = Awaited<ReturnType<typeof getC
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
 
   const queryOptions = getGetCustomerOrderStatusQueryOptions(reference,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getRequestCustomerOrderProofUploadUrl = (reference: string,) => {
+
+
+
+
+  return `/api/orders/${reference}/payment-proof/upload-url`
+}
+
+/**
+ * Requires the order's private tracking token.
+ * @summary Request a private payment receipt upload URL
+ */
+export const requestCustomerOrderProofUpload = async (reference: string,
+    paymentProofUploadRequest: PaymentProofUploadRequest, options?: Parameters<typeof customFetch>[1]): Promise<PaymentProofUploadUrl> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<PaymentProofUploadUrl>(getRequestCustomerOrderProofUploadUrl(reference),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(paymentProofUploadRequest)
+  }
+);}
+
+
+
+
+
+export const getRequestCustomerOrderProofUploadMutationKey = () => ['requestCustomerOrderProofUpload'] as const;
+
+export const getRequestCustomerOrderProofUploadMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof requestCustomerOrderProofUpload>>, TError,RequestCustomerOrderProofUploadMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof requestCustomerOrderProofUpload>>, TError,RequestCustomerOrderProofUploadMutationVariables, TContext> => {
+
+const mutationKey = getRequestCustomerOrderProofUploadMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof requestCustomerOrderProofUpload>>, RequestCustomerOrderProofUploadMutationVariables> = (props) => {
+          const {reference,data} = props ?? {};
+
+          return  requestCustomerOrderProofUpload(reference,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type RequestCustomerOrderProofUploadMutationResult = NonNullable<Awaited<ReturnType<typeof requestCustomerOrderProofUpload>>>
+    export type RequestCustomerOrderProofUploadMutationBody = BodyType<PaymentProofUploadRequest>
+    export type RequestCustomerOrderProofUploadMutationError = ErrorType<void>
+    export type RequestCustomerOrderProofUploadMutationVariables = {reference: string;data: BodyType<PaymentProofUploadRequest>}
+
+    /**
+ * @summary Request a private payment receipt upload URL
+ */
+export const useRequestCustomerOrderProofUpload = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof requestCustomerOrderProofUpload>>, TError,RequestCustomerOrderProofUploadMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof requestCustomerOrderProofUpload>>,
+        TError,
+        RequestCustomerOrderProofUploadMutationVariables,
+        TContext
+      > => {
+      return useMutation(getRequestCustomerOrderProofUploadMutationOptions(options), queryClient);
+    }
+
+export const getCompleteCustomerOrderProofUploadUrl = (reference: string,) => {
+
+
+
+
+  return `/api/orders/${reference}/payment-proof/complete`
+}
+
+/**
+ * Requires the order's private tracking token.
+ * @summary Verify a private payment receipt upload
+ */
+export const completeCustomerOrderProofUpload = async (reference: string, options?: Parameters<typeof customFetch>[1]): Promise<PaymentProofUploadComplete> => {
+
+  return customFetch<PaymentProofUploadComplete>(getCompleteCustomerOrderProofUploadUrl(reference),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+
+export const getCompleteCustomerOrderProofUploadMutationKey = () => ['completeCustomerOrderProofUpload'] as const;
+
+export const getCompleteCustomerOrderProofUploadMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof completeCustomerOrderProofUpload>>, TError,CompleteCustomerOrderProofUploadMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof completeCustomerOrderProofUpload>>, TError,CompleteCustomerOrderProofUploadMutationVariables, TContext> => {
+
+const mutationKey = getCompleteCustomerOrderProofUploadMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof completeCustomerOrderProofUpload>>, CompleteCustomerOrderProofUploadMutationVariables> = (props) => {
+          const {reference} = props ?? {};
+
+          return  completeCustomerOrderProofUpload(reference,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CompleteCustomerOrderProofUploadMutationResult = NonNullable<Awaited<ReturnType<typeof completeCustomerOrderProofUpload>>>
+
+    export type CompleteCustomerOrderProofUploadMutationError = ErrorType<void>
+    export type CompleteCustomerOrderProofUploadMutationVariables = {reference: string}
+
+    /**
+ * @summary Verify a private payment receipt upload
+ */
+export const useCompleteCustomerOrderProofUpload = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof completeCustomerOrderProofUpload>>, TError,CompleteCustomerOrderProofUploadMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof completeCustomerOrderProofUpload>>,
+        TError,
+        CompleteCustomerOrderProofUploadMutationVariables,
+        TContext
+      > => {
+      return useMutation(getCompleteCustomerOrderProofUploadMutationOptions(options), queryClient);
+    }
+
+export const getGetOrderPaymentMethodsUrl = () => {
+
+
+
+
+  return `/api/order-payment-methods`
+}
+
+/**
+ * @summary Get current order payment instructions
+ */
+export const getOrderPaymentMethods = async ( options?: Parameters<typeof customFetch>[1]): Promise<OrderPaymentMethodsResponse> => {
+
+  return customFetch<OrderPaymentMethodsResponse>(getGetOrderPaymentMethodsUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetOrderPaymentMethodsQueryKey = () => {
+    return [
+    `/api/order-payment-methods`
+    ] as const;
+    }
+
+
+export const getGetOrderPaymentMethodsQueryOptions = <TData = Awaited<ReturnType<typeof getOrderPaymentMethods>>, TError = ErrorType<unknown>>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getOrderPaymentMethods>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetOrderPaymentMethodsQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getOrderPaymentMethods>>> = ({ signal }) => getOrderPaymentMethods({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getOrderPaymentMethods>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetOrderPaymentMethodsQueryResult = NonNullable<Awaited<ReturnType<typeof getOrderPaymentMethods>>>
+export type GetOrderPaymentMethodsQueryError = ErrorType<unknown>
+
+
+export function useGetOrderPaymentMethods<TData = Awaited<ReturnType<typeof getOrderPaymentMethods>>, TError = ErrorType<unknown>>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getOrderPaymentMethods>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getOrderPaymentMethods>>,
+          TError,
+          Awaited<ReturnType<typeof getOrderPaymentMethods>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetOrderPaymentMethods<TData = Awaited<ReturnType<typeof getOrderPaymentMethods>>, TError = ErrorType<unknown>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getOrderPaymentMethods>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getOrderPaymentMethods>>,
+          TError,
+          Awaited<ReturnType<typeof getOrderPaymentMethods>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetOrderPaymentMethods<TData = Awaited<ReturnType<typeof getOrderPaymentMethods>>, TError = ErrorType<unknown>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getOrderPaymentMethods>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary Get current order payment instructions
+ */
+
+export function useGetOrderPaymentMethods<TData = Awaited<ReturnType<typeof getOrderPaymentMethods>>, TError = ErrorType<unknown>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getOrderPaymentMethods>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetOrderPaymentMethodsQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getGetAdminOrderPaymentMethodsUrl = () => {
+
+
+
+
+  return `/api/admin/order-payment-methods`
+}
+
+/**
+ * Requires the verified, database-bound store administrator.
+ * @summary Get editable order payment settings
+ */
+export const getAdminOrderPaymentMethods = async ( options?: Parameters<typeof customFetch>[1]): Promise<OrderPaymentMethodsResponse> => {
+
+  return customFetch<OrderPaymentMethodsResponse>(getGetAdminOrderPaymentMethodsUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetAdminOrderPaymentMethodsQueryKey = () => {
+    return [
+    `/api/admin/order-payment-methods`
+    ] as const;
+    }
+
+
+export const getGetAdminOrderPaymentMethodsQueryOptions = <TData = Awaited<ReturnType<typeof getAdminOrderPaymentMethods>>, TError = ErrorType<void>>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAdminOrderPaymentMethods>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetAdminOrderPaymentMethodsQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getAdminOrderPaymentMethods>>> = ({ signal }) => getAdminOrderPaymentMethods({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getAdminOrderPaymentMethods>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetAdminOrderPaymentMethodsQueryResult = NonNullable<Awaited<ReturnType<typeof getAdminOrderPaymentMethods>>>
+export type GetAdminOrderPaymentMethodsQueryError = ErrorType<void>
+
+
+export function useGetAdminOrderPaymentMethods<TData = Awaited<ReturnType<typeof getAdminOrderPaymentMethods>>, TError = ErrorType<void>>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAdminOrderPaymentMethods>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getAdminOrderPaymentMethods>>,
+          TError,
+          Awaited<ReturnType<typeof getAdminOrderPaymentMethods>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetAdminOrderPaymentMethods<TData = Awaited<ReturnType<typeof getAdminOrderPaymentMethods>>, TError = ErrorType<void>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAdminOrderPaymentMethods>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getAdminOrderPaymentMethods>>,
+          TError,
+          Awaited<ReturnType<typeof getAdminOrderPaymentMethods>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetAdminOrderPaymentMethods<TData = Awaited<ReturnType<typeof getAdminOrderPaymentMethods>>, TError = ErrorType<void>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAdminOrderPaymentMethods>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary Get editable order payment settings
+ */
+
+export function useGetAdminOrderPaymentMethods<TData = Awaited<ReturnType<typeof getAdminOrderPaymentMethods>>, TError = ErrorType<void>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAdminOrderPaymentMethods>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetAdminOrderPaymentMethodsQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getUpdateAdminOrderPaymentMethodUrl = (method: OrderPaymentMethodValue,) => {
+
+
+
+
+  return `/api/admin/order-payment-methods/${method}`
+}
+
+/**
+ * Requires the verified, database-bound store administrator. Binance details are read-only.
+ * @summary Update order payment details
+ */
+export const updateAdminOrderPaymentMethod = async (method: OrderPaymentMethodValue,
+    orderPaymentMethodUpdate: OrderPaymentMethodUpdate, options?: Parameters<typeof customFetch>[1]): Promise<OrderPaymentMethodSetting> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<OrderPaymentMethodSetting>(getUpdateAdminOrderPaymentMethodUrl(method),
+  {
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(orderPaymentMethodUpdate)
+  }
+);}
+
+
+
+
+
+export const getUpdateAdminOrderPaymentMethodMutationKey = () => ['updateAdminOrderPaymentMethod'] as const;
+
+export const getUpdateAdminOrderPaymentMethodMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateAdminOrderPaymentMethod>>, TError,UpdateAdminOrderPaymentMethodMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof updateAdminOrderPaymentMethod>>, TError,UpdateAdminOrderPaymentMethodMutationVariables, TContext> => {
+
+const mutationKey = getUpdateAdminOrderPaymentMethodMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateAdminOrderPaymentMethod>>, UpdateAdminOrderPaymentMethodMutationVariables> = (props) => {
+          const {method,data} = props ?? {};
+
+          return  updateAdminOrderPaymentMethod(method,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpdateAdminOrderPaymentMethodMutationResult = NonNullable<Awaited<ReturnType<typeof updateAdminOrderPaymentMethod>>>
+    export type UpdateAdminOrderPaymentMethodMutationBody = BodyType<OrderPaymentMethodUpdate>
+    export type UpdateAdminOrderPaymentMethodMutationError = ErrorType<void>
+    export type UpdateAdminOrderPaymentMethodMutationVariables = {method: OrderPaymentMethodValue;data: BodyType<OrderPaymentMethodUpdate>}
+
+    /**
+ * @summary Update order payment details
+ */
+export const useUpdateAdminOrderPaymentMethod = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateAdminOrderPaymentMethod>>, TError,UpdateAdminOrderPaymentMethodMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof updateAdminOrderPaymentMethod>>,
+        TError,
+        UpdateAdminOrderPaymentMethodMutationVariables,
+        TContext
+      > => {
+      return useMutation(getUpdateAdminOrderPaymentMethodMutationOptions(options), queryClient);
+    }
+
+export const getGetAdminOrderNotificationsUrl = () => {
+
+
+
+
+  return `/api/admin/order-notifications`
+}
+
+/**
+ * Requires the verified, database-bound store administrator.
+ * @summary List new-order notifications
+ */
+export const getAdminOrderNotifications = async ( options?: Parameters<typeof customFetch>[1]): Promise<AdminOrderNotificationsResponse> => {
+
+  return customFetch<AdminOrderNotificationsResponse>(getGetAdminOrderNotificationsUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetAdminOrderNotificationsQueryKey = () => {
+    return [
+    `/api/admin/order-notifications`
+    ] as const;
+    }
+
+
+export const getGetAdminOrderNotificationsQueryOptions = <TData = Awaited<ReturnType<typeof getAdminOrderNotifications>>, TError = ErrorType<void>>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAdminOrderNotifications>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetAdminOrderNotificationsQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getAdminOrderNotifications>>> = ({ signal }) => getAdminOrderNotifications({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getAdminOrderNotifications>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetAdminOrderNotificationsQueryResult = NonNullable<Awaited<ReturnType<typeof getAdminOrderNotifications>>>
+export type GetAdminOrderNotificationsQueryError = ErrorType<void>
+
+
+export function useGetAdminOrderNotifications<TData = Awaited<ReturnType<typeof getAdminOrderNotifications>>, TError = ErrorType<void>>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAdminOrderNotifications>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getAdminOrderNotifications>>,
+          TError,
+          Awaited<ReturnType<typeof getAdminOrderNotifications>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetAdminOrderNotifications<TData = Awaited<ReturnType<typeof getAdminOrderNotifications>>, TError = ErrorType<void>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAdminOrderNotifications>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getAdminOrderNotifications>>,
+          TError,
+          Awaited<ReturnType<typeof getAdminOrderNotifications>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetAdminOrderNotifications<TData = Awaited<ReturnType<typeof getAdminOrderNotifications>>, TError = ErrorType<void>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAdminOrderNotifications>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary List new-order notifications
+ */
+
+export function useGetAdminOrderNotifications<TData = Awaited<ReturnType<typeof getAdminOrderNotifications>>, TError = ErrorType<void>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAdminOrderNotifications>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetAdminOrderNotificationsQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getMarkAdminOrderNotificationReadUrl = (id: string,) => {
+
+
+
+
+  return `/api/admin/order-notifications/${id}/read`
+}
+
+/**
+ * Requires the verified, database-bound store administrator.
+ * @summary Mark a new-order notification as read
+ */
+export const markAdminOrderNotificationRead = async (id: string, options?: Parameters<typeof customFetch>[1]): Promise<AdminOrderNotificationRead> => {
+
+  return customFetch<AdminOrderNotificationRead>(getMarkAdminOrderNotificationReadUrl(id),
+  {
+    ...options,
+    method: 'PATCH'
+
+
+  }
+);}
+
+
+
+
+
+export const getMarkAdminOrderNotificationReadMutationKey = () => ['markAdminOrderNotificationRead'] as const;
+
+export const getMarkAdminOrderNotificationReadMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof markAdminOrderNotificationRead>>, TError,MarkAdminOrderNotificationReadMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof markAdminOrderNotificationRead>>, TError,MarkAdminOrderNotificationReadMutationVariables, TContext> => {
+
+const mutationKey = getMarkAdminOrderNotificationReadMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof markAdminOrderNotificationRead>>, MarkAdminOrderNotificationReadMutationVariables> = (props) => {
+          const {id} = props ?? {};
+
+          return  markAdminOrderNotificationRead(id,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type MarkAdminOrderNotificationReadMutationResult = NonNullable<Awaited<ReturnType<typeof markAdminOrderNotificationRead>>>
+
+    export type MarkAdminOrderNotificationReadMutationError = ErrorType<void>
+    export type MarkAdminOrderNotificationReadMutationVariables = {id: string}
+
+    /**
+ * @summary Mark a new-order notification as read
+ */
+export const useMarkAdminOrderNotificationRead = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof markAdminOrderNotificationRead>>, TError,MarkAdminOrderNotificationReadMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof markAdminOrderNotificationRead>>,
+        TError,
+        MarkAdminOrderNotificationReadMutationVariables,
+        TContext
+      > => {
+      return useMutation(getMarkAdminOrderNotificationReadMutationOptions(options), queryClient);
+    }
+
+export const getDownloadAdminOrderPaymentProofUrl = (id: string,) => {
+
+
+
+
+  return `/api/admin/orders/${id}/payment-proof`
+}
+
+/**
+ * Requires the verified, database-bound store administrator.
+ * @summary Download a private order payment receipt
+ */
+export const downloadAdminOrderPaymentProof = async (id: string, options?: Parameters<typeof customFetch>[1]): Promise<Blob> => {
+
+  return customFetch<Blob>(getDownloadAdminOrderPaymentProofUrl(id),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getDownloadAdminOrderPaymentProofQueryKey = (id: string,) => {
+    return [
+    `/api/admin/orders/${id}/payment-proof`
+    ] as const;
+    }
+
+
+export const getDownloadAdminOrderPaymentProofQueryOptions = <TData = Awaited<ReturnType<typeof downloadAdminOrderPaymentProof>>, TError = ErrorType<void>>(id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof downloadAdminOrderPaymentProof>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getDownloadAdminOrderPaymentProofQueryKey(id);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof downloadAdminOrderPaymentProof>>> = ({ signal }) => downloadAdminOrderPaymentProof(id, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: id !== null && id !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof downloadAdminOrderPaymentProof>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type DownloadAdminOrderPaymentProofQueryResult = NonNullable<Awaited<ReturnType<typeof downloadAdminOrderPaymentProof>>>
+export type DownloadAdminOrderPaymentProofQueryError = ErrorType<void>
+
+
+export function useDownloadAdminOrderPaymentProof<TData = Awaited<ReturnType<typeof downloadAdminOrderPaymentProof>>, TError = ErrorType<void>>(
+ id: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof downloadAdminOrderPaymentProof>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof downloadAdminOrderPaymentProof>>,
+          TError,
+          Awaited<ReturnType<typeof downloadAdminOrderPaymentProof>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useDownloadAdminOrderPaymentProof<TData = Awaited<ReturnType<typeof downloadAdminOrderPaymentProof>>, TError = ErrorType<void>>(
+ id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof downloadAdminOrderPaymentProof>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof downloadAdminOrderPaymentProof>>,
+          TError,
+          Awaited<ReturnType<typeof downloadAdminOrderPaymentProof>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useDownloadAdminOrderPaymentProof<TData = Awaited<ReturnType<typeof downloadAdminOrderPaymentProof>>, TError = ErrorType<void>>(
+ id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof downloadAdminOrderPaymentProof>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary Download a private order payment receipt
+ */
+
+export function useDownloadAdminOrderPaymentProof<TData = Awaited<ReturnType<typeof downloadAdminOrderPaymentProof>>, TError = ErrorType<void>>(
+ id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof downloadAdminOrderPaymentProof>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getDownloadAdminOrderPaymentProofQueryOptions(id,options)
 
   const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
 

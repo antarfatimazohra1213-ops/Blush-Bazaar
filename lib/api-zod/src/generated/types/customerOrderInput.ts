@@ -41,6 +41,8 @@ export interface CustomerOrderInput {
      */
   unpricedCount: number;
   paymentMethod: OrderPaymentMethodValue;
+  /** @pattern ^(?:[01][0-9]|2[0-3]):[0-5][0-9]$ */
+  paymentTime: string;
   /** @maxLength 500 */
   note: string;
   /** @maxLength 0 */
