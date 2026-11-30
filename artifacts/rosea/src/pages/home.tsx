@@ -75,10 +75,21 @@ function Hero() {
           <p className="rise inline-flex items-center gap-1.5 rounded-full bg-card px-3 py-1.5 text-xs font-bold text-[hsl(var(--wine))] shadow-sm">
             <Sparkle className="h-3 w-3 text-[hsl(var(--primary))]" />{t.hero.badge}
           </p>
-          <h1 className="rise mt-5 text-[2.6rem] italic leading-[1.05] sm:text-6xl md:text-[4.1rem] rtl:not-italic" style={{ animationDelay: "60ms" }} data-testid="text-hero-title">
-            {t.hero.title}
-            <Heart aria-hidden="true" className="ms-2 inline h-[0.6em] w-[0.6em] -translate-y-1 fill-[hsl(var(--primary))] text-[hsl(var(--primary))] ltr:inline rtl:hidden" />
-          </h1>
+          <div className="relative mt-5">
+            <Sparkle
+              className="hero-heading-sparkle hero-heading-sparkle--left pointer-events-none absolute -start-4 top-[36%] h-3 w-3 text-[hsl(var(--primary))]"
+            />
+            <Sparkle
+              className="hero-heading-sparkle hero-heading-sparkle--upper pointer-events-none absolute -end-4 top-0 h-4 w-4 text-[hsl(var(--rose))]"
+            />
+            <Sparkle
+              className="hero-heading-sparkle hero-heading-sparkle--lower pointer-events-none absolute -end-1 bottom-[8%] h-2.5 w-2.5 text-[hsl(var(--primary))]"
+            />
+            <h1 className="rise text-[2.6rem] italic leading-[1.05] sm:text-6xl md:text-[4.1rem] rtl:not-italic" style={{ animationDelay: "60ms" }} data-testid="text-hero-title">
+              {t.hero.title}
+              <Heart aria-hidden="true" className="ms-2 inline h-[0.6em] w-[0.6em] -translate-y-1 fill-[hsl(var(--primary))] text-[hsl(var(--primary))] ltr:inline rtl:hidden" />
+            </h1>
+          </div>
           <p className="rise mt-5 max-w-lg text-[15px] leading-relaxed text-foreground/75 md:text-base" style={{ animationDelay: "120ms" }}>{t.hero.body}</p>
           <div className="rise mt-7 flex flex-wrap gap-3" style={{ animationDelay: "180ms" }}>
             <Link href="/games?popular=1" data-testid="link-hero-shop" className="btn-rose inline-flex h-12 items-center gap-2 rounded-full px-6 text-sm font-bold transition hover:-translate-y-0.5">

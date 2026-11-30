@@ -456,6 +456,14 @@ body::after { content:''; position:fixed; inset:0; pointer-events:none; z-index:
   0%,100% { opacity: .2; }
   50% { opacity: .62; }
 }
+.hero-heading-sparkle { animation: hero-heading-sparkle-float 5.6s ease-in-out infinite; }
+.hero-heading-sparkle--left { animation-delay: 0s; animation-duration: 5.2s; }
+.hero-heading-sparkle--upper { animation-delay: 1.4s; animation-duration: 6.1s; }
+.hero-heading-sparkle--lower { animation-delay: 2.8s; animation-duration: 5.7s; }
+@keyframes hero-heading-sparkle-float {
+  0%,100% { opacity: .38; transform: translateY(0) scale(.88); }
+  50% { opacity: .88; transform: translateY(-3px) scale(1); }
+}
 .loading-sparkle { animation: celestia-loading-sparkle 1.8s ease-in-out infinite; }
 @keyframes celestia-loading-sparkle {
   0%,100% { opacity: .4; transform: scale(.88) rotate(-8deg); }
@@ -476,5 +484,6 @@ body::after { content:''; position:fixed; inset:0; pointer-events:none; z-index:
   *,*::before,*::after { animation-duration:.01ms !important; animation-iteration-count:1 !important; transition-duration:.01ms !important; scroll-behavior:auto !important; }
   .loading-sparkle { animation: none; opacity: .75; }
   .home-background-star--twinkle { animation: none; opacity: .38; }
+  .hero-heading-sparkle { animation: none; opacity: .65; }
   [data-scroll-reveal="pending"] { opacity: 1; translate: 0 0; transition: none; }
 }
