@@ -57,7 +57,7 @@ function fieldDisplay(gameSlug: string, s: NonNullable<ResolvedLine["game"]["ser
   return normalizeServerValue(gameSlug, s, value);
 }
 
-function buildMessage(lines: ResolvedLine[], f: Fields, acct: Record<string, Acct>, totals: { known: number; unpriced: number; total: number | null }, t: Dict, lang: Lang) {
+export function buildMessage(lines: ResolvedLine[], f: Fields, acct: Record<string, Acct>, totals: { known: number; unpriced: number; total: number | null }, t: Dict, lang: Lang) {
   const m = t.checkout.msg;
   const out = [m.hello, ""];
   lines.forEach((l, i) => {

@@ -46,7 +46,11 @@ export function usePageMeta(title: string, description: string, suffix: string) 
 
 /** Algerian mobile: 05/06/07 + 8 digits, optionally +213 / 00213 / 213 prefix */
 export function normalizeDzPhone(input: string): string | null {
-  const d = input.replace(/[\s.\-()]/g, "").replace(/[٠-٩]/g, (c) => String(c.charCodeAt(0) - 0x0660));
+  const d = input.replace(/[\s.\-()]/g, "").replace(/[٠-٩۰-۹]/g, (c) => {
+    const codePoint = c.charCodeAt(0);
+    const zeroCodePoint = codePoint >= 0x06f0 ? 0x06f0 : 0x0660;
+    return String(codePoint - zeroCodePoint);
+  });
   const m = d.match(/^(?:\+213|00213|213|0)([567]\d{8})$/);
   return m ? `0${m[1]}` : null;
 }

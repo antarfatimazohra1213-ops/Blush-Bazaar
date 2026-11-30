@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { GAMES } from "@/data/catalog";
 import { ar, en } from "@/lib/dict";
+import { normalizeDzPhone } from "@/lib/format";
 import { isPlayerIdValid } from "@/lib/player-id-validation";
 import type { Lang } from "@/lib/i18n";
 import type { ResolvedLine } from "@/lib/cart";
@@ -49,6 +50,39 @@ for (const { name, input } of digitCases) {
     assert.match(message, /Server: Europe/);
     assert.doesNotMatch(message, /[٠-٩۰-۹]/);
   });
+}
+
+const phoneDigitCases = [
+  { name: "Arabic-Indic", input: "٠٥٥١٢٣٤٥٦٧" },
+  { name: "Eastern Arabic-Indic", input: "۰۵۵۱۲۳۴۵۶۷" },
+];
+const languageCases = [
+  { name: "English", lang: "en" as const, dictionary: en },
+  { name: "Arabic", lang: "ar" as const, dictionary: ar },
+];
+
+for (const { name, input } of phoneDigitCases) {
+  for (const { name: language, lang, dictionary } of languageCases) {
+    test(`checkout accepts ${name} phone numbers in ${language} and prepares an ASCII WhatsApp number`, () => {
+      assert.equal(normalizeDzPhone(input), "0551234567");
+
+      const openedUrls: string[] = [];
+      const result = submitCheckout(
+        { ...account, phone: input },
+        lines,
+        checkoutAcct(),
+        totals,
+        dictionary,
+        lang,
+        (url) => openedUrls.push(url),
+      );
+
+      assert.deepEqual(result.errors, {});
+      assert.ok(result.message?.includes(`${dictionary.checkout.msg.phone}: 0551234567`));
+      assert.equal(new URL(openedUrls[0]!).searchParams.get("text"), result.message);
+      assert.doesNotMatch(result.message ?? "", /[٠-٩۰-۹]/);
+    });
+  }
 }
 
 const secretCases = [
