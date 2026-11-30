@@ -164,6 +164,32 @@ export async function copyCheckoutMessage(
   }
 }
 
+export function createCheckoutCopyFeedback(
+  setCopy: (result: "idle" | "ok" | "err") => void,
+  scheduleReset: (callback: () => void) => void = (callback) => window.setTimeout(callback, 2500),
+) {
+  let latestAttempt = 0;
+
+  return {
+    invalidate() {
+      latestAttempt += 1;
+    },
+    async copy(message: string, writeText: (value: string) => Promise<void>) {
+      const attempt = ++latestAttempt;
+      const result = await copyCheckoutMessage(message, writeText);
+      if (attempt !== latestAttempt) return result;
+
+      setCopy(result);
+      if (result === "ok") {
+        scheduleReset(() => {
+          if (attempt === latestAttempt) setCopy("idle");
+        });
+      }
+      return result;
+    },
+  };
+}
+
 export default function Checkout() {
   const { t, lang } = useI18n();
   usePageMeta(t.meta.checkoutTitle, t.meta.checkoutDesc, t.meta.suffix);
@@ -174,6 +200,8 @@ export default function Checkout() {
   const [touched, setTouched] = useState<Record<string, boolean>>({});
   const [message, setMessage] = useState<string | null>(null);
   const [copy, setCopy] = useState<"idle" | "ok" | "err">("idle");
+  const copyFeedback = useRef<ReturnType<typeof createCheckoutCopyFeedback> | null>(null);
+  if (!copyFeedback.current) copyFeedback.current = createCheckoutCopyFeedback(setCopy);
   const [preparedChannel, setPreparedChannel] = useState<OrderChannel | null>(null);
   const [tracking, setTracking] = useState<CreatedRequest | null>(null);
   const [submittingChannel, setSubmittingChannel] = useState<OrderChannel | null>(null);
@@ -186,6 +214,7 @@ export default function Checkout() {
   useEffect(() => {
     const changed = invalidateCheckoutForCartChange(firstSig.current, sig, () => {
       requestRevision.current += 1;
+      copyFeedback.current?.invalidate();
       setMessage(null);
       setPreparedChannel(null);
       setCopy("idle");
@@ -200,6 +229,7 @@ export default function Checkout() {
 
   const invalidate = () => {
     requestRevision.current += 1;
+    copyFeedback.current?.invalidate();
     setMessage(null);
     setPreparedChannel(null);
     setSubmissionError("");
@@ -239,6 +269,7 @@ export default function Checkout() {
     setSubmissionError("");
     setMessage(null);
     setPreparedChannel(null);
+    copyFeedback.current?.invalidate();
     setCopy("idle");
     const requestVersion = requestRevision.current;
     const requestSignature = sig;
@@ -278,7 +309,7 @@ export default function Checkout() {
       const destination = getOrderChannelUrl(channel, readyMessage);
       if (popup && destination && !popup.closed) popup.location.href = destination;
       if (channel !== "whatsapp") {
-        setCopy(await copyCheckoutMessage(readyMessage, (value) => navigator.clipboard.writeText(value)));
+        await copyFeedback.current?.copy(readyMessage, (value) => navigator.clipboard.writeText(value));
       }
     } catch (cause) {
       if (popup && !popup.closed) popup.close();
@@ -299,9 +330,7 @@ export default function Checkout() {
 
   const doCopy = async () => {
     if (!message) return;
-    const result = await copyCheckoutMessage(message, (value) => navigator.clipboard.writeText(value));
-    setCopy(result);
-    if (result === "ok") window.setTimeout(() => setCopy("idle"), 2500);
+    await copyFeedback.current?.copy(message, (value) => navigator.clipboard.writeText(value));
   };
 
   if (lines.length === 0) return <EmptyState title={t.checkout.empty} body={t.checkout.emptyBody} cta={t.cart.browse} testId="empty-checkout" />;

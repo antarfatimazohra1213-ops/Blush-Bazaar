@@ -11,6 +11,7 @@ import {
   buildMessage,
   checkoutCartSignature,
   copyCheckoutMessage,
+  createCheckoutCopyFeedback,
   createCheckoutEditHandler,
   getOrderChannelUrl,
   invalidateCheckoutForCartChange,
@@ -233,6 +234,52 @@ test("copy failure shows recovery feedback and retry copies the current order", 
   assert.equal(copyState === "err" ? en.checkout.copyFail : "", "");
   assert.deepEqual(copied, [currentMessage]);
   assert.match(copied[0]!, /Notes: Please confirm this request/);
+});
+
+test("a slower earlier copy result cannot replace feedback from the latest attempt", async () => {
+  const feedback: Array<"idle" | "ok" | "err"> = [];
+  const scheduledResets: Array<() => void> = [];
+  const controller = createCheckoutCopyFeedback(
+    (result) => feedback.push(result),
+    (callback) => { scheduledResets.push(callback); },
+  );
+  const pendingWrites: Array<{ resolve: () => void; reject: () => void }> = [];
+  const writeText = () => new Promise<void>((resolve, reject) => {
+    pendingWrites.push({ resolve, reject });
+  });
+
+  const earlierAttempt = controller.copy("earlier order", writeText);
+  const laterAttempt = controller.copy("latest order", writeText);
+  pendingWrites[1]!.reject();
+  assert.equal(await laterAttempt, "err");
+  pendingWrites[0]!.resolve();
+  assert.equal(await earlierAttempt, "ok");
+
+  assert.deepEqual(feedback, ["err"]);
+  assert.deepEqual(scheduledResets, []);
+});
+
+test("an earlier success timer cannot clear feedback from a newer copy attempt", async () => {
+  const feedback: Array<"idle" | "ok" | "err"> = [];
+  const scheduledResets: Array<() => void> = [];
+  const controller = createCheckoutCopyFeedback(
+    (result) => feedback.push(result),
+    (callback) => { scheduledResets.push(callback); },
+  );
+  const pendingWrites: Array<{ resolve: () => void; reject: () => void }> = [];
+  const writeText = () => new Promise<void>((resolve, reject) => {
+    pendingWrites.push({ resolve, reject });
+  });
+
+  const earlierAttempt = controller.copy("earlier order", writeText);
+  pendingWrites[0]!.resolve();
+  assert.equal(await earlierAttempt, "ok");
+  const laterAttempt = controller.copy("latest order", writeText);
+  pendingWrites[1]!.reject();
+  assert.equal(await laterAttempt, "err");
+
+  scheduledResets[0]!();
+  assert.deepEqual(feedback, ["ok", "err"]);
 });
 
 test("editing customer details clears the prepared request and rebuilds it with current values", () => {
