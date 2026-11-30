@@ -1,5 +1,6 @@
 import { createHash, createHmac, randomBytes } from "node:crypto";
 import { basename, extname } from "node:path";
+import { Readable } from "node:stream";
 import { Router, type IRouter, type Request, type RequestHandler } from "express";
 import { and, asc, desc, eq, gte, ilike, inArray, isNull, sql } from "drizzle-orm";
 import { z } from "zod";
@@ -543,17 +544,29 @@ export function createOrdersRouter(adminGuard: RequestHandler = requireStoreAdmi
         return;
       }
 
-      const file = await paymentProofStorage.getObjectEntityFile(proof.objectPath);
-      const [metadata] = await file.getMetadata();
-      const actualSize = Number(metadata.size);
+      const headURL = await paymentProofStorage.getObjectEntitySignedURL(proof.objectPath, "HEAD");
+      const headResponse = await fetch(headURL, {
+        method: "HEAD",
+        signal: AbortSignal.timeout(30_000),
+      });
+      if (headResponse.status === 404) throw new ObjectNotFoundError();
+      if (!headResponse.ok) throw new Error("Unable to inspect uploaded proof");
+      const actualSize = Number(headResponse.headers.get("content-length"));
       if (!Number.isSafeInteger(actualSize) || actualSize !== proof.sizeBytes || actualSize > MAX_PROOF_BYTES) {
-        await file.delete({ ignoreNotFound: true }).catch(() => undefined);
+        await paymentProofStorage.deleteObjectEntity(proof.objectPath).catch(() => undefined);
         res.status(actualSize > MAX_PROOF_BYTES ? 413 : 400).json({ error: "invalid_proof_size" });
         return;
       }
-      const [headerBytes] = await file.download({ start: 0, end: Math.min(actualSize - 1, 15) });
+      const getURL = await paymentProofStorage.getObjectEntitySignedURL(proof.objectPath, "GET");
+      const contentResponse = await fetch(getURL, {
+        headers: { Range: "bytes=0-15" },
+        signal: AbortSignal.timeout(30_000),
+      });
+      if (contentResponse.status === 404) throw new ObjectNotFoundError();
+      if (!contentResponse.ok) throw new Error("Unable to inspect uploaded proof content");
+      const headerBytes = new Uint8Array(await contentResponse.arrayBuffer());
       if (!isPaymentProofContentValid(proof.contentType, headerBytes)) {
-        await file.delete({ ignoreNotFound: true }).catch(() => undefined);
+        await paymentProofStorage.deleteObjectEntity(proof.objectPath).catch(() => undefined);
         res.status(415).json({ error: "unsupported_proof_content" });
         return;
       }
@@ -730,7 +743,14 @@ export function createOrdersRouter(adminGuard: RequestHandler = requireStoreAdmi
         res.status(404).json({ error: "proof_not_found" });
         return;
       }
-      const file = await paymentProofStorage.getObjectEntityFile(proof.objectPath);
+      const downloadURL = await paymentProofStorage.getObjectEntitySignedURL(proof.objectPath, "GET");
+      const upstream = await fetch(downloadURL, { signal: AbortSignal.timeout(30_000) });
+      if (upstream.status === 404) throw new ObjectNotFoundError();
+      const actualSize = Number(upstream.headers.get("content-length"));
+      if (!upstream.ok || !upstream.body || actualSize !== proof.sizeBytes) {
+        res.status(503).json({ error: "proof_unavailable" });
+        return;
+      }
       res.set({
         "Content-Type": proof.contentType,
         "Content-Length": String(proof.sizeBytes),
@@ -738,7 +758,7 @@ export function createOrdersRouter(adminGuard: RequestHandler = requireStoreAdmi
         "X-Content-Type-Options": "nosniff",
         "Content-Security-Policy": "default-src 'none'; sandbox",
       });
-      const stream = file.createReadStream();
+      const stream = Readable.fromWeb(upstream.body);
       stream.on("error", () => {
         if (!res.headersSent) res.status(503).json({ error: "proof_unavailable" });
         else res.destroy();

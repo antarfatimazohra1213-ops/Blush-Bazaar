@@ -57,6 +57,18 @@ test("order administration is protected by the bound administrator check", async
     assert.equal(customer.status, 403);
   }
 
+  const protectedSettingsUpdate = `http://127.0.0.1:${address.port}/admin/order-payment-methods/ccp`;
+  const updateInit = {
+    method: "PUT",
+    headers: { "content-type": "application/json", connection: "close" },
+    body: JSON.stringify({ accountDetails: "not a real account", instructions: "" }),
+  };
+  assert.equal((await fetch(protectedSettingsUpdate, updateInit)).status, 401);
+  assert.equal((await fetch(protectedSettingsUpdate, {
+    ...updateInit,
+    headers: { ...updateInit.headers, "x-test-user": "customer" },
+  })).status, 403);
+
   const admin = await fetch(`${protectedUrls[0]}?page=0`, {
     headers: { "x-test-user": "authorized-admin", connection: "close" },
   });

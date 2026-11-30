@@ -83,8 +83,19 @@ export class ObjectStorageService {
   }
 
   async deleteObjectEntity(objectPath: string): Promise<void> {
-    const file = await this.getObjectEntityFile(objectPath);
-    await file.delete({ ignoreNotFound: true });
+    const url = await this.getObjectEntitySignedURL(objectPath, "DELETE");
+    const response = await fetch(url, { method: "DELETE", signal: AbortSignal.timeout(30_000) });
+    if (!response.ok && response.status !== 404) {
+      throw new Error(`Failed to delete private object: ${response.status}`);
+    }
+  }
+
+  async getObjectEntitySignedURL(objectPath: string, method: "GET" | "HEAD" | "DELETE"): Promise<string> {
+    if (!objectPath.startsWith("/objects/")) throw new ObjectNotFoundError();
+    const entity = objectPath.slice("/objects/".length);
+    if (!/^uploads\/[a-f0-9-]{36}$/i.test(entity)) throw new ObjectNotFoundError();
+    const { bucketName, objectName } = parseObjectPath(`${this.getPrivateObjectDir()}/${entity}`);
+    return signObjectURL({ bucketName, objectName, method, ttlSec: 120 });
   }
 
   normalizeObjectEntityPath(rawPath: string): string {

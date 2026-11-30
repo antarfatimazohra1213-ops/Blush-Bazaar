@@ -1,4 +1,4 @@
-- [Celestia store scope](celestia-scope.md) — In-place bilingual gaming boutique; Wisteria-inspired cream/blush styling, complete Arabic RTL, honest placeholders and WhatsApp orders.
+- [Celestia store scope](celestia-scope.md) — In-place bilingual gaming boutique; Wisteria-inspired cream/blush styling, RTL support, honest placeholders and private website checkout.
 - [Celestia wallet scope](celestia-wallet.md) — Wallet UI and routes are removed; preserve existing wallet records and schema unless asked otherwise.
 - [Game ID checks](celestia-player-ids.md) — Validate only documented identifier shape; avoid guessed length limits and state that no game-server lookup occurs.
 - [Regional top-up verification](celestia-regional-topups.md) — Separate a provider's customer-market storefront from explicit game-server compatibility before calling an ID route supported.

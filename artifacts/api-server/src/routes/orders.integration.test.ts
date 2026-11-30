@@ -106,6 +106,20 @@ test("saved customer orders expose private details and the full admin workflow",
   assert.deepEqual(pending.statusHistory.map((event) => event.status), ["pending"]);
 
   const proofBytes = Buffer.from("%PDF-1.7\nCelestia receipt test\n");
+  const wrongTokenUpload = await fetch(`${baseUrl}/orders/${created.reference}/payment-proof/upload-url`, {
+    method: "POST",
+    headers: {
+      "content-type": "application/json",
+      "X-Order-Access-Token": "C".repeat(created.trackingToken.length),
+      connection: "close",
+    },
+    body: JSON.stringify({
+      name: "receipt.pdf",
+      size: proofBytes.length,
+      contentType: "application/pdf",
+    }),
+  });
+  assert.equal(wrongTokenUpload.status, 404);
   const uploadTicketResponse = await fetch(`${baseUrl}/orders/${created.reference}/payment-proof/upload-url`, {
     method: "POST",
     headers: {
@@ -129,11 +143,6 @@ test("saved customer orders expose private details and the full admin workflow",
     body: proofBytes,
   });
   assert.ok(uploadedProof.ok, "the receipt uploads directly to private object storage");
-  const storedFile = await proofStorage.getObjectEntityFile(createdProofPath);
-  const [storedMetadata] = await storedFile.getMetadata();
-  assert.equal(Number(storedMetadata.size), proofBytes.length);
-  const [storedHeader] = await storedFile.download({ start: 0, end: proofBytes.length - 1 });
-  assert.equal(storedHeader.subarray(0, 5).toString("ascii"), "%PDF-");
   const completedProof = await fetch(`${baseUrl}/orders/${created.reference}/payment-proof/complete`, {
     method: "POST",
     headers: { "X-Order-Access-Token": created.trackingToken, connection: "close" },
