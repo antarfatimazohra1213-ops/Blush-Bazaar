@@ -123,6 +123,18 @@ export function submitCheckout(
   return { errors, message };
 }
 
+export async function copyCheckoutMessage(
+  message: string,
+  writeText: (value: string) => Promise<void>,
+): Promise<"ok" | "err"> {
+  try {
+    await writeText(message);
+    return "ok";
+  } catch {
+    return "err";
+  }
+}
+
 export default function Checkout() {
   const { t, lang } = useI18n();
   usePageMeta(t.meta.checkoutTitle, t.meta.checkoutDesc, t.meta.suffix);
@@ -183,7 +195,9 @@ export default function Checkout() {
 
   const doCopy = async () => {
     if (!message) return;
-    try { await navigator.clipboard.writeText(message); setCopy("ok"); window.setTimeout(() => setCopy("idle"), 2500); } catch { setCopy("err"); }
+    const result = await copyCheckoutMessage(message, (value) => navigator.clipboard.writeText(value));
+    setCopy(result);
+    if (result === "ok") window.setTimeout(() => setCopy("idle"), 2500);
   };
 
   if (lines.length === 0) return <EmptyState title={t.checkout.empty} body={t.checkout.emptyBody} cta={t.cart.browse} testId="empty-checkout" />;

@@ -9,6 +9,7 @@ import type { ResolvedLine } from "@/lib/cart";
 import {
   buildMessage,
   checkoutCartSignature,
+  copyCheckoutMessage,
   createCheckoutEditHandler,
   invalidateCheckoutForCartChange,
   submitCheckout,
@@ -141,6 +142,36 @@ test("checkout opens WhatsApp for valid account details", () => {
   assert.ok(result.message);
   assert.equal(openedUrls.length, 1);
   assert.match(openedUrls[0]!, /^https:\/\/wa\.me\//);
+});
+
+test("copy failure shows recovery feedback and retry copies the current order", async () => {
+  const copied: string[] = [];
+  let copyState: "idle" | "ok" | "err" = "idle";
+  let currentMessage = buildMessage(lines, account, checkoutAcct(), totals, en, "en");
+
+  copyState = await copyCheckoutMessage(currentMessage, async () => {
+    throw new Error("Clipboard unavailable");
+  });
+
+  assert.equal(copyState, "err");
+  assert.equal(copyState === "err" ? en.checkout.copyFail : "", en.checkout.copyFail);
+
+  currentMessage = buildMessage(
+    lines,
+    { ...account, name: "Updated Customer" },
+    checkoutAcct(),
+    totals,
+    en,
+    "en",
+  );
+  copyState = await copyCheckoutMessage(currentMessage, async (value) => {
+    copied.push(value);
+  });
+
+  assert.equal(copyState, "ok");
+  assert.equal(copyState === "err" ? en.checkout.copyFail : "", "");
+  assert.deepEqual(copied, [currentMessage]);
+  assert.match(copied[0]!, /Name: Updated Customer/);
 });
 
 test("editing customer details clears the prepared request and rebuilds it with current values", () => {
