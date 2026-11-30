@@ -77,13 +77,13 @@ function Hero() {
           </p>
           <div className="relative mt-5">
             <Sparkle
-              className="hero-heading-sparkle hero-heading-sparkle--left pointer-events-none absolute -start-4 top-[36%] h-3 w-3 text-[hsl(var(--primary))]"
+              className="hero-heading-sparkle hero-heading-sparkle--left pointer-events-none absolute -start-6 top-[36%] h-6 w-6 text-[hsl(var(--primary))] md:-start-8 md:h-8 md:w-8"
             />
             <Sparkle
-              className="hero-heading-sparkle hero-heading-sparkle--upper pointer-events-none absolute -end-4 top-0 h-4 w-4 text-[hsl(var(--rose))]"
+              className="hero-heading-sparkle hero-heading-sparkle--upper pointer-events-none absolute -end-6 top-0 h-6 w-6 text-[hsl(var(--rose))] md:-end-8 md:h-8 md:w-8"
             />
             <Sparkle
-              className="hero-heading-sparkle hero-heading-sparkle--lower pointer-events-none absolute -end-1 bottom-[8%] h-2.5 w-2.5 text-[hsl(var(--primary))]"
+              className="hero-heading-sparkle hero-heading-sparkle--lower pointer-events-none absolute -end-6 bottom-[8%] h-5 w-5 text-[hsl(var(--primary))] md:h-6 md:w-6"
             />
             <h1 className="rise text-[2.6rem] italic leading-[1.05] sm:text-6xl md:text-[4.1rem] rtl:not-italic" style={{ animationDelay: "60ms" }} data-testid="text-hero-title">
               {t.hero.title}

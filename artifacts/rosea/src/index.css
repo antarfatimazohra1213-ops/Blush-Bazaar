@@ -461,8 +461,8 @@ body::after { content:''; position:fixed; inset:0; pointer-events:none; z-index:
 .hero-heading-sparkle--upper { animation-delay: 1.4s; animation-duration: 6.1s; }
 .hero-heading-sparkle--lower { animation-delay: 2.8s; animation-duration: 5.7s; }
 @keyframes hero-heading-sparkle-float {
-  0%,100% { opacity: .38; transform: translateY(0) scale(.88); }
-  50% { opacity: .88; transform: translateY(-3px) scale(1); }
+  0%,100% { opacity: .45; transform: translateY(0) scale(.9); }
+  50% { opacity: 1; transform: translateY(-5px) scale(1.04); }
 }
 .loading-sparkle { animation: celestia-loading-sparkle 1.8s ease-in-out infinite; }
 @keyframes celestia-loading-sparkle {
