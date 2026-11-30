@@ -4,7 +4,7 @@ import type { Lang } from "@/lib/i18n";
 import { amountLabel, normalizeDzPhone } from "@/lib/format";
 import { normalizePlayerId, normalizeServerValue } from "@/lib/player-id-validation";
 
-type CheckoutFields = { name: string; phone: string; note: string };
+type CheckoutFields = { phone: string; note: string };
 type AccountFields = { id: string; server: string; platform: string };
 type AccountMap = Record<string, AccountFields>;
 
@@ -15,11 +15,10 @@ export function buildCustomerOrderInput(
   totals: { known: number; unpriced: number; total: number | null },
   lang: Lang,
 ): CustomerOrderInput {
-  const customerPhone = normalizeDzPhone(fields.phone);
-  if (!customerPhone) throw new Error("invalid_phone");
+  const customerPhone = normalizeDzPhone(fields.phone) ?? "";
 
   return {
-    customerName: fields.name.trim(),
+    customerName: "Customer",
     customerPhone,
     items: lines.map((line) => {
       const account = accounts[line.key] ?? { id: "", server: "", platform: "" };

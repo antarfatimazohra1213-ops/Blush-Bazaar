@@ -24,7 +24,7 @@ export const HealthCheckResponse = zod.object({
 export const createCustomerOrderBodyCustomerNameMin = 2;
 export const createCustomerOrderBodyCustomerNameMax = 80;
 
-export const createCustomerOrderBodyCustomerPhoneMin = 8;
+export const createCustomerOrderBodyCustomerPhoneMin = 0;
 export const createCustomerOrderBodyCustomerPhoneMax = 24;
 
 export const createCustomerOrderBodyItemsItemGameSlugMax = 80;

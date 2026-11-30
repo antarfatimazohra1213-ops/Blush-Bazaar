@@ -232,7 +232,7 @@ components:
           maxLength: 80
         customerPhone:
           type: string
-          minLength: 8
+          minLength: 0
           maxLength: 24
         items:
           type: array

@@ -4,6 +4,7 @@ import { GAMES } from "@/data/catalog";
 import { ar, en } from "@/lib/dict";
 import { normalizeDzPhone } from "@/lib/format";
 import { isPlayerIdValid } from "@/lib/player-id-validation";
+import { buildCustomerOrderInput } from "@/lib/order-request";
 import type { Lang } from "@/lib/i18n";
 import type { ResolvedLine } from "@/lib/cart";
 import {
@@ -11,9 +12,11 @@ import {
   checkoutCartSignature,
   copyCheckoutMessage,
   createCheckoutEditHandler,
+  getOrderChannelUrl,
   invalidateCheckoutForCartChange,
-  submitCheckout,
+  prepareCheckout,
 } from "./checkout";
+import { SOCIAL } from "@/config";
 
 const game = GAMES.find((candidate) => candidate.slug === "genshin-impact");
 assert.ok(game, "Genshin Impact must exist in the catalog");
@@ -28,7 +31,7 @@ const lines: ResolvedLine[] = [{
   unit: null,
   lineTotal: null,
 }];
-const account = { name: "Test Player", phone: "0551 23 45 67", note: "" };
+const account = { phone: "0551 23 45 67", note: "" };
 const totals = { known: 0, unpriced: 1, total: null };
 const checkoutAcct = (id = "712345678") => ({
   [lines[0]!.key]: { id, server: "Europe", platform: "" },
@@ -73,20 +76,18 @@ for (const { name, input } of phoneDigitCases) {
     test(`checkout accepts ${name} phone numbers in ${language} and prepares an ASCII WhatsApp number`, () => {
       assert.equal(normalizeDzPhone(input), "0551234567");
 
-      const openedUrls: string[] = [];
-      const result = submitCheckout(
+      const result = prepareCheckout(
         { ...account, phone: input },
         lines,
         checkoutAcct(),
         totals,
         dictionary,
         lang,
-        (url) => openedUrls.push(url),
       );
 
       assert.deepEqual(result.errors, {});
       assert.ok(result.message?.includes(`${dictionary.checkout.msg.phone}: 0551234567`));
-      assert.equal(new URL(openedUrls[0]!).searchParams.get("text"), result.message);
+      assert.equal(new URL(getOrderChannelUrl("whatsapp", result.message!)!).searchParams.get("text"), result.message);
       assert.doesNotMatch(result.message ?? "", /[٠-٩۰-۹]/);
     });
   }
@@ -105,43 +106,103 @@ const secretCases = [
 
 for (const { field, input, language, dictionary } of secretCases) {
   test(`checkout blocks secret-like ${field} text (${language}: ${input.split(":")[0]}) before opening WhatsApp`, () => {
-    const openedUrls: string[] = [];
     const fields = {
       ...account,
       ...(field === "note" ? { note: input } : {}),
     };
-    const result = submitCheckout(
+    const result = prepareCheckout(
       fields,
       lines,
       checkoutAcct(field === "id" ? input : undefined),
       totals,
       dictionary,
       language satisfies Lang,
-      (url) => openedUrls.push(url),
     );
 
     assert.ok(result.errors[field === "id" ? "id-0" : "note"]);
     assert.equal(result.message, undefined);
-    assert.deepEqual(openedUrls, []);
   });
 }
 
-test("checkout opens WhatsApp for valid account details", () => {
-  const openedUrls: string[] = [];
-  const result = submitCheckout(
+test("WhatsApp destination includes the prepared order message", () => {
+  const result = prepareCheckout(
     account,
     lines,
     checkoutAcct(),
     totals,
     en,
     "en",
-    (url) => openedUrls.push(url),
   );
 
   assert.deepEqual(result.errors, {});
   assert.ok(result.message);
-  assert.equal(openedUrls.length, 1);
-  assert.match(openedUrls[0]!, /^https:\/\/wa\.me\//);
+  assert.match(getOrderChannelUrl("whatsapp", result.message!)!, /^https:\/\/wa\.me\//);
+});
+
+test("phone number is optional, but invalid entered phone numbers are rejected", () => {
+  const noPhone = prepareCheckout(
+    { phone: "", note: "" },
+    lines,
+    checkoutAcct(),
+    totals,
+    en,
+    "en",
+  );
+  assert.deepEqual(noPhone.errors, {});
+  assert.doesNotMatch(noPhone.message ?? "", /Phone:/);
+  assert.doesNotMatch(noPhone.message ?? "", /Name:/);
+
+  const invalidPhone = prepareCheckout(
+    { phone: "123", note: "" },
+    lines,
+    checkoutAcct(),
+    totals,
+    en,
+    "en",
+  );
+  assert.equal(invalidPhone.errors.phone, en.checkout.errPhone);
+});
+
+test("game Player ID and required server stay required when phone is empty", () => {
+  const result = prepareCheckout(
+    { phone: "", note: "" },
+    lines,
+    {},
+    totals,
+    en,
+    "en",
+  );
+  assert.ok(result.errors["id-0"]);
+  assert.ok(result.errors["server-0"]);
+});
+
+test("order API payload omits the customer's name and permits an empty phone", () => {
+  const payload = buildCustomerOrderInput(
+    { phone: "", note: "" },
+    lines,
+    checkoutAcct(),
+    totals,
+    "en",
+  );
+  assert.equal(payload.customerName, "Customer");
+  assert.equal(payload.customerPhone, "");
+  assert.equal(payload.items[0]?.playerId, "712345678");
+  assert.equal(payload.items[0]?.server, "Europe");
+});
+
+test("each order channel uses its configured destination", () => {
+  const message = "order details";
+  const whatsappUrl = new URL(getOrderChannelUrl("whatsapp", message)!);
+  assert.equal(whatsappUrl.hostname, "wa.me");
+  assert.equal(whatsappUrl.searchParams.get("text"), message);
+  assert.ok(SOCIAL.facebook);
+  assert.ok(SOCIAL.instagram);
+  assert.equal(new URL(SOCIAL.facebook).hostname, "www.facebook.com");
+  assert.equal(new URL(SOCIAL.facebook).protocol, "https:");
+  assert.equal(new URL(SOCIAL.instagram).hostname, "www.instagram.com");
+  assert.equal(new URL(SOCIAL.instagram).protocol, "https:");
+  assert.equal(getOrderChannelUrl("facebook", message), SOCIAL.facebook);
+  assert.equal(getOrderChannelUrl("instagram", message), SOCIAL.instagram);
 });
 
 test("copy failure shows recovery feedback and retry copies the current order", async () => {
@@ -158,7 +219,7 @@ test("copy failure shows recovery feedback and retry copies the current order", 
 
   currentMessage = buildMessage(
     lines,
-    { ...account, name: "Updated Customer" },
+    { ...account, note: "Please confirm this request" },
     checkoutAcct(),
     totals,
     en,
@@ -171,7 +232,7 @@ test("copy failure shows recovery feedback and retry copies the current order", 
   assert.equal(copyState, "ok");
   assert.equal(copyState === "err" ? en.checkout.copyFail : "", "");
   assert.deepEqual(copied, [currentMessage]);
-  assert.match(copied[0]!, /Name: Updated Customer/);
+  assert.match(copied[0]!, /Notes: Please confirm this request/);
 });
 
 test("editing customer details clears the prepared request and rebuilds it with current values", () => {
@@ -180,7 +241,6 @@ test("editing customer details clears the prepared request and rebuilds it with 
   let copyState: "idle" | "ok" = "ok";
   const invalidate = () => { preparedMessage = null; copyState = "idle"; };
   const edits: Array<{ field: keyof typeof fields; value: string; expected: string }> = [
-    { field: "name", value: "Updated Customer", expected: "Name: Updated Customer" },
     { field: "phone", value: "0551 23 45 68", expected: "Phone: 0551234568" },
     { field: "note", value: "Please confirm the updated request", expected: "Notes: Please confirm the updated request" },
   ];

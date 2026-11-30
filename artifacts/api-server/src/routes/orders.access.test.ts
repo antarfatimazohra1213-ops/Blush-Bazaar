@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { once } from "node:events";
 import express from "express";
 import test from "node:test";
+import { CreateCustomerOrderBody } from "@workspace/api-zod";
 import { createRequireStoreAdmin } from "../middlewares/storeAdmin";
 import { createApiRouter } from "./index";
 
@@ -150,4 +151,28 @@ test("customer order creation rejects cross-origin requests and inconsistent tot
     }),
   });
   assert.equal(inconsistent.status, 400);
+});
+
+test("customer order contract accepts an empty optional phone number", () => {
+  const parsed = CreateCustomerOrderBody.safeParse({
+    customerName: "Customer",
+    customerPhone: "",
+    items: [{
+      gameSlug: "genshin-impact",
+      gameName: "Genshin Impact",
+      itemLabel: "Blessing",
+      quantity: 1,
+      playerId: "712345678",
+      server: "Europe",
+      platform: null,
+      unitDzd: 1000,
+      lineTotalDzd: 1000,
+    }],
+    knownSubtotalDzd: 1000,
+    requestedTotalDzd: 1000,
+    unpricedCount: 0,
+    note: "",
+    website: "",
+  });
+  assert.equal(parsed.success, true);
 });

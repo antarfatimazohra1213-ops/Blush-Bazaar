@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Link } from "wouter";
 import { Copy, RotateCcw, ShieldCheck } from "lucide-react";
-import { SiWhatsapp } from "react-icons/si";
+import { SiFacebook, SiInstagram, SiWhatsapp } from "react-icons/si";
+import { createCustomerOrder } from "@workspace/api-client-react";
 import { useCart, type ResolvedLine } from "@/lib/cart";
 import { useI18n, type Lang } from "@/lib/i18n";
 import type { Dict } from "@/lib/dict";
@@ -9,7 +10,8 @@ import { amountLabel, formatDZD, normalizeDzPhone, priceLabel, usePageMeta } fro
 import { PageHead } from "@/components/shop/page-head";
 import { TotalsList } from "@/components/shop/totals";
 import { EmptyState } from "./cart";
-import { img, waLink } from "@/config";
+import { img, SOCIAL, waLink } from "@/config";
+import { buildCustomerOrderInput, buildOrderTrackingPath } from "@/lib/order-request";
 import {
   getPlayerIdRule,
   getTextServerRule,
@@ -19,9 +21,11 @@ import {
   normalizeServerValue,
 } from "@/lib/player-id-validation";
 
-type Fields = { name: string; phone: string; note: string };
+type Fields = { phone: string; note: string };
 type Acct = { id: string; server: string; platform: string };
 type Errors = Record<string, string | undefined>;
+type OrderChannel = "whatsapp" | "facebook" | "instagram";
+type CreatedRequest = { reference: string; trackingPath: string };
 
 export function createCheckoutEditHandler<T>(
   update: (value: T) => void,
@@ -55,8 +59,7 @@ const SECRET = /password|passcode|mot de passe|otp|token|كلمة (?:ال)?(?:م
 
 function validate(f: Fields, lines: ResolvedLine[], acct: Record<string, Acct>, t: Dict, lang: Lang): Errors {
   const e: Errors = {};
-  if (f.name.trim().length < 2) e.name = t.checkout.errName;
-  if (!normalizeDzPhone(f.phone)) e.phone = t.checkout.errPhone;
+  if (f.phone.trim() && !normalizeDzPhone(f.phone)) e.phone = t.checkout.errPhone;
   lines.forEach((l, i) => {
     const a = acct[l.key] ?? { id: "", server: "", platform: "" };
     if (!a.id.trim()) e[`id-${i}`] = t.checkout.errId(l.game.accountLabel[lang]);
@@ -84,7 +87,15 @@ function fieldDisplay(gameSlug: string, s: NonNullable<ResolvedLine["game"]["ser
   return normalizeServerValue(gameSlug, s, value);
 }
 
-export function buildMessage(lines: ResolvedLine[], f: Fields, acct: Record<string, Acct>, totals: { known: number; unpriced: number; total: number | null }, t: Dict, lang: Lang) {
+export function buildMessage(
+  lines: ResolvedLine[],
+  f: Fields,
+  acct: Record<string, Acct>,
+  totals: { known: number; unpriced: number; total: number | null },
+  t: Dict,
+  lang: Lang,
+  reference?: string,
+) {
   const m = t.checkout.msg;
   const out = [m.hello, ""];
   lines.forEach((l, i) => {
@@ -100,27 +111,45 @@ export function buildMessage(lines: ResolvedLine[], f: Fields, acct: Record<stri
     if (totals.known > 0) out.push(`${m.known}: ${formatDZD(totals.known, lang)}`);
     out.push(m.unpriced(totals.unpriced), `${m.total}: ${m.tbc}`);
   } else if (totals.total !== null) out.push(`${m.total}: ${formatDZD(totals.total, lang)}`);
-  out.push(m.status, "", m.customer, `${m.name}: ${f.name.trim()}`, `${m.phone}: ${normalizeDzPhone(f.phone)}`);
+  out.push(m.status);
+  if (reference) out.push(`${m.reference}: ${reference}`);
+  out.push("", m.contact);
+  const phone = normalizeDzPhone(f.phone);
+  if (phone) out.push(`${m.phone}: ${phone}`);
   if (f.note.trim()) out.push(`${m.notes}: ${f.note.trim()}`);
   out.push("", m.outro);
   return out.join("\n");
 }
 
-export function submitCheckout(
+export function prepareCheckout(
   f: Fields,
   lines: ResolvedLine[],
   acct: Record<string, Acct>,
   totals: { known: number; unpriced: number; total: number | null },
   t: Dict,
   lang: Lang,
-  openWhatsApp: (url: string) => void,
 ): { errors: Errors; message?: string } {
   const errors = validate(f, lines, acct, t, lang);
   if (Object.values(errors).some(Boolean)) return { errors };
+  return { errors, message: buildMessage(lines, f, acct, totals, t, lang) };
+}
 
-  const message = buildMessage(lines, f, acct, totals, t, lang);
-  openWhatsApp(waLink(message));
-  return { errors, message };
+export function getOrderChannelUrl(channel: OrderChannel, message: string): string | null {
+  if (channel === "whatsapp") return waLink(message);
+  return SOCIAL[channel];
+}
+
+function apiErrorStatus(error: unknown): number {
+  if (error && typeof error === "object" && "status" in error) return Number(error.status) || 0;
+  return 0;
+}
+
+function apiErrorCode(error: unknown): string {
+  if (!error || typeof error !== "object" || !("data" in error)) return "";
+  const data = error.data;
+  return data && typeof data === "object" && "error" in data && typeof data.error === "string"
+    ? data.error
+    : "";
 }
 
 export async function copyCheckoutMessage(
@@ -139,19 +168,26 @@ export default function Checkout() {
   const { t, lang } = useI18n();
   usePageMeta(t.meta.checkoutTitle, t.meta.checkoutDesc, t.meta.suffix);
   const { lines, knownSubtotal, unpricedCount, total } = useCart();
-  const [f, setF] = useState<Fields>({ name: "", phone: "", note: "" });
+  const [f, setF] = useState<Fields>({ phone: "", note: "" });
   const [acct, setAcct] = useState<Record<string, Acct>>({});
   const [errors, setErrors] = useState<Errors>({});
   const [touched, setTouched] = useState<Record<string, boolean>>({});
   const [message, setMessage] = useState<string | null>(null);
   const [copy, setCopy] = useState<"idle" | "ok" | "err">("idle");
+  const [preparedChannel, setPreparedChannel] = useState<OrderChannel | null>(null);
+  const [tracking, setTracking] = useState<CreatedRequest | null>(null);
+  const [submittingChannel, setSubmittingChannel] = useState<OrderChannel | null>(null);
+  const [submissionError, setSubmissionError] = useState("");
 
   // Invalidate a prepared message whenever the cart or language changes (inputs handled in setters).
   const sig = checkoutCartSignature(lines, lang);
   const firstSig = useRef(sig);
+  const requestRevision = useRef(0);
   useEffect(() => {
     const changed = invalidateCheckoutForCartChange(firstSig.current, sig, () => {
+      requestRevision.current += 1;
       setMessage(null);
+      setPreparedChannel(null);
       setCopy("idle");
     });
     if (!changed) return;
@@ -162,7 +198,13 @@ export default function Checkout() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [sig]);
 
-  const invalidate = () => { setMessage(null); setCopy("idle"); };
+  const invalidate = () => {
+    requestRevision.current += 1;
+    setMessage(null);
+    setPreparedChannel(null);
+    setSubmissionError("");
+    setCopy("idle");
+  };
   const touch = (k: string) => { if (errors[k]) setErrors((p) => ({ ...p, [k]: undefined })); invalidate(); };
   const blur = (k: string) => setTouched((p) => ({ ...p, [k]: true }));
   const set = (k: keyof Fields) => {
@@ -176,21 +218,83 @@ export default function Checkout() {
     return (e: { target: { value: string } }) => edit(e.target.value);
   };
 
-  const submit = (e: FormEvent) => {
-    e.preventDefault();
-    const result = submitCheckout(
+  const requestOrder = async (channel: OrderChannel) => {
+    setSubmissionError("");
+    const result = prepareCheckout(
       f,
       lines,
       acct,
       { known: knownSubtotal, unpriced: unpricedCount, total },
       t,
       lang,
-      (url) => window.open(url, "_blank", "noopener,noreferrer"),
     );
     setErrors(result.errors);
     const first = Object.keys(result.errors).find((k) => result.errors[k]);
     if (first) { document.getElementById(`co-${first}`)?.focus(); return; }
-    setMessage(result.message ?? null); setCopy("idle");
+    if (channel !== "whatsapp" && !SOCIAL[channel]) {
+      setSubmissionError(t.checkout.channelUnavailable);
+      return;
+    }
+
+    setSubmissionError("");
+    setMessage(null);
+    setPreparedChannel(null);
+    setCopy("idle");
+    const requestVersion = requestRevision.current;
+    const requestSignature = sig;
+    const popup = window.open("about:blank", "_blank");
+    if (popup) popup.opener = null;
+    setSubmittingChannel(channel);
+
+    try {
+      const created = await createCustomerOrder(buildCustomerOrderInput(
+        f,
+        lines,
+        acct,
+        { known: knownSubtotal, unpriced: unpricedCount, total },
+        lang,
+      ));
+      const trackingPath = buildOrderTrackingPath(created.reference, created.trackingToken);
+      setTracking({ reference: created.reference, trackingPath });
+
+      if (requestVersion !== requestRevision.current || requestSignature !== firstSig.current) {
+        if (popup && !popup.closed) popup.close();
+        setSubmissionError(t.checkout.requestChanged);
+        return;
+      }
+
+      const readyMessage = buildMessage(
+        lines,
+        f,
+        acct,
+        { known: knownSubtotal, unpriced: unpricedCount, total },
+        t,
+        lang,
+        created.reference,
+      );
+      setMessage(readyMessage);
+      setPreparedChannel(channel);
+
+      const destination = getOrderChannelUrl(channel, readyMessage);
+      if (popup && destination && !popup.closed) popup.location.href = destination;
+      if (channel !== "whatsapp") {
+        setCopy(await copyCheckoutMessage(readyMessage, (value) => navigator.clipboard.writeText(value)));
+      }
+    } catch (cause) {
+      if (popup && !popup.closed) popup.close();
+      setSubmissionError(
+        apiErrorStatus(cause) === 429 || apiErrorCode(cause) === "too_many_orders"
+          ? t.orders.rateLimitError
+          : t.orders.createError,
+      );
+    } finally {
+      setSubmittingChannel(null);
+    }
+  };
+
+  const submit = (e: FormEvent) => {
+    e.preventDefault();
+    void requestOrder("whatsapp");
   };
 
   const doCopy = async () => {
@@ -205,6 +309,7 @@ export default function Checkout() {
   const ctl = (k: string, extra = "") => ({
     id: `co-${k}`, "aria-invalid": !!errors[k], "aria-describedby": errors[k] ? `co-${k}-err` : undefined,
     "data-testid": `input-${k}`, className: `${inputCls} ${errors[k] ? "border-destructive" : "border-input"} ${extra}`,
+    disabled: Boolean(submittingChannel),
   });
   const err = (k: string) => errors[k] && <p id={`co-${k}-err`} role="alert" className="mt-1.5 text-xs font-semibold text-destructive">{errors[k]}</p>;
   const hasErr = Object.values(errors).some(Boolean);
@@ -217,8 +322,13 @@ export default function Checkout() {
           <section className="soft-card rounded-[1.8rem] p-5 md:p-6">
             <h2 className="text-2xl">{t.checkout.details}</h2>
             <div className="mt-4 grid gap-5 sm:grid-cols-2">
-              <div><label htmlFor="co-name" className="text-sm font-bold">{t.checkout.name}</label><input {...ctl("name")} autoComplete="name" placeholder={t.checkout.namePh} value={f.name} onChange={set("name")} />{err("name")}</div>
-              <div><label htmlFor="co-phone" className="text-sm font-bold">{t.checkout.phone}</label><input {...ctl("phone")} dir="ltr" type="tel" inputMode="tel" autoComplete="tel" placeholder={t.checkout.phonePh} value={f.phone} onChange={set("phone")} style={{ textAlign: lang === "ar" ? "right" : "left" }} />{err("phone")}</div>
+              <div className="sm:col-span-2">
+                <label htmlFor="co-phone" className="text-sm font-bold">
+                  {t.checkout.phone} <span className="font-normal text-muted-foreground">{t.checkout.optional}</span>
+                </label>
+                <input {...ctl("phone")} dir="ltr" type="tel" inputMode="tel" autoComplete="tel" placeholder={t.checkout.phonePh} value={f.phone} onChange={set("phone")} style={{ textAlign: lang === "ar" ? "right" : "left" }} />
+                {err("phone")}
+              </div>
             </div>
           </section>
 
@@ -373,16 +483,57 @@ export default function Checkout() {
           </div>
           <p className="text-xs text-muted-foreground">{t.checkout.privacy}</p>
           {hasErr && <p role="alert" className="rounded-xl bg-destructive/10 p-3 text-sm font-semibold text-destructive" data-testid="status-form-errors">{t.checkout.errSummary}</p>}
-          <button type="submit" data-testid="button-send-whatsapp" className="btn-rose flex h-14 w-full items-center justify-center gap-2 rounded-full font-bold transition hover:-translate-y-0.5 active:scale-[0.99]">
-            <SiWhatsapp className="h-5 w-5" /> {t.checkout.submit}
-          </button>
+          <section aria-labelledby="order-channel-title">
+            <h2 id="order-channel-title" className="text-lg font-bold text-[hsl(var(--wine))]">{t.checkout.channelTitle}</h2>
+            <p className="mt-1 text-xs text-muted-foreground">{t.checkout.channelHint}</p>
+            <div className="mt-3 grid gap-3 sm:grid-cols-3">
+              <button type="submit" disabled={Boolean(submittingChannel)} data-testid="button-order-request-whatsapp"
+                className="btn-rose flex min-h-12 items-center justify-center gap-2 rounded-full px-4 font-bold transition hover:-translate-y-0.5 active:scale-[0.99] disabled:pointer-events-none disabled:opacity-60">
+                {submittingChannel === "whatsapp" ? t.checkout.preparing : <><SiWhatsapp className="h-5 w-5" />{t.contact.whatsapp}</>}
+              </button>
+              <button type="button" disabled={Boolean(submittingChannel) || !SOCIAL.facebook} onClick={() => void requestOrder("facebook")}
+                data-testid="button-order-request-facebook"
+                className="btn-outline flex min-h-12 items-center justify-center gap-2 rounded-full px-4 font-bold transition hover:-translate-y-0.5 active:scale-[0.99] disabled:pointer-events-none disabled:opacity-60">
+                {submittingChannel === "facebook" ? t.checkout.preparing : <><SiFacebook className="h-5 w-5" />{t.contact.facebook}</>}
+              </button>
+              <button type="button" disabled={Boolean(submittingChannel) || !SOCIAL.instagram} onClick={() => void requestOrder("instagram")}
+                data-testid="button-order-request-instagram"
+                className="btn-outline flex min-h-12 items-center justify-center gap-2 rounded-full px-4 font-bold transition hover:-translate-y-0.5 active:scale-[0.99] disabled:pointer-events-none disabled:opacity-60">
+                {submittingChannel === "instagram" ? t.checkout.preparing : <><SiInstagram className="h-5 w-5" />{t.contact.instagram}</>}
+              </button>
+            </div>
+            {(!SOCIAL.facebook || !SOCIAL.instagram) && (
+              <p className="mt-2 text-xs text-muted-foreground">{t.checkout.channelUnavailable}</p>
+            )}
+          </section>
+          {submissionError && <p role="alert" className="rounded-xl bg-destructive/10 p-3 text-sm font-semibold text-destructive" data-testid="status-order-request-error">{submissionError}</p>}
+
+          {tracking && (
+            <div className="soft-card rounded-2xl p-4" role="status" data-testid="status-order-tracking">
+              <p className="text-sm font-semibold text-[hsl(var(--wine))]">{t.checkout.requestSaved}</p>
+              <p className="mt-1 text-xs text-muted-foreground">{t.orders.orderReference}: <bdi dir="ltr">{tracking.reference}</bdi></p>
+              <Link href={tracking.trackingPath} className="mt-3 inline-flex text-sm font-bold text-[hsl(var(--rose))]" data-testid="link-order-status">
+                {t.orders.statusLinkLabel} →
+              </Link>
+            </div>
+          )}
 
           {message && (
-            <div className="rise rounded-[1.8rem] border border-primary/50 bg-secondary p-5 md:p-6" role="status" data-testid="status-whatsapp">
+            <div className="rise rounded-[1.8rem] border border-primary/50 bg-secondary p-5 md:p-6" role="status" data-testid="status-order-request">
               <p className="font-serif text-2xl text-[hsl(var(--wine))]">{t.checkout.readyTitle}</p>
-              <p className="mt-1 text-sm text-muted-foreground">{t.checkout.readyBody}</p>
+              <p className="mt-1 text-sm text-muted-foreground">
+                {preparedChannel === "whatsapp"
+                  ? t.checkout.readyWhatsApp
+                  : t.checkout.readySocial(t.contact[preparedChannel ?? "facebook"], copy === "ok")}
+              </p>
               <div className="mt-4 flex flex-wrap gap-2">
-                <a href={waLink(message)} target="_blank" rel="noopener noreferrer" data-testid="link-reopen-whatsapp" className="btn-rose inline-flex items-center gap-2 rounded-full px-5 py-2.5 text-sm font-bold"><RotateCcw className="h-4 w-4" /> {t.checkout.reopen}</a>
+                {preparedChannel && getOrderChannelUrl(preparedChannel, message) && (
+                  <a href={getOrderChannelUrl(preparedChannel, message)!} target="_blank" rel="noopener noreferrer"
+                    data-testid={`link-reopen-${preparedChannel}`}
+                    className="btn-rose inline-flex items-center gap-2 rounded-full px-5 py-2.5 text-sm font-bold">
+                    <RotateCcw className="h-4 w-4" /> {t.checkout.openChannel(t.contact[preparedChannel])}
+                  </a>
+                )}
                 <button type="button" onClick={doCopy} data-testid="button-copy-order" className="btn-outline inline-flex items-center gap-2 rounded-full px-5 py-2.5 text-sm font-bold"><Copy className="h-4 w-4" /> {copy === "ok" ? t.checkout.copied : t.checkout.copy}</button>
               </div>
               <p aria-live="polite" className="mt-2 text-xs font-semibold text-destructive">{copy === "err" ? t.checkout.copyFail : ""}</p>

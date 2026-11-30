@@ -161,7 +161,7 @@ export default function AdminOrdersPage() {
 
               <dl className="mt-5 grid gap-x-6 gap-y-3 text-sm sm:grid-cols-2">
                 <div><dt className="text-xs text-muted-foreground">{t.orders.customer}</dt><dd className="mt-0.5 font-semibold">{order.customerName}</dd></div>
-                <div><dt className="text-xs text-muted-foreground">{t.orders.phone}</dt><dd className="mt-0.5 font-semibold" dir="ltr">{order.customerPhone}</dd></div>
+                <div><dt className="text-xs text-muted-foreground">{t.orders.phone}</dt><dd className="mt-0.5 font-semibold" dir="ltr">{order.customerPhone || t.orders.phoneNotProvided}</dd></div>
                 <div>
                   <dt className="text-xs text-muted-foreground">{t.orders.requestedEstimate}</dt>
                   <dd className="mt-0.5 font-semibold">{order.requestedTotalDzd === null ? t.cart.tbc : formatDZD(order.requestedTotalDzd, lang)}</dd>

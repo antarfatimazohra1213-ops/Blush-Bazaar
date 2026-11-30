@@ -14,7 +14,7 @@ export interface CustomerOrderInput {
      */
   customerName: string;
   /**
-     * @minLength 8
+     * @minLength 0
      * @maxLength 24
      */
   customerPhone: string;
