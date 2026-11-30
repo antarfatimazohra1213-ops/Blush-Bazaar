@@ -79,6 +79,23 @@ function buildMessage(lines: ResolvedLine[], f: Fields, acct: Record<string, Acc
   return out.join("\n");
 }
 
+export function submitCheckout(
+  f: Fields,
+  lines: ResolvedLine[],
+  acct: Record<string, Acct>,
+  totals: { known: number; unpriced: number; total: number | null },
+  t: Dict,
+  lang: Lang,
+  openWhatsApp: (url: string) => void,
+): { errors: Errors; message?: string } {
+  const errors = validate(f, lines, acct, t, lang);
+  if (Object.values(errors).some(Boolean)) return { errors };
+
+  const message = buildMessage(lines, f, acct, totals, t, lang);
+  openWhatsApp(waLink(message));
+  return { errors, message };
+}
+
 export default function Checkout() {
   const { t, lang } = useI18n();
   usePageMeta(t.meta.checkoutTitle, t.meta.checkoutDesc, t.meta.suffix);
@@ -113,13 +130,19 @@ export default function Checkout() {
 
   const submit = (e: FormEvent) => {
     e.preventDefault();
-    const errs = validate(f, lines, acct, t, lang);
-    setErrors(errs);
-    const first = Object.keys(errs).find((k) => errs[k]);
+    const result = submitCheckout(
+      f,
+      lines,
+      acct,
+      { known: knownSubtotal, unpriced: unpricedCount, total },
+      t,
+      lang,
+      (url) => window.open(url, "_blank", "noopener,noreferrer"),
+    );
+    setErrors(result.errors);
+    const first = Object.keys(result.errors).find((k) => result.errors[k]);
     if (first) { document.getElementById(`co-${first}`)?.focus(); return; }
-    const msg = buildMessage(lines, f, acct, { known: knownSubtotal, unpriced: unpricedCount, total }, t, lang);
-    setMessage(msg); setCopy("idle");
-    window.open(waLink(msg), "_blank", "noopener,noreferrer");
+    setMessage(result.message ?? null); setCopy("idle");
   };
 
   const doCopy = async () => {
