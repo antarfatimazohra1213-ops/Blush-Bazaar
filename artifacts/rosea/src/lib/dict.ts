@@ -111,8 +111,6 @@ export const en = {
     acceptedEmail: "Accepted email", completedEmail: "Completed email", emailDeliveryStatus: {
       not_started: "Not sent yet", not_configured: "Awaiting Resend setup", sending: "Sending", sent: "Sent", failed: "Failed", skipped: "No customer email",
     },
-    retryOrderEmail: "Retry email", retryingOrderEmail: "Retrying…",
-    orderEmailRetryError: "The order email could not be retried. Please try again.",
     orderEmailSettings: "Order email notifications",
     orderEmailAwaitingConfiguration: "Email notifications are disabled and awaiting Resend configuration. Delivery will stay off until a sender is verified and email sending is explicitly enabled.",
     orderEmailEnabled: "Resend order email notifications are configured and enabled.",
@@ -406,8 +404,6 @@ export const ar: Dict = {
     acceptedEmail: "رسالة قبول الطلب", completedEmail: "رسالة إكمال الطلب", emailDeliveryStatus: {
       not_started: "لم تُرسل بعد", not_configured: "بانتظار إعداد Resend", sending: "جارٍ الإرسال", sent: "تم الإرسال", failed: "فشل الإرسال", skipped: "لا يوجد بريد للعميل",
     },
-    retryOrderEmail: "إعادة الإرسال", retryingOrderEmail: "جارٍ إعادة المحاولة…",
-    orderEmailRetryError: "تعذّرت إعادة إرسال رسالة الطلب. حاول مجددًا.",
     orderEmailSettings: "إشعارات الطلب عبر البريد",
     orderEmailAwaitingConfiguration: "إشعارات البريد معطّلة وبانتظار إعداد Resend. سيظل الإرسال متوقفًا إلى أن يتم التحقق من عنوان المرسل وتفعيل الإشعارات صراحةً.",
     orderEmailEnabled: "إشعارات الطلب عبر Resend معدّة ومفعّلة.",

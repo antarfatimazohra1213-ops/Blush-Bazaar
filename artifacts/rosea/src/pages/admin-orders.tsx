@@ -3,8 +3,6 @@ import { Link } from "wouter";
 import { useClerk, useUser } from "@clerk/react";
 import {
   useGetAdminOrders,
-  useGetAdminOrderEmailSettings,
-  retryAdminOrderEmail,
   updateAdminOrderStatus,
   type CustomerOrderStatusValue,
 } from "@workspace/api-client-react";
@@ -64,10 +62,6 @@ export default function AdminOrdersPage() {
     query: { enabled: isLoaded && Boolean(user) },
     request: { cache: "no-store" },
   });
-  const emailSettings = useGetAdminOrderEmailSettings({
-    query: { enabled: isLoaded && Boolean(user), retry: false },
-    request: { cache: "no-store" },
-  });
   usePageMeta(t.meta.adminOrdersTitle, t.meta.adminOrdersDesc, t.meta.suffix);
 
   const changeStatus = async (id: string, next: CustomerOrderStatusValue) => {
@@ -92,19 +86,6 @@ export default function AdminOrdersPage() {
       setActionError(adminErrorStatus(error) === 409
         ? t.orders.invalidTransition
         : t.orders.updateError);
-    } finally {
-      setBusyId("");
-    }
-  };
-
-  const retryOrderEmail = async (id: string, event: "accepted" | "completed") => {
-    setBusyId(id);
-    setActionError("");
-    try {
-      await retryAdminOrderEmail(id, { event });
-      await queryClient.invalidateQueries({ queryKey: ["/api/admin/orders"] });
-    } catch {
-      setActionError(t.orders.orderEmailRetryError);
     } finally {
       setBusyId("");
     }
@@ -253,25 +234,12 @@ export default function AdminOrdersPage() {
                     { event: "accepted" as const, label: t.orders.acceptedEmail, status: order.acceptanceEmailStatus },
                     { event: "completed" as const, label: t.orders.completedEmail, status: order.completionEmailStatus },
                   ].map((email) => {
-                    const reached = email.event === "accepted"
-                      ? ["accepted", "processing", "completed"].includes(order.status)
-                      : order.status === "completed";
-                    const canRetry = reached && emailSettings.data?.enabled
-                      && (email.status === "failed" || email.status === "not_configured");
                     return (
-                      <div key={email.event} className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+                      <div key={email.event}>
                         <div>
                           <p className="text-xs text-muted-foreground">{email.label}</p>
                           <p className="mt-1 text-sm font-semibold">{t.orders.emailDeliveryStatus[email.status]}</p>
                         </div>
-                        {canRetry && (
-                          <button type="button" disabled={Boolean(busyId)}
-                            onClick={() => void retryOrderEmail(order.id, email.event)}
-                            className="btn-outline inline-flex min-h-10 w-fit items-center justify-center rounded-full px-4 text-sm font-bold disabled:opacity-60"
-                            data-testid={`button-retry-${email.event}-email-${order.id}`}>
-                            {busyId === order.id ? t.orders.retryingOrderEmail : t.orders.retryOrderEmail}
-                          </button>
-                        )}
                       </div>
                     );
                   })}
