@@ -32,7 +32,7 @@ const lines: ResolvedLine[] = [{
   unit: null,
   lineTotal: null,
 }];
-const account = { name: "Moonlight", phone: "0551 23 45 67", email: "", note: "", paymentTime: "12:34" };
+const account = { name: "Moonlight", phone: "0551 23 45 67", note: "", paymentTime: "12:34" };
 const totals = { known: 0, unpriced: 1, total: null };
 const checkoutAcct = (id = "712345678") => ({
   [lines[0]!.key]: { id, server: "Europe", platform: "" },
@@ -291,9 +291,9 @@ test("payment method is required before an order can be prepared", () => {
   }
 });
 
-test("order API payload saves the entered account name and permits an empty phone", () => {
+test("order API payload saves the account name, permits an empty phone, and omits customer email", () => {
   const payload = buildCustomerOrderInput(
-    { name: "  Moonlight  ", phone: "", email: "buyer@example.com", note: "", paymentTime: "12:34" },
+    { name: "  Moonlight  ", phone: "", note: "", paymentTime: "12:34" },
     lines,
     checkoutAcct(),
     totals,
@@ -302,7 +302,7 @@ test("order API payload saves the entered account name and permits an empty phon
   );
   assert.equal(payload.customerName, "Moonlight");
   assert.equal(payload.customerPhone, "");
-  assert.equal(payload.customerEmail, "buyer@example.com");
+  assert.equal(payload.customerEmail, undefined);
   assert.equal(payload.customerLanguage, "en");
   assert.equal(payload.paymentMethod, "binance");
   assert.equal(payload.paymentTime, "12:34");
@@ -312,17 +312,17 @@ test("order API payload saves the entered account name and permits an empty phon
   assert.equal(payload.items[0]?.gameNameAr, game.nameAr ?? game.name);
   assert.equal(payload.items[0]?.itemLabelAr, amountLabel(game, pkg, "ar"));
   const withoutEmail = buildCustomerOrderInput(
-    { name: "Moonlight", phone: "", email: "", note: "", paymentTime: "12:34" },
+    { name: "Moonlight", phone: "", note: "", paymentTime: "12:34" },
     lines,
     checkoutAcct(),
     totals,
     "en",
     "binance",
   );
-  assert.equal(withoutEmail.customerEmail, undefined, "email remains optional in the order API payload");
+  assert.equal(withoutEmail.customerEmail, undefined);
   assert.equal(withoutEmail.customerLanguage, "en");
   const arabicPayload = buildCustomerOrderInput(
-    { name: "Moonlight", phone: "", email: "", note: "", paymentTime: "12:34" },
+    { name: "Moonlight", phone: "", note: "", paymentTime: "12:34" },
     lines,
     checkoutAcct(),
     totals,
@@ -332,40 +332,13 @@ test("order API payload saves the entered account name and permits an empty phon
   assert.equal(arabicPayload.customerLanguage, "ar");
 });
 
-test("email is optional, validated when provided, and included in the order message", () => {
-  const omitted = prepareCheckout(
-    { ...account, email: "" },
-    lines,
-    checkoutAcct(),
-    totals,
-    en,
-    "en",
-    "binance",
-  );
-  assert.deepEqual(omitted.errors, {}, "customers can submit without entering an email address");
+test("checkout does not request or include a customer's personal email", () => {
+  const prepared = prepareCheckout(account, lines, checkoutAcct(), totals, en, "en", "binance");
+  assert.deepEqual(prepared.errors, {});
+  assert.doesNotMatch(prepared.message ?? "", /Email:|البريد الإلكتروني:/);
 
-  const invalid = prepareCheckout(
-    { ...account, email: "not-an-email" },
-    lines,
-    checkoutAcct(),
-    totals,
-    en,
-    "en",
-    "binance",
-  );
-  assert.equal(invalid.errors.email, en.checkout.errEmail);
-
-  const valid = prepareCheckout(
-    { ...account, email: "buyer@example.com" },
-    lines,
-    checkoutAcct(),
-    totals,
-    en,
-    "en",
-    "binance",
-  );
-  assert.equal(valid.errors.email, undefined);
-  assert.match(valid.message ?? "", /Email: buyer@example\.com/);
+  const payload = buildCustomerOrderInput(account, lines, checkoutAcct(), totals, "en", "binance");
+  assert.equal(payload.customerEmail, undefined);
 });
 
 test("payment time is required and validated in local 24-hour format", () => {
