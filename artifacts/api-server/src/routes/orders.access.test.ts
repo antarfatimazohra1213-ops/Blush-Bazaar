@@ -3,24 +3,30 @@ import { once } from "node:events";
 import express from "express";
 import test from "node:test";
 import { CreateCustomerOrderBody } from "@workspace/api-zod";
-import { createRequireStoreAdmin } from "../middlewares/storeAdmin";
+import { createRequireStoreAdmin, STORE_ADMIN_EMAILS } from "../middlewares/storeAdmin";
 import { createApiRouter } from "./index";
 import { isPaymentProofContentValid } from "./orders";
 
 function createAdminGuard() {
   return createRequireStoreAdmin({
     getUserId: (req) => req.get("x-test-user"),
-    getAdminEmail: () => "admin@example.test",
     getClient: () => ({
       users: {
         async getUser(userId) {
           const addressId = `${userId}-primary`;
+          const emailAddress = userId === "authorized-admin"
+            ? "antar.fatima.zohra1213@gmail.com"
+            : userId === "second-admin" || userId === "unverified-second-admin"
+              ? "celestia.crystals00@gmail.com"
+              : userId === "unlisted-admin"
+                ? "unlisted-admin@example.test"
+                : "customer@example.test";
           return {
             primaryEmailAddressId: addressId,
             emailAddresses: [{
               id: addressId,
-              emailAddress: userId === "authorized-admin" ? "admin@example.test" : "customer@example.test",
-              verification: { status: "verified" },
+              emailAddress,
+              verification: { status: userId === "unverified-second-admin" ? "unverified" : "verified" },
             }],
           };
         },
@@ -30,7 +36,11 @@ function createAdminGuard() {
   });
 }
 
-test("order administration is protected by the bound administrator check", async (t) => {
+test("both verified allowlisted administrators pass while other accounts are rejected", async (t) => {
+  assert.deepEqual(STORE_ADMIN_EMAILS, [
+    "antar.fatima.zohra1213@gmail.com",
+    "celestia.crystals00@gmail.com",
+  ]);
   const app = express();
   app.use(express.json());
   app.use(createApiRouter(createAdminGuard()));
@@ -74,7 +84,22 @@ test("order administration is protected by the bound administrator check", async
   const admin = await fetch(`${protectedUrls[0]}?page=0`, {
     headers: { "x-test-user": "authorized-admin", connection: "close" },
   });
-  assert.equal(admin.status, 400, "the verified, bound administrator passes the guard before query validation");
+  assert.equal(admin.status, 400, "the verified primary administrator passes the guard before query validation");
+
+  const secondAdmin = await fetch(`${protectedUrls[0]}?page=0`, {
+    headers: { "x-test-user": "second-admin", connection: "close" },
+  });
+  assert.equal(secondAdmin.status, 400, "the verified second administrator passes the same backend guard");
+
+  const unlistedAdmin = await fetch(protectedUrls[0], {
+    headers: { "x-test-user": "unlisted-admin", connection: "close" },
+  });
+  assert.equal(unlistedAdmin.status, 403, "an email outside the allowlist is rejected");
+
+  const unverifiedSecondAdmin = await fetch(protectedUrls[0], {
+    headers: { "x-test-user": "unverified-second-admin", connection: "close" },
+  });
+  assert.equal(unverifiedSecondAdmin.status, 403, "an unverified allowlisted address is rejected");
 });
 
 test("order tracking hides unknown orders when no private token is provided", async (t) => {

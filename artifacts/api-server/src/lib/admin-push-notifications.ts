@@ -8,7 +8,8 @@ import {
   type WebPushError,
 } from "web-push";
 import { db } from "@workspace/db";
-import { adminPushSubscriptions, adminPushVapidSettings, storeAdminBindings } from "@workspace/db/schema";
+import { adminPushSubscriptions, adminPushVapidSettings } from "@workspace/db/schema";
+import { getStoreClerkClient, STORE_ADMIN_EMAILS } from "../middlewares/storeAdmin";
 
 export type StoredPushSubscription = PushSubscription & { userAgent?: string };
 
@@ -213,20 +214,38 @@ export async function sendAdminTestPush(adminUserId: string): Promise<PushDelive
 }
 
 export async function sendAdminNewOrderPush(order: NewOrderPushData): Promise<PushDeliveryResult> {
-  const [binding] = await db.select({ adminUserId: storeAdminBindings.clerkUserId })
-    .from(storeAdminBindings)
-    .where(eq(storeAdminBindings.singletonId, 1))
-    .limit(1);
-  if (!binding) return { pushServiceAccepted: 0, removedExpired: 0, failed: 0 };
-
+  const client = getStoreClerkClient();
+  if (!client) return { pushServiceAccepted: 0, removedExpired: 0, failed: 0 };
+  const accounts = await client.users.getUserList({
+    emailAddress: [...STORE_ADMIN_EMAILS],
+    limit: STORE_ADMIN_EMAILS.length,
+  });
+  const adminUserIds = [...new Set(accounts.data.flatMap((account) => {
+    const primaryEmail = account.emailAddresses.find(
+      (address) => address.id === account.primaryEmailAddressId,
+    );
+    const normalizedEmail = primaryEmail?.emailAddress.trim().toLowerCase();
+    return primaryEmail?.verification?.status === "verified"
+      && normalizedEmail
+      && (STORE_ADMIN_EMAILS as readonly string[]).includes(normalizedEmail)
+      ? [account.id]
+      : [];
+  }))];
+  if (!adminUserIds.length) return { pushServiceAccepted: 0, removedExpired: 0, failed: 0 };
   const products = order.items.map((item) => `${item.gameName} · ${item.itemLabel} × ${item.quantity}`).join(" | ");
-  return sendToAdminUser(binding.adminUserId, {
+  const payload = {
     title: "Celestia · New order / طلب جديد",
     body: `${order.reference} · ${order.customerName}${products ? ` · ${products}` : ""}`,
     tag: `celestia-order-${order.id}`,
     url: `/admin/orders?search=${encodeURIComponent(order.reference)}`,
     orderReference: order.reference,
-  });
+  };
+  const deliveries = await Promise.all(adminUserIds.map((adminUserId) => sendToAdminUser(adminUserId, payload)));
+  return deliveries.reduce<PushDeliveryResult>((total, delivery) => ({
+    pushServiceAccepted: total.pushServiceAccepted + delivery.pushServiceAccepted,
+    removedExpired: total.removedExpired + delivery.removedExpired,
+    failed: total.failed + delivery.failed,
+  }), { pushServiceAccepted: 0, removedExpired: 0, failed: 0 });
 }
 
 export const adminPushNotificationDependencies: AdminPushNotificationDependencies = {

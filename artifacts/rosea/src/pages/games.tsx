@@ -10,14 +10,6 @@ import { GameCard } from "@/components/shop/game-card";
 
 type Sort = "featured" | "az" | "za" | "packages";
 
-const NEW_GAME_SLUGS = new Set([
-  "free-fire",
-  "zenless-zone-zero",
-  "neverness-to-everness",
-  "identity-v",
-  "marvel-rivals",
-]);
-
 export default function Games() {
   const { t } = useI18n();
   const search = useSearch();
@@ -53,9 +45,6 @@ export default function Games() {
     if (sort === "packages") out = [...out].sort((a, b) => b.packages.length - a.packages.length);
     return out;
   }, [q, popular, cat, sort]);
-  const originalGames = list.filter((game) => !NEW_GAME_SLUGS.has(game.slug));
-  const newGames = list.filter((game) => NEW_GAME_SLUGS.has(game.slug));
-
   const chip = (active: boolean) => `shrink-0 rounded-full border px-4 py-2 text-sm font-semibold transition ${active ? "border-transparent bg-primary text-[hsl(var(--primary-foreground))]" : "border-border bg-card text-[hsl(var(--wine))] hover:bg-secondary"}`;
 
   return (
@@ -96,20 +85,8 @@ export default function Games() {
             <button type="button" onClick={() => navigate("/games", { replace: true })} className="btn-rose mt-6 rounded-full px-6 py-3 text-sm font-bold" data-testid="button-reset-filters">{t.games.reset}</button>
           </div>
         ) : (
-          <div className="mt-4 space-y-10">
-            {originalGames.length > 0 && (
-              <div className="grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-3 lg:grid-cols-4">
-                {originalGames.map((g) => <GameCard key={g.slug} game={g} />)}
-              </div>
-            )}
-            {newGames.length > 0 && (
-              <section aria-labelledby="games-new-top-up-title" data-testid="section-new-games">
-                <h2 id="games-new-top-up-title" className="mb-4 text-2xl text-[hsl(var(--wine))]">{t.games.newGamesTitle}</h2>
-                <div className="grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-3 lg:grid-cols-4">
-                  {newGames.map((g) => <GameCard key={g.slug} game={g} />)}
-                </div>
-              </section>
-            )}
+          <div className="mt-4 grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-3 lg:grid-cols-4">
+            {list.map((g) => <GameCard key={g.slug} game={g} />)}
           </div>
         )}
       </div>

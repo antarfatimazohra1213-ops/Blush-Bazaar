@@ -5,6 +5,11 @@ import type { NextFunction, Request, RequestHandler, Response } from "express";
 import { db } from "@workspace/db";
 import { storeAdminBindings } from "@workspace/db/schema";
 
+export const STORE_ADMIN_EMAILS = [
+  "antar.fatima.zohra1213@gmail.com",
+  "celestia.crystals00@gmail.com",
+] as const;
+
 export function sameOrigin(req: Request): boolean {
   const origin = req.get("origin");
   if (!origin) return true;
@@ -42,7 +47,7 @@ type StoreAdminClient = {
 
 type StoreAdminDependencies = {
   getUserId?: (req: Request) => string | null | undefined;
-  getAdminEmail?: () => string | undefined;
+  getAdminEmails?: () => readonly string[];
   getClient?: () => StoreAdminClient | null;
   getBoundAdminUserId?: () => Promise<string | null>;
   claimFirstAdminUserId?: (userId: string) => Promise<string | null>;
@@ -76,17 +81,21 @@ async function replaceBoundAdminUserId(previousUserId: string, nextUserId: strin
   return replacement?.clerkUserId ?? getBoundAdminUserId();
 }
 
-function hasVerifiedPrimaryEmail(user: StoreAdminUser, expectedEmail: string): boolean {
+function getVerifiedPrimaryEmail(user: StoreAdminUser): string | null {
   const primaryEmail = user.emailAddresses.find(
     (address) => address.id === user.primaryEmailAddressId,
   );
-  return primaryEmail?.emailAddress.trim().toLowerCase() === expectedEmail
-    && primaryEmail.verification?.status === "verified";
+  if (!primaryEmail || primaryEmail.verification?.status !== "verified") return null;
+  return primaryEmail.emailAddress.trim().toLowerCase();
+}
+
+function hasVerifiedPrimaryEmail(user: StoreAdminUser, expectedEmail: string): boolean {
+  return getVerifiedPrimaryEmail(user) === expectedEmail;
 }
 
 export function createRequireStoreAdmin(dependencies: StoreAdminDependencies = {}): RequestHandler {
   const getUserId = dependencies.getUserId ?? ((req: Request) => getAuth(req).userId);
-  const getAdminEmail = dependencies.getAdminEmail ?? (() => process.env.REVIEW_ADMIN_EMAIL);
+  const getAdminEmails = dependencies.getAdminEmails ?? (() => STORE_ADMIN_EMAILS);
   const getClient = dependencies.getClient ?? (() => getStoreClerkClient() as StoreAdminClient | null);
   const getBoundAdmin = dependencies.getBoundAdminUserId ?? getBoundAdminUserId;
   const claimFirstAdmin = dependencies.claimFirstAdminUserId ?? claimFirstAdminUserId;
@@ -109,32 +118,36 @@ export function createRequireStoreAdmin(dependencies: StoreAdminDependencies = {
       return;
     }
 
-    const adminEmail = getAdminEmail()?.trim().toLowerCase();
+    const adminEmails = [...new Set(getAdminEmails().map((email) => email.trim().toLowerCase()).filter(Boolean))];
+    const primaryAdminEmail = adminEmails[0];
     const client = getClient();
-    if (!adminEmail || !client) {
+    if (!primaryAdminEmail || !client) {
       res.status(503).json({ error: "admin_not_configured" });
       return;
     }
 
     try {
       const user = await client.users.getUser(userId);
-      if (!hasVerifiedPrimaryEmail(user, adminEmail)) {
+      const userEmail = getVerifiedPrimaryEmail(user);
+      if (!userEmail || !adminEmails.includes(userEmail)) {
         res.status(403).json({ error: "forbidden" });
         return;
       }
 
-      let boundAdminUserId = await getBoundAdmin();
-      if (!boundAdminUserId) {
-        boundAdminUserId = await claimFirstAdmin(userId);
-      } else if (boundAdminUserId !== userId) {
-        const previouslyBoundUser = await client.users.getUser(boundAdminUserId);
-        if (!hasVerifiedPrimaryEmail(previouslyBoundUser, adminEmail)) {
-          boundAdminUserId = await replaceBoundAdmin(boundAdminUserId, userId);
+      if (userEmail === primaryAdminEmail) {
+        let boundAdminUserId = await getBoundAdmin();
+        if (!boundAdminUserId) {
+          boundAdminUserId = await claimFirstAdmin(userId);
+        } else if (boundAdminUserId !== userId) {
+          const previouslyBoundUser = await client.users.getUser(boundAdminUserId);
+          if (!hasVerifiedPrimaryEmail(previouslyBoundUser, primaryAdminEmail)) {
+            boundAdminUserId = await replaceBoundAdmin(boundAdminUserId, userId);
+          }
         }
-      }
-      if (boundAdminUserId !== userId) {
-        res.status(403).json({ error: "forbidden" });
-        return;
+        if (boundAdminUserId !== userId) {
+          res.status(403).json({ error: "forbidden" });
+          return;
+        }
       }
 
       res.locals.storeAdminUserId = userId;

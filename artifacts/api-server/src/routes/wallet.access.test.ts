@@ -22,7 +22,7 @@ function createTestAdminGuard(initialBoundAdminUserId: string | null = null) {
   let claimAttempts = 0;
   const adminGuard = createRequireStoreAdmin({
     getUserId: (req) => req.get("x-test-user"),
-    getAdminEmail: () => "admin@example.test",
+    getAdminEmails: () => ["admin@example.test"],
     getClient: () => ({
       users: {
         async getUser(userId) {
