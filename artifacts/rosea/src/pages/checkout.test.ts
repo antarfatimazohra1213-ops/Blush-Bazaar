@@ -333,6 +333,17 @@ test("order API payload saves the entered account name and permits an empty phon
 });
 
 test("email is optional, validated when provided, and included in the order message", () => {
+  const omitted = prepareCheckout(
+    { ...account, email: "" },
+    lines,
+    checkoutAcct(),
+    totals,
+    en,
+    "en",
+    "binance",
+  );
+  assert.deepEqual(omitted.errors, {}, "customers can submit without entering an email address");
+
   const invalid = prepareCheckout(
     { ...account, email: "not-an-email" },
     lines,

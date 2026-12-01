@@ -37,6 +37,7 @@ type Errors = Record<string, string | undefined>;
 type CreatedRequest = { reference: string; trackingPath: string; trackingToken: string; proofUploaded: boolean };
 
 const MAX_RECEIPT_BYTES = 10 * 1024 * 1024;
+const BARIDIMOB_RECEIPT_EMAIL = "celestia.crystals00@gmail.com";
 const RECEIPT_MIME_EXTENSIONS: Record<string, string[]> = {
   "image/jpeg": [".jpg", ".jpeg"],
   "image/png": [".png"],
@@ -619,6 +620,21 @@ export default function Checkout() {
                     <span className="font-semibold text-[hsl(var(--wine))]">{t.checkout.paymentInstructions}: </span>
                     {selectedPaymentDetails.instructions}
                   </p>
+                )}
+                {paymentMethod === "baridimob" && (
+                  <div className="mt-4 rounded-xl border border-border bg-secondary/60 p-3" data-testid="baridimob-receipt-email">
+                    <p className="text-sm font-bold text-[hsl(var(--wine))]">My Email</p>
+                    <div className="mt-2 flex flex-wrap items-center gap-3">
+                      <a href={`mailto:${BARIDIMOB_RECEIPT_EMAIL}`} dir="ltr" className="break-all text-sm font-semibold underline decoration-[hsl(var(--rose))] underline-offset-4">
+                        {BARIDIMOB_RECEIPT_EMAIL}
+                      </a>
+                      <button type="button" onClick={() => void copyPaymentDetails(BARIDIMOB_RECEIPT_EMAIL)}
+                        className="btn-outline inline-flex min-h-10 items-center gap-2 rounded-full px-4 text-sm font-bold"
+                        data-testid="button-copy-baridimob-email">
+                        <Copy className="h-4 w-4" />{t.checkout.copyPaymentDetails}
+                      </button>
+                    </div>
+                  </div>
                 )}
                 {paymentCopy !== "idle" && (
                   <p role="status" aria-live="polite" className={`mt-2 text-xs ${paymentCopy === "ok" ? "text-emerald-700" : "text-destructive"}`}>

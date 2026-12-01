@@ -99,14 +99,14 @@ export default function Games() {
           <div className="mt-4 space-y-10">
             {originalGames.length > 0 && (
               <div className="grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-3 lg:grid-cols-4">
-                {originalGames.map((g) => <GameCard key={g.slug} game={g} badge={g.popular ? t.home.popularBadge : undefined} />)}
+                {originalGames.map((g) => <GameCard key={g.slug} game={g} />)}
               </div>
             )}
             {newGames.length > 0 && (
               <section aria-labelledby="games-new-top-up-title" data-testid="section-new-games">
                 <h2 id="games-new-top-up-title" className="mb-4 text-2xl text-[hsl(var(--wine))]">{t.games.newGamesTitle}</h2>
                 <div className="grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-3 lg:grid-cols-4">
-                  {newGames.map((g) => <GameCard key={g.slug} game={g} badge={g.popular ? t.home.popularBadge : undefined} />)}
+                  {newGames.map((g) => <GameCard key={g.slug} game={g} />)}
                 </div>
               </section>
             )}
