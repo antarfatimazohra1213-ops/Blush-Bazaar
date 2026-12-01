@@ -617,8 +617,10 @@ export default function Checkout() {
                         <Copy className="h-4 w-4" />{t.checkout.copyPaymentDetails}
                       </button>
                     </div>
-                    <p className="mt-2 text-xs text-muted-foreground" dir="ltr">
-                      Please send your BaridiMob payment receipt to this email address.
+                    <p className="mt-2 text-xs text-muted-foreground" dir={lang === "ar" ? "rtl" : "ltr"}>
+                      {lang === "ar"
+                        ? "يرجى إرسال وصل الدفع الخاص ببريدي موب إلى هذا البريد الإلكتروني."
+                        : "Please send your BaridiMob payment receipt to this email address."}
                     </p>
                   </div>
                 )}
