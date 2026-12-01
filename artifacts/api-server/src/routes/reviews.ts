@@ -42,6 +42,7 @@ function isUniqueViolation(error: unknown): boolean {
 }
 
 router.get("/reviews", async (_req, res): Promise<void> => {
+  res.setHeader("Cache-Control", "no-store");
   try {
     const [aggregate] = await db
       .select({

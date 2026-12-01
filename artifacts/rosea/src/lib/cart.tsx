@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { getGame, getPackage, isPriced, type Game, type Package } from "@/data/catalog";
 import { STORE } from "@/config";
 
@@ -22,6 +22,16 @@ export type CartLine = { game: string; pkg: string; qty: number };
 export type ResolvedLine = { key: string; game: Game; pkg: Package; qty: number; unit: number | null; lineTotal: number | null };
 
 export const lineKey = (game: string, pkg: string) => `${game}::${pkg}`;
+
+export function removeCartLines(lines: CartLine[], submittedKeys: Iterable<string>): CartLine[] {
+  const submitted = new Set(submittedKeys);
+  if (submitted.size === 0) return lines;
+  return lines.filter((line) => !submitted.has(lineKey(line.game, line.pkg)));
+}
+
+export function persistCartLines(lines: CartLine[], storage: Pick<Storage, "setItem">): void {
+  try { storage.setItem(KEY, JSON.stringify(lines)); } catch { /* storage unavailable */ }
+}
 
 export const clampQty = (n: unknown) => {
   const v = Math.floor(Number(n));
@@ -68,6 +78,7 @@ type Ctx = {
   add: (game: string, pkg: string, qty?: number) => void;
   setQty: (key: string, qty: number) => void;
   remove: (key: string) => void;
+  removeMany: (keys: string[]) => void;
   clear: () => void;
 };
 
@@ -75,30 +86,48 @@ const CartContext = createContext<Ctx | null>(null);
 
 export function CartProvider({ children }: { children: ReactNode }) {
   const [items, setItems] = useState<CartLine[]>(() => (typeof window === "undefined" ? [] : load()));
+  const itemsRef = useRef(items);
+
+  const commitItems = useCallback((next: CartLine[]) => {
+    itemsRef.current = next;
+    setItems(next);
+    try { persistCartLines(next, window.localStorage); } catch { /* storage unavailable */ }
+  }, []);
 
   useEffect(() => {
     try { window.localStorage.setItem(KEY, JSON.stringify(items)); } catch { /* storage unavailable */ }
   }, [items]);
 
   useEffect(() => {
-    const onStorage = (e: StorageEvent) => { if (e.key === KEY) setItems(load()); };
+    const onStorage = (e: StorageEvent) => {
+      if (e.key !== KEY) return;
+      const next = load();
+      itemsRef.current = next;
+      setItems(next);
+    };
     window.addEventListener("storage", onStorage);
     return () => window.removeEventListener("storage", onStorage);
   }, []);
 
   const add = useCallback((game: string, pkg: string, qty = 1) => {
     if (!valid(game, pkg)) return;
-    setItems((prev) => {
-      const found = prev.find((l) => l.game === game && l.pkg === pkg);
-      if (found) return prev.map((l) => (l === found ? { ...l, qty: clampQty(l.qty + clampQty(qty)) } : l));
-      return [...prev, { game, pkg, qty: clampQty(qty) }];
-    });
-  }, []);
+    const prev = itemsRef.current;
+    const found = prev.find((l) => l.game === game && l.pkg === pkg);
+    const next = found
+      ? prev.map((l) => (l === found ? { ...l, qty: clampQty(l.qty + clampQty(qty)) } : l))
+      : [...prev, { game, pkg, qty: clampQty(qty) }];
+    commitItems(next);
+  }, [commitItems]);
   const setQty = useCallback((key: string, qty: number) => {
-    setItems((prev) => prev.map((l) => (lineKey(l.game, l.pkg) === key ? { ...l, qty: clampQty(qty) } : l)));
-  }, []);
-  const remove = useCallback((key: string) => setItems((prev) => prev.filter((l) => lineKey(l.game, l.pkg) !== key)), []);
-  const clear = useCallback(() => setItems([]), []);
+    commitItems(itemsRef.current.map((l) => (lineKey(l.game, l.pkg) === key ? { ...l, qty: clampQty(qty) } : l)));
+  }, [commitItems]);
+  const remove = useCallback((key: string) => {
+    commitItems(itemsRef.current.filter((l) => lineKey(l.game, l.pkg) !== key));
+  }, [commitItems]);
+  const removeMany = useCallback((keys: string[]) => {
+    commitItems(removeCartLines(itemsRef.current, keys));
+  }, [commitItems]);
+  const clear = useCallback(() => commitItems([]), [commitItems]);
 
   const value = useMemo(() => {
     const lines: ResolvedLine[] = [];
@@ -117,9 +146,9 @@ export function CartProvider({ children }: { children: ReactNode }) {
       knownSubtotal,
       unpricedCount,
       total: unpricedCount === 0 && lines.length > 0 ? knownSubtotal : null,
-      add, setQty, remove, clear,
+      add, setQty, remove, removeMany, clear,
     };
-  }, [items, add, setQty, remove, clear]);
+  }, [items, add, setQty, remove, removeMany, clear]);
 
   return <CartContext.Provider value={value}>{children}</CartContext.Provider>;
 }

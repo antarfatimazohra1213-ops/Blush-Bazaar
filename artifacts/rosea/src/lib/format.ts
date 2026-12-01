@@ -1,5 +1,4 @@
 import { useEffect } from "react";
-import { img } from "@/config";
 import type { Lang } from "@/lib/i18n";
 import type { Game, Package } from "@/data/catalog";
 
@@ -8,7 +7,11 @@ const group = (n: number) => new Intl.NumberFormat("en-US").format(n).replace(/,
 export const formatDZD = (n: number, lang: Lang) => `${group(n)} ${lang === "ar" ? "د.ج" : "DZD"}`;
 export const priceLabel = (n: number | null, lang: Lang) =>
   n === null || !(n > 0) ? (lang === "ar" ? "السعر عند الطلب" : "Price on request") : formatDZD(n, lang);
-export const amountLabel = (game: Game, pkg: Package, lang: Lang) => `${group(pkg.amount)} ${game.currency[lang]}`;
+export const amountLabel = (game: Game, pkg: Package, lang: Lang) => {
+  if (pkg.name) return pkg.name[lang];
+  if (pkg.amount === null) throw new Error(`Package ${pkg.id} is missing a display name`);
+  return `${group(pkg.amount)} ${game.currency[lang]}`;
+};
 
 function setMeta(attr: "name" | "property", key: string, content: string) {
   let el = document.head.querySelector<HTMLMetaElement>(`meta[${attr}="${key}"]`);
@@ -20,25 +23,34 @@ function setMeta(attr: "name" | "property", key: string, content: string) {
   el.content = content;
 }
 
-export function usePageMeta(title: string, description: string, suffix: string, image = "hero.jpg") {
+const CANONICAL_SITE_URL = "https://celestia-store.replit.app/";
+const SOCIAL_PREVIEW_URL = new URL("social-preview.jpg", CANONICAL_SITE_URL).href;
+const SOCIAL_TITLE = "Celestia Store";
+const SOCIAL_DESCRIPTION = "Shop mobile game top-ups in Algeria with Celestia Store. Choose your game package and confirm every order personally on WhatsApp.";
+
+export function usePageMeta(title: string, description: string, suffix: string) {
   useEffect(() => {
     const full = `${title} | ${suffix}`;
     document.title = full;
-    const abs = new URL(img(image), window.location.origin).href;
     setMeta("name", "description", description);
-    setMeta("property", "og:title", full);
-    setMeta("property", "og:description", description);
-    setMeta("property", "og:image", abs);
-    setMeta("property", "og:url", window.location.href);
-    setMeta("name", "twitter:title", full);
-    setMeta("name", "twitter:description", description);
-    setMeta("name", "twitter:image", abs);
-  }, [title, description, suffix, image]);
+    setMeta("property", "og:title", SOCIAL_TITLE);
+    setMeta("property", "og:description", SOCIAL_DESCRIPTION);
+    setMeta("property", "og:image", SOCIAL_PREVIEW_URL);
+    setMeta("property", "og:image:secure_url", SOCIAL_PREVIEW_URL);
+    setMeta("property", "og:url", CANONICAL_SITE_URL);
+    setMeta("name", "twitter:title", SOCIAL_TITLE);
+    setMeta("name", "twitter:description", SOCIAL_DESCRIPTION);
+    setMeta("name", "twitter:image", SOCIAL_PREVIEW_URL);
+  }, [title, description, suffix]);
 }
 
 /** Algerian mobile: 05/06/07 + 8 digits, optionally +213 / 00213 / 213 prefix */
 export function normalizeDzPhone(input: string): string | null {
-  const d = input.replace(/[\s.\-()]/g, "").replace(/[٠-٩]/g, (c) => String(c.charCodeAt(0) - 0x0660));
+  const d = input.replace(/[\s.\-()]/g, "").replace(/[٠-٩۰-۹]/g, (c) => {
+    const codePoint = c.charCodeAt(0);
+    const zeroCodePoint = codePoint >= 0x06f0 ? 0x06f0 : 0x0660;
+    return String(codePoint - zeroCodePoint);
+  });
   const m = d.match(/^(?:\+213|00213|213|0)([567]\d{8})$/);
   return m ? `0${m[1]}` : null;
 }

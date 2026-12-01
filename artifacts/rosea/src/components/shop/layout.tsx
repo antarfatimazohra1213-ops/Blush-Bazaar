@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { Link, useLocation, useSearch } from "wouter";
-import { AnimatePresence, motion } from "framer-motion";
-import { Languages, Menu, Search, ShoppingBag, X } from "lucide-react";
+import { AnimatePresence, MotionConfig, motion, useReducedMotion } from "framer-motion";
+import { ArrowUp, Languages, Menu, Search, ShoppingBag, X } from "lucide-react";
 import { useClerk, useUser } from "@clerk/react";
 import { SiWhatsapp } from "react-icons/si";
 import { Logo, Sparkle, Wordmark } from "./logo";
@@ -54,14 +54,10 @@ function AccountNavigation({ mobile = false, onDone, className = "" }: { mobile?
 
   if (!user) {
     return (
-      <nav aria-label={t.auth.accountMenuLabel} className={`${mobile ? "mt-4 grid grid-cols-2 gap-2" : "items-center gap-2"} ${mobile ? "flex" : "hidden lg:flex"} ${className}`}>
-        <Link href="/sign-in" onClick={onDone} data-testid={`link-${mobile ? "mobile-" : ""}login`}
-          className={`${mobile ? "justify-center rounded-2xl py-3.5" : "rounded-full px-3 py-2"} btn-outline inline-flex items-center text-sm font-bold`}>
-          {t.auth.login}
-        </Link>
-        <Link href="/sign-up" onClick={onDone} data-testid={`link-${mobile ? "mobile-" : ""}register`}
-          className={`${mobile ? "justify-center rounded-2xl py-3.5" : "rounded-full px-3 py-2"} btn-rose inline-flex items-center text-sm font-bold`}>
-          {t.auth.register}
+      <nav aria-label={t.auth.accountMenuLabel} className={`${mobile ? "mt-4 flex" : "items-center gap-2"} ${mobile ? "flex" : "hidden lg:flex"} ${className}`}>
+        <Link href="/sign-in?next=%2Fadmin" onClick={onDone} data-testid={`link-${mobile ? "mobile-" : ""}login`}
+          className={`${mobile ? "w-full justify-center rounded-2xl py-3.5" : "rounded-full px-3 py-2"} btn-outline inline-flex items-center text-sm font-bold`}>
+          {t.auth.adminLogin}
         </Link>
       </nav>
     );
@@ -69,10 +65,6 @@ function AccountNavigation({ mobile = false, onDone, className = "" }: { mobile?
 
   return (
     <nav aria-label={t.auth.accountMenuLabel} className={`${mobile ? "mt-4 grid grid-cols-2 gap-2" : "items-center gap-1"} ${mobile ? "grid" : "hidden lg:flex"} ${className}`}>
-      <Link href="/wallet" onClick={onDone} data-testid={`link-${mobile ? "mobile-" : ""}wallet`}
-        className={`${mobile ? "justify-center rounded-2xl py-3.5" : "rounded-full px-3 py-2"} btn-outline inline-flex items-center text-sm font-bold`}>
-        {t.wallet.nav}
-      </Link>
       <Link href="/account" onClick={onDone} title={user.fullName || t.auth.account} data-testid={`link-${mobile ? "mobile-" : ""}account`}
         className={`${mobile ? "justify-center rounded-2xl py-3.5" : "max-w-36 rounded-full px-3 py-2"} btn-outline inline-flex items-center truncate text-sm font-bold`}>
         {user.firstName || t.auth.account}
@@ -146,7 +138,7 @@ function Drawer({ open, onClose }: { open: boolean; onClose: () => void }) {
             initial={{ x: off }} animate={{ x: 0 }} exit={{ x: off }} transition={{ type: "spring", stiffness: 340, damping: 36 }}
             className="absolute end-0 top-0 flex h-[100dvh] w-[86%] max-w-sm flex-col overflow-y-auto rounded-s-[2rem] bg-background p-5 shadow-2xl">
             <div className="flex items-center justify-between">
-              <Wordmark className="text-2xl" />
+              <Wordmark className="text-2xl" showLogoImage />
               <button ref={closeRef} type="button" onClick={onClose} aria-label={t.header.closeMenu} data-testid="button-close-menu"
                 className="grid h-11 w-11 place-items-center rounded-full border border-border bg-card"><X className="h-5 w-5" /></button>
             </div>
@@ -160,10 +152,7 @@ function Drawer({ open, onClose }: { open: boolean; onClose: () => void }) {
                   </Link>
                 </motion.div>
               ))}
-              {[
-                { href: "/reviews", label: t.reviews.nav, id: "reviews" },
-                { href: "/admin/reviews", label: t.reviews.manageNav, id: "admin-reviews" },
-              ].map((n, i) => (
+              {[{ href: "/reviews", label: t.reviews.nav, id: "reviews" }].map((n, i) => (
                 <motion.div key={n.id} initial={{ opacity: 0, x: dir === "rtl" ? -16 : 16 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: 0.04 * (nav.length + i) + 0.08 }}>
                   <Link href={n.href} onClick={onClose} data-testid={`link-mobile-${n.id}`} aria-current={isActive(n.href) ? "page" : undefined}
                     className={`flex items-center justify-between rounded-2xl px-4 py-3.5 text-lg font-semibold transition ${isActive(n.href) ? "bg-primary text-[hsl(var(--primary-foreground))]" : "text-[hsl(var(--wine))] hover:bg-secondary"}`}>
@@ -171,6 +160,12 @@ function Drawer({ open, onClose }: { open: boolean; onClose: () => void }) {
                   </Link>
                 </motion.div>
               ))}
+              <motion.div initial={{ opacity: 0, x: dir === "rtl" ? -16 : 16 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: 0.04 * (nav.length + 1) + 0.08 }}>
+                <Link href="/order-tracking" onClick={onClose} data-testid="link-mobile-order-tracking" aria-current={isActive("/order-tracking") ? "page" : undefined}
+                  className={`flex items-center justify-between rounded-2xl px-4 py-3.5 text-lg font-semibold transition ${isActive("/order-tracking") ? "bg-primary text-[hsl(var(--primary-foreground))]" : "text-[hsl(var(--wine))] hover:bg-secondary"}`}>
+                  {t.orders.trackingMenu}<Sparkle className={`h-3 w-3 ${isActive("/order-tracking") ? "opacity-100" : "opacity-0"}`} />
+                </Link>
+              </motion.div>
             </nav>
             <AccountNavigation mobile onDone={onClose} />
             <div className="mt-5 flex items-center justify-between rounded-2xl bg-secondary/70 p-3">
@@ -198,11 +193,29 @@ function Header() {
   const isActive = useIsActive();
   const [menu, setMenu] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
+  const [scrolled, setScrolled] = useState(false);
   const prevCount = useRef(count);
   const [bump, setBump] = useState(0);
+  const scrollFrame = useRef<number | null>(null);
 
   useEffect(() => { setMenu(false); setSearchOpen(false); }, [location, search]);
   useEffect(() => { if (count > prevCount.current) setBump((b) => b + 1); prevCount.current = count; }, [count]);
+  useEffect(() => {
+    const update = () => {
+      if (scrollFrame.current !== null) return;
+      scrollFrame.current = window.requestAnimationFrame(() => {
+        scrollFrame.current = null;
+        const next = window.scrollY > 12;
+        setScrolled((current) => current === next ? current : next);
+      });
+    };
+    update();
+    window.addEventListener("scroll", update, { passive: true });
+    return () => {
+      window.removeEventListener("scroll", update);
+      if (scrollFrame.current !== null) window.cancelAnimationFrame(scrollFrame.current);
+    };
+  }, []);
   useEffect(() => {
     if (!searchOpen) return;
     const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") setSearchOpen(false); };
@@ -217,7 +230,7 @@ function Header() {
       <div className="bg-[hsl(var(--wine))] px-4 py-2 text-center text-[11px] font-semibold leading-snug text-[hsl(30_50%_96%)] sm:text-xs" data-testid="text-announcement">
         <Sparkle className="me-1.5 inline h-3 w-3 -translate-y-px text-[hsl(var(--primary))]" />{t.announce}
       </div>
-      <header className="sticky top-0 z-40 border-b border-border/70 bg-background/90 backdrop-blur-xl">
+      <header className={`sticky top-0 z-40 border-b border-border/70 backdrop-blur-xl transition-[background-color,border-color,box-shadow] duration-300 ${scrolled ? "bg-background/95 shadow-[0_10px_28px_-24px_hsl(343_50%_25%/.7)]" : "bg-background/90 shadow-none"}`}>
         <div className="mx-auto flex h-[68px] max-w-6xl items-center justify-between gap-1 px-3 sm:gap-3 sm:px-5">
           <span className="shrink-0"><Logo /></span>
           <nav aria-label={t.nav.main} className="hidden items-center gap-1.5 lg:flex">
@@ -227,6 +240,10 @@ function Header() {
                 {n.label}
               </Link>
             ))}
+            <Link href="/order-tracking" data-testid="link-nav-order-tracking" aria-current={isActive("/order-tracking") ? "page" : undefined}
+              className={`rounded-full border px-3.5 py-1.5 text-[13px] font-semibold transition ${isActive("/order-tracking") ? "border-transparent bg-primary text-[hsl(var(--primary-foreground))] shadow-sm" : "border-border bg-card text-[hsl(var(--wine))] hover:bg-secondary"}`}>
+              {t.orders.trackingMenu}
+            </Link>
           </nav>
           <AccountNavigation />
           <div className="flex shrink-0 items-center gap-1 sm:gap-2">
@@ -261,6 +278,51 @@ function Header() {
   );
 }
 
+function ScrollToTopButton() {
+  const { t } = useI18n();
+  const [visible, setVisible] = useState(false);
+  const reduceMotion = useReducedMotion() ?? false;
+  const frame = useRef<number | null>(null);
+
+  useEffect(() => {
+    const update = () => {
+      if (frame.current !== null) return;
+      frame.current = window.requestAnimationFrame(() => {
+        frame.current = null;
+        const next = window.scrollY > 480;
+        setVisible((current) => current === next ? current : next);
+      });
+    };
+    update();
+    window.addEventListener("scroll", update, { passive: true });
+    return () => {
+      window.removeEventListener("scroll", update);
+      if (frame.current !== null) window.cancelAnimationFrame(frame.current);
+    };
+  }, []);
+
+  return (
+    <AnimatePresence>
+      {visible && (
+        <motion.button type="button" aria-label={t.header.scrollTop} title={t.header.scrollTop}
+          data-testid="button-scroll-top"
+          initial={reduceMotion ? false : { opacity: 0, y: 8, scale: 0.92 }}
+          animate={{ opacity: 1, y: 0, scale: 1 }}
+          exit={reduceMotion ? undefined : { opacity: 0, y: 6, scale: 0.94 }}
+          transition={{ duration: reduceMotion ? 0 : 0.18, ease: "easeOut" }}
+          onClick={() => window.scrollTo({
+            top: 0,
+            behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth",
+          })}
+          className="btn-rose fixed bottom-5 end-5 z-30 grid h-12 w-12 place-items-center rounded-full shadow-lg"
+        >
+          <ArrowUp className="h-5 w-5" />
+        </motion.button>
+      )}
+    </AnimatePresence>
+  );
+}
+
 function Footer() {
   const { t, l } = useI18n();
   const nav = useNav();
@@ -268,7 +330,7 @@ function Footer() {
     <footer className="mt-24 border-t border-border bg-[hsl(346_60%_95%)]">
       <div className="mx-auto grid max-w-6xl gap-10 px-5 py-14 sm:grid-cols-2 lg:grid-cols-[1.4fr_1fr_1fr_1fr]">
         <div>
-          <Wordmark className="text-3xl" />
+          <Wordmark className="text-3xl" showLogoImage />
           <p className="mt-4 max-w-xs text-sm text-muted-foreground">{t.footer.desc}</p>
           <SocialIcons className="mt-5" />
         </div>
@@ -277,6 +339,7 @@ function Footer() {
           <ul className="mt-3 space-y-2 text-sm">
             {nav.map((n) => <li key={n.id}><Link href={n.href} className="text-foreground/75 hover:text-[hsl(var(--wine))]" data-testid={`link-footer-${n.id}`}>{n.label}</Link></li>)}
             <li><Link href="/cart" className="text-foreground/75 hover:text-[hsl(var(--wine))]" data-testid="link-footer-cart">{t.footer.cart}</Link></li>
+            <li><Link href="/order-tracking" className="text-foreground/75 hover:text-[hsl(var(--wine))]" data-testid="link-footer-order-tracking">{t.orders.trackingCenterLink}</Link></li>
           </ul>
         </div>
         <div>
@@ -307,17 +370,59 @@ function Footer() {
 export function Layout({ children }: { children: ReactNode }) {
   const { t } = useI18n();
   const [location] = useLocation();
+  const search = useSearch();
+  const routeKey = `${location}?${search}`;
+  const previousRoute = useRef(routeKey);
+  const [sparkleRoute, setSparkleRoute] = useState<string | null>(null);
+
   useEffect(() => { window.scrollTo(0, 0); }, [location]);
+  useEffect(() => {
+    if (previousRoute.current === routeKey) return;
+    previousRoute.current = routeKey;
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      setSparkleRoute(null);
+      return;
+    }
+    setSparkleRoute(routeKey);
+    const timeout = window.setTimeout(() => setSparkleRoute(null), 760);
+    return () => window.clearTimeout(timeout);
+  }, [routeKey]);
   return (
+    <MotionConfig reducedMotion="user">
     <div className="flex min-h-[100dvh] flex-col overflow-x-clip">
       <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:start-4 focus:top-4 focus:z-50 focus:rounded-full focus:bg-primary focus:px-4 focus:py-2">{t.header.skip}</a>
+      {sparkleRoute && (
+        <div key={sparkleRoute} aria-hidden="true" className="route-transition-sparkles pointer-events-none fixed inset-0 z-[60] overflow-hidden">
+          {[
+            { left: "8%", top: "24%", size: 15, delay: 0, color: "#f3a7bf" },
+            { left: "86%", top: "18%", size: 12, delay: 70, color: "#ffd8e4" },
+            { left: "92%", top: "44%", size: 17, delay: 130, color: "#e889a8" },
+            { left: "6%", top: "58%", size: 11, delay: 190, color: "#f7bfd0" },
+            { left: "83%", top: "76%", size: 14, delay: 250, color: "#f3a7bf" },
+            { left: "21%", top: "84%", size: 10, delay: 110, color: "#ffd8e4" },
+          ].map((star, index) => (
+            <svg key={index} className="route-transition-star absolute" style={{
+              left: star.left,
+              top: star.top,
+              width: `${star.size}px`,
+              height: `${star.size}px`,
+              color: star.color,
+              animationDelay: `${star.delay}ms`,
+            }} viewBox="0 0 24 24" fill="currentColor">
+              <path d="M12 1.8 14.7 9.3 22.2 12 14.7 14.7 12 22.2 9.3 14.7 1.8 12 9.3 9.3Z" />
+            </svg>
+          ))}
+        </div>
+      )}
       <Header />
       <main id="main" className="flex-1">
         <motion.div key={location} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.4, ease: [0.2, 0.7, 0.2, 1] }}>
           {children}
         </motion.div>
       </main>
+      <ScrollToTopButton />
       <Footer />
     </div>
+    </MotionConfig>
   );
 }

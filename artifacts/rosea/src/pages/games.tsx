@@ -45,7 +45,6 @@ export default function Games() {
     if (sort === "packages") out = [...out].sort((a, b) => b.packages.length - a.packages.length);
     return out;
   }, [q, popular, cat, sort]);
-
   const chip = (active: boolean) => `shrink-0 rounded-full border px-4 py-2 text-sm font-semibold transition ${active ? "border-transparent bg-primary text-[hsl(var(--primary-foreground))]" : "border-border bg-card text-[hsl(var(--wine))] hover:bg-secondary"}`;
 
   return (
@@ -87,7 +86,7 @@ export default function Games() {
           </div>
         ) : (
           <div className="mt-4 grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-3 lg:grid-cols-4">
-            {list.map((g) => <GameCard key={g.slug} game={g} badge={g.popular ? t.home.popularBadge : undefined} />)}
+            {list.map((g) => <GameCard key={g.slug} game={g} />)}
           </div>
         )}
       </div>

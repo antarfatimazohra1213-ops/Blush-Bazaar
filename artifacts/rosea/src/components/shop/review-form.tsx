@@ -10,7 +10,6 @@ export function ReviewForm() {
   const [rating, setRating] = useState(5);
   const [comment, setComment] = useState("");
   const [name, setName] = useState("");
-  const [orderReference, setOrderReference] = useState("");
   const [website, setWebsite] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -21,11 +20,10 @@ export function ReviewForm() {
     setBusy(true);
     setError("");
     try {
-      await submitCustomerReview({ rating, comment, name, orderReference, website });
+      await submitCustomerReview({ rating, comment, name, website });
       setSubmitted(true);
       setComment("");
       setName("");
-      setOrderReference("");
       setWebsite("");
       void queryClient.invalidateQueries({ queryKey: ["public-reviews"] });
     } catch (cause) {
@@ -81,22 +79,13 @@ export function ReviewForm() {
       </div>
 
       <div className="mt-3 grid gap-4 sm:grid-cols-2">
-        <div>
+        <div className="sm:col-span-2">
           <label htmlFor="review-name" className="mb-2 block text-sm font-bold text-[hsl(var(--wine))]">
             {t.reviews.nameLabel} <span className="font-normal text-muted-foreground">{t.reviews.optional}</span>
           </label>
           <input id="review-name" value={name} onChange={(event) => setName(event.target.value)}
             maxLength={80} autoComplete="name" placeholder={t.reviews.namePlaceholder}
             data-testid="input-review-name"
-            className="h-12 w-full rounded-full border border-input bg-card px-4 text-sm outline-none transition placeholder:text-muted-foreground focus:border-[hsl(var(--rose))]" />
-        </div>
-        <div>
-          <label htmlFor="review-order-reference" className="mb-2 block text-sm font-bold text-[hsl(var(--wine))]">
-            {t.reviews.orderReferenceLabel} <span className="font-normal text-muted-foreground">{t.reviews.optional}</span>
-          </label>
-          <input id="review-order-reference" value={orderReference} onChange={(event) => setOrderReference(event.target.value)}
-            maxLength={80} placeholder={t.reviews.orderReferencePlaceholder}
-            data-testid="input-review-order-reference"
             className="h-12 w-full rounded-full border border-input bg-card px-4 text-sm outline-none transition placeholder:text-muted-foreground focus:border-[hsl(var(--rose))]" />
         </div>
       </div>

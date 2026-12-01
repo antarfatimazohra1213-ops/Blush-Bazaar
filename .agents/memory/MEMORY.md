@@ -1,2 +1,7 @@
-- [Celestia store scope](celestia-scope.md) — In-place bilingual gaming boutique; Wisteria-inspired cream/blush styling, complete Arabic RTL, honest placeholders and WhatsApp orders.
-- [Celestia wallet rules](celestia-wallet.md) — Manual DZD store credit; private PostgreSQL proof images, admin verification, and no crypto custody or automatic transfers.
+- [Celestia store scope](celestia-scope.md) — In-place bilingual gaming boutique; Wisteria-inspired cream/blush styling, RTL support, honest placeholders and private website checkout.
+- [Celestia wallet scope](celestia-wallet.md) — Wallet UI and routes are removed; preserve existing wallet records and schema unless asked otherwise.
+- [Game ID checks](celestia-player-ids.md) — Validate only documented identifier shape; avoid guessed length limits and state that no game-server lookup occurs.
+- [Regional top-up verification](celestia-regional-topups.md) — Separate a provider's customer-market storefront from explicit game-server compatibility before calling an ID route supported.
+- [Supplier item labels](celestia-supplier-item-labels.md) — Use exact supplier product names, including bonus currencies, and keep prices or uncertain items unconfirmed.
+- [Node runtime for code generation](node-codegen-runtime.md) — Run OpenAPI code generation on Node 24; the Zod generator uses `Map.groupBy`, unavailable in Node 20.
+- [Storefront test execution](rosea-test-execution.md) — Run aliased storefront Node tests from the artifact directory so `tsx` uses its Vite/TypeScript path configuration.

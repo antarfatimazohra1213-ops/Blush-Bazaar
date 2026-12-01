@@ -11,9 +11,10 @@ export const STORE = {
   maxQty: 10,
 } as const;
 
-export const SOCIAL: { instagram: string | null; facebook: string | null } = {
-  instagram: null,
-  facebook: null,
+export const SOCIAL: { instagram: string | null; facebook: string | null; facebookMessenger: string | null } = {
+  instagram: "https://www.instagram.com/_celestia_crystals?lqvp=cWR4ODlyM25kd2xr",
+  facebook: "https://www.facebook.com/profile.php?id=61596682757767",
+  facebookMessenger: "https://m.me/61596682757767",
 };
 
 export function waLink(text?: string) {
