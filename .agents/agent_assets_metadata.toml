@@ -1,0 +1,30 @@
+uploads = []
+generated = []
+
+[[outputs]]
+id = "Tk-FcC6arUjaC_hlfp0bL"
+uri = "file://attached_assets/celestia-logo-composites/screenshot-footer-with-logo.png"
+type = "image"
+title = "Celestia screenshot with logo"
+description = "The exact provided Celestia logo is added in the open space; original image dimensions and all other pixels are preserved."
+logical_id = "4b897abe-0df3-4bb3-a76e-3e502cf72692"
+content_hash = "sha256:ed998b47982c277d81421051054c53ed265fc22774576af68e0ef95e281d677a"
+size = 1257992
+mtime_ms = 1796123813309
+storage_uri = "gcs://replit-rams-assets-kirk/rams/assets/repl:4c06ec4a-4d4d-4643-b4c1-13210056313e/4b897abe-0df3-4bb3-a76e-3e502cf72692/7fc99e66-aea3-49f4-93ab-691a96df4c81"
+storage_version_token = "1796123859500138"
+content_type = "image/png"
+
+[[outputs]]
+id = "N9fp1W6ZPgER_h0y5Dk6a"
+uri = "file://attached_assets/celestia-logo-composites/mobile-menu-with-logo.png"
+type = "image"
+title = "Celestia menu screenshot with logo"
+description = "The exact provided Celestia logo is added beside the menu labels without covering them; original image dimensions and all other pixels are preserved."
+logical_id = "308513c4-ee62-4b5e-ad1e-3902cda080ad"
+content_hash = "sha256:b4b4766f3cdc3d0a8c63ad77e72982bbd0c72c80b8542cafd6301cea4fab7cc5"
+size = 644411
+mtime_ms = 1796123814645
+storage_uri = "gcs://replit-rams-assets-kirk/rams/assets/repl:4c06ec4a-4d4d-4643-b4c1-13210056313e/308513c4-ee62-4b5e-ad1e-3902cda080ad/fdfdb897-2175-4d80-ba18-aef4982a5c16"
+storage_version_token = "1796123860067272"
+content_type = "image/png"
