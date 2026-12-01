@@ -138,7 +138,7 @@ function Drawer({ open, onClose }: { open: boolean; onClose: () => void }) {
             initial={{ x: off }} animate={{ x: 0 }} exit={{ x: off }} transition={{ type: "spring", stiffness: 340, damping: 36 }}
             className="absolute end-0 top-0 flex h-[100dvh] w-[86%] max-w-sm flex-col overflow-y-auto rounded-s-[2rem] bg-background p-5 shadow-2xl">
             <div className="flex items-center justify-between">
-              <Wordmark className="text-2xl" />
+              <Wordmark className="text-2xl" showLogoImage />
               <button ref={closeRef} type="button" onClick={onClose} aria-label={t.header.closeMenu} data-testid="button-close-menu"
                 className="grid h-11 w-11 place-items-center rounded-full border border-border bg-card"><X className="h-5 w-5" /></button>
             </div>
@@ -330,7 +330,7 @@ function Footer() {
     <footer className="mt-24 border-t border-border bg-[hsl(346_60%_95%)]">
       <div className="mx-auto grid max-w-6xl gap-10 px-5 py-14 sm:grid-cols-2 lg:grid-cols-[1.4fr_1fr_1fr_1fr]">
         <div>
-          <Wordmark className="text-3xl" />
+          <Wordmark className="text-3xl" showLogoImage />
           <p className="mt-4 max-w-xs text-sm text-muted-foreground">{t.footer.desc}</p>
           <SocialIcons className="mt-5" />
         </div>
